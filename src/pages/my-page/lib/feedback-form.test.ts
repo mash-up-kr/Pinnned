@@ -8,13 +8,18 @@ describe("ratingLabel", () => {
   })
 
   it("점수별 문구", () => {
-    expect([1, 2, 3, 4, 5].map(ratingLabel)).toEqual([
+    expect([1, 2, 3, 4, 5].map((rating) => ratingLabel(rating))).toEqual([
       "별로예요",
       "아쉬워요",
       "보통이에요",
       "좋아요!",
       "최고예요!",
     ])
+  })
+
+  it("returns English labels for the English locale", () => {
+    expect(ratingLabel(0, "en")).toBe("Tap a star to rate your experience")
+    expect(ratingLabel(5, "en")).toBe("Excellent!")
   })
 })
 

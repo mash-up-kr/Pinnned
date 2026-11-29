@@ -11,6 +11,7 @@ import { RECAP_STATIC_MAP_HEIGHT, getRecapMapView } from "./recap-map-config"
 import { RECAP_COUNTRY_LABEL } from "./recap-model"
 import type { RecapMapView } from "./recap-map-config"
 import type { RecapCardModel } from "./recap-model"
+import { translateInBrowser } from "@/shared/lib/locale-context"
 
 const EXPORT_SCALE = 6
 const LABEL_FONT =
@@ -495,6 +496,7 @@ export async function saveRecapImage(
   model: RecapCardModel,
   preparedBlob?: Blob | null
 ): Promise<"shared" | "downloaded"> {
+  const title = translateInBrowser("여행 리캡", "Travel recap")
   let svg: string
   try {
     svg = await buildExportSvg(element, model)
@@ -519,7 +521,7 @@ export async function saveRecapImage(
 
     if (share && canShare?.call(navigator, { files: [svgFile] })) {
       try {
-        await share.call(navigator, { files: [svgFile], title: "여행 리캡" })
+        await share.call(navigator, { files: [svgFile], title })
         return "shared"
       } catch {
         // Fall through to a regular file download.
@@ -539,7 +541,7 @@ export async function saveRecapImage(
 
   if (share && canShare?.call(navigator, { files: [file] })) {
     try {
-      await share.call(navigator, { files: [file], title: "여행 리캡" })
+      await share.call(navigator, { files: [file], title })
       return "shared"
     } catch {
       // 모바일 브라우저가 비동기 이미지 생성 뒤의 공유 호출을 거부하면 파일 저장으로 보완한다.

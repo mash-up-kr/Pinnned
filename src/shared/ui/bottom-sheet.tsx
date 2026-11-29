@@ -4,6 +4,7 @@ import { overlay } from "overlay-kit"
 import { ArrowLeft, XIcon } from "lucide-react"
 import type { ComponentProps, ReactNode } from "react"
 import type { VariantProps } from "class-variance-authority"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { Button } from "@/shared/ui/button"
 import { Dialog, DialogOverlay, DialogPortal } from "@/shared/ui/dialog"
@@ -39,6 +40,7 @@ function BottomSheetContent({
     showCloseButton?: boolean
     showOverlay?: boolean
   }) {
+  const t = useTranslation()
   return (
     <DialogPortal>
       {showOverlay ? <DialogOverlay /> : null}
@@ -59,7 +61,7 @@ function BottomSheetContent({
               }
             >
               <XIcon />
-              <span className="sr-only">닫기</span>
+              <span className="sr-only">{t("닫기", "Close")}</span>
             </Button>
           </DialogPrimitive.Close>
         ) : null}
@@ -81,6 +83,7 @@ function BottomSheetScreenHeader({
   onIconClick?: () => void
   className?: string
 }) {
+  const t = useTranslation()
   const Icon = icon === "close" ? XIcon : ArrowLeft
   return (
     <header
@@ -88,7 +91,9 @@ function BottomSheetScreenHeader({
     >
       <button
         type="button"
-        aria-label={icon === "close" ? "닫기" : "뒤로 가기"}
+        aria-label={
+          icon === "close" ? t("닫기", "Close") : t("뒤로 가기", "Go back")
+        }
         onClick={onIconClick}
         className="-m-2.5 flex size-11 shrink-0 items-center justify-center text-fg-neutral-bold transition-transform duration-100 ease-out active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100"
       >

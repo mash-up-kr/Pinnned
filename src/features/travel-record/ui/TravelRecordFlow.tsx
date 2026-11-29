@@ -12,6 +12,7 @@ import { PreviewStep } from "./PreviewStep"
 import type { DateRange } from "react-day-picker"
 
 import type { TravelKeywordId } from "@/entities/photo"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import {
   ALLOWED_PHOTO_ACCEPT,
   ALLOWED_PHOTO_LABEL,
@@ -71,6 +72,8 @@ export function TravelRecordFlow({
   onClose,
   onComplete,
 }: TravelRecordFlowProps) {
+  const locale = useLocale()
+  const t = useTranslation()
   const currentPotId = usePotStore((s) => s.currentPotId)
   const currentUser = useSessionStore((s) => s.currentUser)
   const currentUserId = currentUser?.id ?? null
@@ -105,7 +108,7 @@ export function TravelRecordFlow({
   const photoInputRef = React.useRef<HTMLInputElement>(null)
 
   const keyword = findKeyword(keywordId ?? undefined)
-  const regionName = formatRegionName(region)
+  const regionName = formatRegionName(region, locale)
 
   // 기록 완료율(travel_record_created ÷ started)의 분모. 지역마다 플로우가 새로 마운트된다.
   React.useEffect(() => {
@@ -145,7 +148,10 @@ export function TravelRecordFlow({
     if (file.type && !ALLOWED_PHOTO_TYPES.includes(file.type)) {
       e.target.value = ""
       showToast({
-        message: `${ALLOWED_PHOTO_LABEL} 형식 사진만 등록할 수 있어요.`,
+        message: t(
+          `${ALLOWED_PHOTO_LABEL} 형식 사진만 등록할 수 있어요.`,
+          `Only ${ALLOWED_PHOTO_LABEL} photos can be uploaded.`
+        ),
         icon: "alert",
         className: "bottom-[106px]",
       })
@@ -154,7 +160,10 @@ export function TravelRecordFlow({
     if (file.size > MAX_PHOTO_UPLOAD_BYTES) {
       e.target.value = ""
       showToast({
-        message: `사진은 최대 ${MAX_PHOTO_UPLOAD_MB}MB까지 등록할 수 있어요.`,
+        message: t(
+          `사진은 최대 ${MAX_PHOTO_UPLOAD_MB}MB까지 등록할 수 있어요.`,
+          `Photos must be ${MAX_PHOTO_UPLOAD_MB} MB or smaller.`
+        ),
         icon: "alert",
         className: "bottom-[106px]",
       })
@@ -194,7 +203,7 @@ export function TravelRecordFlow({
       })
     } catch (error) {
       showToast({
-        message: uploadErrorMessage(error),
+        message: uploadErrorMessage(error, locale),
         icon: "alert",
         className: "bottom-[106px]",
       })
@@ -206,8 +215,11 @@ export function TravelRecordFlow({
     // 플로우가 걷히고 지도 위에 뜬다 — 하단 내비 위 16px (내비 bottom 33 + 바 높이 77 + 16)
     showToast({
       message: isCollaboration
-        ? "업로드가 완료됐어요"
-        : `'${regionName}' 여행 Pinned 완료!`,
+        ? t("업로드가 완료됐어요", "Upload complete")
+        : t(
+            `'${regionName}' 여행 Pinned 완료!`,
+            `Trip to ${regionName} pinned!`
+          ),
       icon: "check",
       className: "bottom-[126px]",
     })
@@ -225,7 +237,7 @@ export function TravelRecordFlow({
         regionName={regionName}
         photoUrl={photoUrl}
         comment={comment}
-        nickname={currentUser?.nickname ?? "나"}
+        nickname={currentUser?.nickname ?? t("나", "Me")}
         profileImageUrl={currentUser?.profileImageUrl ?? null}
         pending={createPhotoMutation.isPending}
         onBack={handleBack}
@@ -243,7 +255,7 @@ export function TravelRecordFlow({
 
       <div className="relative z-10 mt-[var(--safe-top)] flex h-[76px] shrink-0 items-center px-4">
         <ButtonIcon
-          aria-label="뒤로 가기"
+          aria-label={t("뒤로 가기", "Go back")}
           onClick={handleBack}
           className="pointer-events-auto"
         >
@@ -261,16 +273,29 @@ export function TravelRecordFlow({
       {/* 스텝 타이틀 — 시안은 헤더 행 바로 아래에서 시작한다 */}
       <div className="relative z-10 flex shrink-0 flex-col items-center gap-2 px-4">
         <h2 className="text-center text-h3 whitespace-pre-line text-fg-neutral-bold [text-shadow:0_0_32px_white]">
-          {step === "date" ? "다녀온 기간을\n선택해 주세요" : null}
-          {step === "keyword" ? "여행을 대표할\n키워드를 골라주세요" : null}
+          {step === "date"
+            ? t("다녀온 기간을\n선택해 주세요", "Choose your travel dates")
+            : null}
+          {step === "keyword"
+            ? t(
+                "여행을 대표할\n키워드를 골라주세요",
+                "Choose a keyword for this trip"
+              )
+            : null}
           {/* 키워드명은 아래 스티커 칩과 중복이라 뺐다 — 1장 제한의 이유가 드러나는 카피로 */}
           {step === "photo"
-            ? "여행을 떠올릴 수 있는\n사진 1장을 남겨주세요"
+            ? t(
+                "여행을 떠올릴 수 있는\n사진 1장을 남겨주세요",
+                "Add a photo that captures your trip"
+              )
             : null}
         </h2>
         {step === "keyword" ? (
           <p className="text-h8-1 text-fg-neutral-solid [text-shadow:0_0_32px_white]">
-            키워드 스티커를 지도 위에 붙일 수 있어요
+            {t(
+              "키워드 스티커를 지도 위에 붙일 수 있어요",
+              "Your keyword sticker will appear on the map"
+            )}
           </p>
         ) : null}
       </div>
@@ -337,7 +362,7 @@ export function TravelRecordFlow({
 
       <div className="pointer-events-auto relative shrink-0 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),34px)]">
         <ButtonCta disabled={nextDisabled} onClick={handleNext}>
-          {step === "keyword" ? "다음" : "확인"}
+          {step === "keyword" ? t("다음", "Next") : t("확인", "OK")}
         </ButtonCta>
       </div>
     </div>

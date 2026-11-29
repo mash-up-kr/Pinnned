@@ -1,9 +1,10 @@
 import { Button } from "./button"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 /** 조회 실패와 정상 빈 상태에서 다음 행동을 제공한다. */
 export function QueryFeedback({
   message,
-  actionLabel = "다시 시도",
+  actionLabel,
   onAction,
   pending = false,
 }: {
@@ -12,6 +13,7 @@ export function QueryFeedback({
   onAction: () => void
   pending?: boolean
 }) {
+  const t = useTranslation()
   return (
     <div
       role="status"
@@ -26,7 +28,9 @@ export function QueryFeedback({
         aria-busy={pending}
         onClick={onAction}
       >
-        {pending ? "불러오는 중…" : actionLabel}
+        {pending
+          ? t("불러오는 중…", "Loading…")
+          : (actionLabel ?? t("다시 시도", "Try again"))}
       </Button>
     </div>
   )

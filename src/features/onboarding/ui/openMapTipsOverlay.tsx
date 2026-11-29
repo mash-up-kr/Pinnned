@@ -5,6 +5,7 @@ import photoGyeongjuSrc from "../assets/map-tip-gyeongju.jpg"
 import photoBeachSrc from "../assets/map-tip-beach.jpg"
 import photoAlleySrc from "../assets/map-tip-alley.jpg"
 import type { ToastOptions } from "@/shared/ui/toast"
+import { useTranslation } from "@/shared/lib/locale-context"
 import { cn } from "@/shared/lib/utils"
 import { showToast } from "@/shared/ui/toast"
 import iconAddSrc from "@/shared/assets/icon-add.svg"
@@ -141,6 +142,7 @@ function MapTipsOverlay({
   onStart?: () => void
   unmount: () => void
 }) {
+  const t = useTranslation()
   // prop의 unmount는 렌더마다 새 함수라 의존성으로 쓰면 재등록이 반복된다 — 바뀌지 않는 overlayId로 닫는다
   useEffect(
     () => registerMapTipsOverlay(() => overlay.unmount(overlayId)),
@@ -202,7 +204,7 @@ function MapTipsOverlay({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="지도 사용 안내"
+        aria-label={t("지도 사용 안내", "Using the map")}
         className="fixed inset-y-0 left-1/2 z-50 flex w-full max-w-md -translate-x-1/2 flex-col overflow-y-auto"
       >
         {/* STEP 1 → STEP 2(사진 포함) → 시작하기 순으로 300ms 간격 순차 등장 */}
@@ -218,7 +220,7 @@ function MapTipsOverlay({
               <div className="flex flex-col gap-1 text-center">
                 <p className="text-h9 text-fg-neutral-subtle">STEP 1</p>
                 <p className="text-h6 text-fg-neutral-bold">
-                  여행지를 선택하고
+                  {t("여행지를 선택하고", "Pick a destination")}
                 </p>
               </div>
             </div>
@@ -239,7 +241,10 @@ function MapTipsOverlay({
               <div className="flex flex-col gap-1 text-center">
                 <p className="text-h9 text-fg-neutral-subtle">STEP 2</p>
                 <p className="text-h6 whitespace-nowrap text-fg-neutral-bold">
-                  함께 여행을 기록해 보세요
+                  {t(
+                    "함께 여행을 기록해 보세요",
+                    "and record your travels together"
+                  )}
                 </p>
               </div>
               {/* 예시 사진 3장 부채꼴 배치 (Figma 2632-37831, 컨테이너 210×70) */}
@@ -275,7 +280,7 @@ function MapTipsOverlay({
                 "delay-[1600ms]"
               )}
             >
-              시작하기
+              {t("시작하기", "Get started")}
             </button>
           </div>
         )}

@@ -3,6 +3,7 @@ import * as React from "react"
 // eslint-disable-next-line boundaries/element-types -- 기존 FSD 위반, 별도 작업으로 정리 예정
 import type { Photo } from "@/entities/photo"
 import type { ImageCardPatternItem } from "@/shared/ui/image-card-pattern"
+import { useTranslation } from "@/shared/lib/locale-context"
 import { ImageCardPattern } from "@/shared/ui/image-card-pattern"
 import { cn } from "@/shared/lib/utils"
 // eslint-disable-next-line boundaries/element-types -- 기존 FSD 위반, 별도 작업으로 정리 예정
@@ -50,6 +51,7 @@ export function RegionCardCarousel({
   visible,
   onSelectRegion,
 }: RegionCardCarouselProps) {
+  const t = useTranslation()
   const items = React.useMemo(() => buildItems(photos), [photos])
   if (items.length === 0) return null
 
@@ -65,7 +67,7 @@ export function RegionCardCarousel({
     >
       {/* 숨김 상태에선 wrapper pointer-events-none이 클릭을 차단 */}
       <ImageCardPattern
-        aria-label="지역별 여행 사진"
+        aria-label={t("지역별 여행 사진", "Travel photos by region")}
         items={items}
         onItemClick={(item) => onSelectRegion(item.id)}
         className={cn(visible && "pointer-events-auto")}

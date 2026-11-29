@@ -1,4 +1,5 @@
 import zoomGuideArrowsSrc from "../assets/zoom-guide-arrows.svg"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { cn } from "@/shared/lib/utils"
 
@@ -13,6 +14,7 @@ export function ZoomInGuide({
   className?: string
   onClick: () => void
 }) {
+  const t = useTranslation()
   return (
     <button
       type="button"
@@ -28,9 +30,9 @@ export function ZoomInGuide({
         className="size-8 animate-zoom-guide-arrows motion-reduce:animate-none"
       />
       <span className="text-center text-h7 text-fg-neutral-bold">
-        줌인해서 여행지를
+        {t("줌인해서 여행지를", "Zoom in to")}
         <br />
-        선택해보세요!
+        {t("선택해보세요!", "choose a destination!")}
       </span>
     </button>
   )

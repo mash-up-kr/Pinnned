@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 
 import { RegionAlbumCard, RegionAlbumCardSkeleton } from "./RegionAlbumCard"
 import type { Photo } from "@/entities/photo"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import { AppHeader } from "@/widgets/app-header"
 import { PotSelector } from "@/widgets/pot-dropdown"
 import { MobileLayout } from "@/shared/ui/mobile-layout"
@@ -15,6 +16,8 @@ import { formatRegionName } from "@/entities/region"
 import { trackEvent } from "@/shared/api/analytics"
 
 function TravelAlbumPageContent() {
+  const locale = useLocale()
+  const t = useTranslation()
   const router = useRouter()
   const currentPotId = usePotStore((s) => s.currentPotId)
   // 자리 순서는 팟 가입 순 — 스토어가 그 순서로 내려준다
@@ -79,16 +82,25 @@ function TravelAlbumPageContent() {
           <QueryFeedback
             message={
               regions.length > 0
-                ? "새 사진을 불러오지 못했어요. 이전 기록을 표시하고 있어요."
-                : "사진을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요."
+                ? t(
+                    "새 사진을 불러오지 못했어요. 이전 기록을 표시하고 있어요.",
+                    "Couldn't load new photos. Showing previous records."
+                  )
+                : t(
+                    "사진을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.",
+                    "Couldn't load photos. Check your connection and try again."
+                  )
             }
             onAction={() => void refetch()}
             pending={isFetching}
           />
         ) : !isPhotosPending && regions.length === 0 ? (
           <QueryFeedback
-            message="아직 여행 기록이 없어요. 지도에 첫 기록을 남겨 보세요."
-            actionLabel="지도에 기록하기"
+            message={t(
+              "아직 여행 기록이 없어요. 지도에 첫 기록을 남겨 보세요.",
+              "No travel records yet. Add your first one to the map."
+            )}
+            actionLabel={t("지도에 기록하기", "Add to the map")}
             onAction={() => void router.navigate({ to: "/map-google" })}
           />
         ) : null}
@@ -99,7 +111,7 @@ function TravelAlbumPageContent() {
         {regions.map((r) => (
           <RegionAlbumCard
             key={r.region}
-            name={formatRegionName(r.region)}
+            name={formatRegionName(r.region, locale)}
             slots={r.slots}
             showAlert={r.showAlert}
             onClick={() =>

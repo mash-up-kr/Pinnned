@@ -1,5 +1,6 @@
 import { ArrowLeft, X } from "lucide-react"
 import type { ComponentProps, ReactNode } from "react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { cn } from "@/shared/lib/utils"
 
@@ -31,12 +32,15 @@ function Header({
   title?: ReactNode
   onIconClick?: () => void
 }) {
+  const t = useTranslation()
   const Icon = type === "close" ? X : ArrowLeft
 
   const iconButton = (
     <button
       type="button"
-      aria-label={type === "close" ? "닫기" : "뒤로 가기"}
+      aria-label={
+        type === "close" ? t("닫기", "Close") : t("뒤로 가기", "Go back")
+      }
       onClick={onIconClick}
       className="-m-2.5 flex size-11 shrink-0 items-center justify-center text-fg-neutral-bold transition-transform duration-100 ease-out active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100"
     >

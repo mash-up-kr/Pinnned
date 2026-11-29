@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useLocation, useRouter } from "@tanstack/react-router"
 
 import type { PotMember } from "@/entities/travel-pot"
+import { useTranslation } from "@/shared/lib/locale-context"
 import {
   photoKeys,
   useBlockedAuthors,
@@ -66,6 +67,7 @@ function sortedMembers(
 }
 
 function RoleBadge({ leader }: { leader: boolean }) {
+  const t = useTranslation()
   return (
     <span
       className={cn(
@@ -77,7 +79,7 @@ function RoleBadge({ leader }: { leader: boolean }) {
           : "bg-neutral-150 text-fg-neutral-solid"
       )}
     >
-      {leader ? "팟장" : "팟원"}
+      {leader ? t("팟장", "Group host") : t("팟원", "Member")}
     </span>
   )
 }
@@ -91,6 +93,7 @@ function MemberRow({
   isMe: boolean
   isLeader: boolean
 }) {
+  const t = useTranslation()
   const accountId = useSessionStore((state) => state.currentUser?.id)
   const blocked = useBlockedAuthors(accountId)
   const isBlocked = blocked.some((author) => author.id === member.id)
@@ -100,7 +103,7 @@ function MemberRow({
         <Profile
           size="md"
           src={member.profileImageUrl ?? undefined}
-          alt={`${member.nickname} 프로필`}
+          alt={t(`${member.nickname} 프로필`, `${member.nickname}’s profile`)}
         />
         <div className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate text-h7 text-fg-neutral-bold">
@@ -114,7 +117,7 @@ function MemberRow({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <ButtonIcon
-              aria-label={member.nickname + " 더보기"}
+              aria-label={member.nickname + t("더보기", "More options")}
               className="shrink-0 shadow-none"
             >
               <Ellipsis />
@@ -131,7 +134,7 @@ function MemberRow({
                 })
               }}
             >
-              {isBlocked ? "차단됨" : "차단하기"}
+              {isBlocked ? t("차단됨", "Blocked") : t("차단하기", "Block")}
               <Ban className="size-4" />
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -154,6 +157,7 @@ function ConfirmDangerContent({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useTranslation()
   return (
     <>
       {/* Figma 3065-17473·17539 — 그래픽 슬롯(60, 아이콘 top 12) · gap 16 · 텍스트 컨테이너 py-8 gap-10 */}
@@ -176,7 +180,7 @@ function ConfirmDangerContent({
           className="w-25 shrink-0"
           onClick={onCancel}
         >
-          취소
+          {t("취소", "Cancel")}
         </ButtonCta>
         <ButtonCta variant="danger" className="flex-1" onClick={onConfirm}>
           {confirmText}
@@ -187,6 +191,7 @@ function ConfirmDangerContent({
 }
 
 function MyPotEditContent({ potId }: { potId: string }) {
+  const t = useTranslation()
   const router = useRouter()
   const cameFromMyPage = useLocation({
     select: ({ state }) => {
@@ -249,21 +254,24 @@ function MyPotEditContent({ potId }: { potId: string }) {
       })
     } catch {
       showToast({
-        message: "이름 변경에 실패했어요",
+        message: t("이름 변경에 실패했어요", "Couldn't change the name"),
         icon: "alert",
       })
     }
   }
 
   const handleCopyCode = async () => {
-    await copyText(pot.inviteCode, "초대코드가 복사됐어요")
+    await copyText(
+      pot.inviteCode,
+      t("초대코드가 복사됐어요", "Invite code copied")
+    )
     trackInviteShared("copy_code", "my_pot")
   }
 
   const handleShareInvite = async () => {
     const link = inviteLinkFor(pot.inviteCode)
     if (typeof navigator.share !== "function") {
-      await copyText(link, "초대 링크가 복사됐어요")
+      await copyText(link, t("초대 링크가 복사됐어요", "Invite link copied"))
       trackInviteShared("copy_link", "my_pot")
       return
     }
@@ -272,13 +280,19 @@ function MyPotEditContent({ potId }: { potId: string }) {
       // title을 넣으면 카톡 등에서 "제목 - 본문"으로 이어 붙여 팟 이름이 중복 노출된다
       // url을 따로 주면 공유 대상이 문구와 링크를 공백으로 이어 붙인다 — 줄바꿈을 위해 text에 포함
       await navigator.share({
-        text: `${pot.name} 여행팟에 초대합니다.\n${link}`,
+        text: t(
+          `${pot.name} 여행팟에 초대합니다.\n${link}`,
+          `You’re invited to ${pot.name}.\n${link}`
+        ),
       })
       trackInviteShared("share_sheet", "my_pot")
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) {
         showToast({
-          message: "공유하지 못했어요. 다시 시도해 주세요.",
+          message: t(
+            "공유하지 못했어요. 다시 시도해 주세요.",
+            "Couldn't share the invite. Please try again."
+          ),
           icon: "alert",
         })
       }
@@ -291,11 +305,12 @@ function MyPotEditContent({ potId }: { potId: string }) {
     openModal(
       ({ close }) => (
         <ConfirmDangerContent
-          title="팟을 삭제하시겠습니까?"
-          description={
-            "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다."
-          }
-          confirmText="팟 삭제"
+          title={t("팟을 삭제하시겠습니까?", "Delete this travel group?")}
+          description={t(
+            "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다.",
+            "All group data, including photos, will be permanently deleted. This can't be undone."
+          )}
+          confirmText={t("팟 삭제", "Delete group")}
           onCancel={close}
           onConfirm={async () => {
             close()
@@ -305,8 +320,11 @@ function MyPotEditContent({ potId }: { potId: string }) {
               showToast({
                 message:
                   getGraphQLErrorCode(error) === "PARTY_HAS_MEMBERS"
-                    ? "팟원이 남아 있어 삭제할 수 없어요"
-                    : "팟 삭제에 실패했어요",
+                    ? t(
+                        "팟원이 남아 있어 삭제할 수 없어요",
+                        "Remove all members before deleting the group"
+                      )
+                    : t("팟 삭제에 실패했어요", "Couldn't delete the group"),
                 icon: "alert",
               })
               return
@@ -325,11 +343,12 @@ function MyPotEditContent({ potId }: { potId: string }) {
     openModal(
       ({ close }) => (
         <ConfirmDangerContent
-          title="팟을 나가시겠습니까?"
-          description={
-            "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다."
-          }
-          confirmText="나가기"
+          title={t("팟을 나가시겠습니까?", "Leave this travel group?")}
+          description={t(
+            "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다.",
+            "All group data, including photos, will be permanently deleted. This can't be undone."
+          )}
+          confirmText={t("나가기", "Leave")}
           onCancel={close}
           onConfirm={async () => {
             close()
@@ -342,14 +361,20 @@ function MyPotEditContent({ potId }: { potId: string }) {
               showToast({
                 message:
                   getGraphQLErrorCode(error) === "OWNER_CANNOT_LEAVE"
-                    ? "팟장은 팟을 나갈 수 없어요"
-                    : "팟 나가기에 실패했어요",
+                    ? t(
+                        "팟장은 팟을 나갈 수 없어요",
+                        "The host can't leave the group"
+                      )
+                    : t("팟 나가기에 실패했어요", "Couldn't leave the group"),
                 icon: "alert",
               })
               return
             }
             await goMyPage()
-            showToast({ message: "팟에서 나갔습니다", icon: "check" })
+            showToast({
+              message: t("팟에서 나갔습니다", "You left the group"),
+              icon: "check",
+            })
           }}
         />
       ),
@@ -364,7 +389,7 @@ function MyPotEditContent({ potId }: { potId: string }) {
       <main className="flex flex-1 flex-col px-4 pt-2 pb-[max(env(safe-area-inset-bottom),34px)]">
         <section className="flex w-full flex-col gap-2">
           <label htmlFor="pot-name" className={sectionTitleCls}>
-            팟 이름
+            {t("팟 이름", "Group name")}
           </label>
           <div
             className={cn(
@@ -376,7 +401,10 @@ function MyPotEditContent({ potId }: { potId: string }) {
               id="pot-name"
               value={name}
               disabled={renamePartyMutation.isPending}
-              placeholder="우리 팟의 이름을 입력해주세요."
+              placeholder={t(
+                "우리 팟의 이름을 입력해주세요.",
+                "Enter your group name."
+              )}
               className="min-w-0 flex-1 bg-transparent text-b4 text-fg-neutral-bold outline-none placeholder:text-fg-neutral-bold-disabled"
               onChange={(e) => setName(e.target.value)}
             />
@@ -388,14 +416,19 @@ function MyPotEditContent({ potId }: { potId: string }) {
                 className="flex h-[34px] shrink-0 items-center justify-center rounded-full bg-bg-neutral-inverse px-3 text-h9 text-fg-neutral-inverse transition-colors disabled:bg-bg-neutral-inverse-disabled disabled:text-fg-neutral-inverse-disabled"
                 onClick={handleSave}
               >
-                {renamePartyMutation.isPending ? "저장 중…" : "저장"}
+                {renamePartyMutation.isPending
+                  ? t("저장 중…", "Saving…")
+                  : t("저장", "Save")}
               </button>
             ) : null}
           </div>
         </section>
 
         <section className="mt-6 flex w-full flex-col gap-2">
-          <p className={sectionTitleCls}>멤버 ({pot.members.length})</p>
+          <p className={sectionTitleCls}>
+            {t("멤버 (", "Members (")}
+            {pot.members.length})
+          </p>
           <ul className="flex w-full flex-col gap-2">
             {members.map((member) => (
               <MemberRow
@@ -409,32 +442,39 @@ function MyPotEditContent({ potId }: { potId: string }) {
         </section>
 
         <section className="mt-4 flex w-full flex-col gap-1">
-          <p className={sectionTitleCls}>친구 초대</p>
+          <p className={sectionTitleCls}>{t("친구 초대", "Invite friends")}</p>
           <div className="flex min-h-[70px] w-full items-start justify-between gap-3 rounded-[16px] border border-bg-neutral-inverse bg-bg-neutral-subtle px-4 py-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-h9 text-fg-neutral-subtle">초대코드</span>
+              <span className="text-h9 text-fg-neutral-subtle">
+                {t("초대코드", "Invite code")}
+              </span>
               {/* 시안(3065-17339)은 fg-neutral-bold(800)가 아닌 neutral-900 */}
               <span className="truncate text-h6-1 text-neutral-900">
                 {pot.inviteCode}
               </span>
             </div>
-            <ButtonIcon aria-label="초대코드 복사" onClick={handleCopyCode}>
+            <ButtonIcon
+              aria-label={t("초대코드 복사", "Copy invite code")}
+              onClick={handleCopyCode}
+            >
               <img src={iconContentCopySrc} alt="" className="size-6" />
             </ButtonIcon>
           </div>
         </section>
 
         <div className="mt-auto flex w-full flex-col pt-4">
-          <ButtonCta onClick={handleShareInvite}>초대 링크 공유하기</ButtonCta>
+          <ButtonCta onClick={handleShareInvite}>
+            {t("초대 링크 공유하기", "Share invite link")}
+          </ButtonCta>
 
           <section className="mt-4 flex w-full flex-col gap-3 border-t border-stroke-neutral-weak pt-3">
             {isLeader ? (
               <ButtonCta variant="danger" onClick={handleDeletePot}>
-                팟 삭제하기
+                {t("팟 삭제하기", "Delete group")}
               </ButtonCta>
             ) : null}
             <ButtonCta variant="secondary" onClick={handleLeavePot}>
-              팟 나가기
+              {t("팟 나가기", "Leave group")}
             </ButtonCta>
           </section>
         </div>

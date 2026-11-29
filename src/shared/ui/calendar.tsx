@@ -1,7 +1,8 @@
 import * as React from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { DayPicker } from "react-day-picker"
-import { ko } from "react-day-picker/locale"
+import { enUS, ko } from "react-day-picker/locale"
+import { useLocale } from "@/shared/lib/locale-context"
 
 import { cn } from "@/shared/lib/utils"
 
@@ -22,17 +23,26 @@ const navButton =
  * (시멘틱 토큰에 중간 회색 bg가 없어 프리미티브 neutral-500을 직접 쓴다)
  */
 export function Calendar({ className, classNames, ...props }: CalendarProps) {
+  const locale = useLocale()
+  const caption = new Intl.DateTimeFormat("en", {
+    month: "long",
+    year: "numeric",
+  })
+  const weekday = new Intl.DateTimeFormat("en", { weekday: "short" })
   return (
     <DayPicker
-      locale={ko}
+      locale={locale === "en" ? enUS : ko}
       weekStartsOn={1}
       showOutsideDays
       // 5주짜리 달도 6주로 고정 — 달 이동 시 캘린더 높이가 널뛰지 않게 (모자란 행은 다음 달 날짜를 흐리게)
       fixedWeeks
       formatters={{
         formatCaption: (date) =>
-          `${date.getFullYear()}년 ${date.getMonth() + 1}월`,
-        formatWeekdayName: (date) => WEEKDAYS[date.getDay()],
+          locale === "en"
+            ? caption.format(date)
+            : `${date.getFullYear()}년 ${date.getMonth() + 1}월`,
+        formatWeekdayName: (date) =>
+          locale === "en" ? weekday.format(date) : WEEKDAYS[date.getDay()],
       }}
       className={className}
       classNames={{

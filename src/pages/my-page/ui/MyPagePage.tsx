@@ -14,6 +14,11 @@ import { USE_MOCK } from "@/shared/api/client"
 import { clearTokens, getRefreshToken } from "@/shared/api/token-storage"
 import { landingToastClassName } from "@/shared/lib/landing-toast"
 import {
+  changeLocale,
+  useLocale,
+  useTranslation,
+} from "@/shared/lib/locale-context"
+import {
   removeSeedPhotosByUploader,
   usePhotoUploadStore,
 } from "@/entities/photo"
@@ -72,17 +77,21 @@ function MyPotRows({
   isError: boolean
   onPotClick: (pot: TravelPot) => void
 }) {
+  const t = useTranslation()
   return (
     <section className="flex w-full flex-col gap-2">
-      <p className={sectionTitleCls}>내 팟</p>
+      <p className={sectionTitleCls}>{t("내 팟", "My travel groups")}</p>
       <div className="flex w-full flex-col gap-2">
         {isLoading ? (
           <p className="rounded-[24px] border border-stroke-neutral-weak bg-bg-neutral-weak p-4 text-b6 text-fg-neutral-subtle">
-            팟을 불러오는 중이에요.
+            {t("팟을 불러오는 중이에요.", "Loading your travel groups…")}
           </p>
         ) : isError ? (
           <p className="rounded-[24px] border border-stroke-neutral-weak bg-bg-neutral-weak p-4 text-b6 text-fg-danger-solid">
-            팟 정보를 불러오지 못했어요.
+            {t(
+              "팟 정보를 불러오지 못했어요.",
+              "Couldn't load your travel groups."
+            )}
           </p>
         ) : pots.length > 0 ? (
           pots.map((pot) => (
@@ -104,7 +113,10 @@ function MyPotRows({
           ))
         ) : (
           <p className="rounded-[24px] border border-stroke-neutral-weak bg-bg-neutral-weak p-4 text-b6 text-fg-neutral-subtle">
-            참여 중인 팟이 없어요.
+            {t(
+              "참여 중인 팟이 없어요.",
+              "You haven't joined any travel groups yet."
+            )}
           </p>
         )}
       </div>
@@ -119,6 +131,7 @@ function DeleteConfirmContent({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const t = useTranslation()
   return (
     <>
       {/* Figma 3065-13823 — 그래픽 슬롯(60, 아이콘 top 12) · gap 16 · 텍스트 컨테이너 py-8 gap-10 */}
@@ -128,12 +141,13 @@ function DeleteConfirmContent({
         </span>
         <div className="flex flex-col gap-2.5 py-2">
           <DialogTitle className="text-h5-1 text-fg-neutral-bold">
-            계정을 삭제하시겠습니까?
+            {t("계정을 삭제하시겠습니까?", "Delete your account?")}
           </DialogTitle>
           <p className="text-b6 whitespace-pre-line text-fg-neutral-subtle">
-            {
-              "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다."
-            }
+            {t(
+              "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다.",
+              "All your data, including photos, will be permanently deleted.\nThis can't be undone."
+            )}
           </p>
         </div>
       </div>
@@ -143,10 +157,10 @@ function DeleteConfirmContent({
           className="w-25 shrink-0"
           onClick={onCancel}
         >
-          취소
+          {t("취소", "Cancel")}
         </ButtonCta>
         <ButtonCta variant="danger" className="flex-1" onClick={onConfirm}>
-          계정 삭제
+          {t("계정 삭제", "Delete account")}
         </ButtonCta>
       </div>
     </>
@@ -155,6 +169,8 @@ function DeleteConfirmContent({
 
 function MyPageContent() {
   const router = useRouter()
+  const locale = useLocale()
+  const t = useTranslation()
   const queryClient = useQueryClient()
   const localUser = useSessionStore((s) => s.currentUser)
   const logout = useSessionStore((s) => s.logout)
@@ -188,8 +204,8 @@ function MyPageContent() {
 
   const handleLogout = async () => {
     const ok = await openConfirm({
-      title: "로그아웃 하시겠어요?",
-      confirmText: "로그아웃",
+      title: t("로그아웃 하시겠어요?", "Log out?"),
+      confirmText: t("로그아웃", "Log out"),
     })
     if (!ok) return
     // 서버 refreshToken 폐기 — 실패해도 로컬 로그아웃은 진행한다
@@ -206,7 +222,7 @@ function MyPageContent() {
     queryClient.clear()
     await router.navigate({ to: "/" })
     showToast({
-      message: "로그아웃이 완료됐어요.",
+      message: t("로그아웃이 완료됐어요.", "You’re logged out."),
       // 검정 ✓ — 완료 안내 (Figma 3065-20961)
       icon: "check-neutral",
       className: landingToastClassName(),
@@ -226,7 +242,10 @@ function MyPageContent() {
               await withdrawAccount()
             } catch {
               showToast({
-                message: "계정 삭제에 실패했어요. 다시 시도해 주세요.",
+                message: t(
+                  "계정 삭제에 실패했어요. 다시 시도해 주세요.",
+                  "Couldn't delete your account. Please try again."
+                ),
                 icon: "alert",
               })
               return
@@ -249,7 +268,10 @@ function MyPageContent() {
             queryClient.clear()
             await router.navigate({ to: "/" })
             showToast({
-              message: "계정 삭제가 완료되었습니다. 감사합니다.",
+              message: t(
+                "계정 삭제가 완료되었습니다. 감사합니다.",
+                "Your account has been deleted."
+              ),
               // 검정 ✓ — 에러가 아닌 종료 안내 (Figma 3065-20990)
               icon: "check-neutral",
               className: landingToastClassName(),
@@ -278,7 +300,7 @@ function MyPageContent() {
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
       {/* 시안 3065-17083 — 하단 내비가 생기며 뒤로가기 없이 타이틀만 */}
       <Header
-        title="마이페이지"
+        title={t("마이페이지", "My page")}
         icon={false}
         className="sticky top-0 z-20 bg-bg-neutral-subtle/95 backdrop-blur"
       />
@@ -286,7 +308,7 @@ function MyPageContent() {
       {/* pb: 하단 내비(바닥 34 + 바 75) + 시안의 마지막 행↔바 간격 14 = 123 */}
       <main className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-[calc(max(env(safe-area-inset-bottom),34px)+89px)]">
         <ProfileCard
-          nickname={user?.nickname ?? "사용자"}
+          nickname={user?.nickname ?? t("사용자", "User")}
           profileSrc={user?.profileImageUrl ?? undefined}
           onEdit={() => router.navigate({ to: "/my-page/profile-edit" })}
           className="w-full"
@@ -301,13 +323,32 @@ function MyPageContent() {
           />
 
           <section className="flex w-full flex-col gap-1">
-            <p className={sectionTitleCls}>내 정보</p>
+            <p className={sectionTitleCls}>{t("내 정보", "My account")}</p>
+            <label className={menuRowCls}>
+              <span className={menuLabelCls}>{t("언어", "Language")}</span>
+              <select
+                className="min-h-11 bg-transparent text-b5 text-fg-neutral-bold"
+                value={locale}
+                onChange={(event) =>
+                  changeLocale(event.currentTarget.value === "en" ? "en" : "ko")
+                }
+              >
+                <option value="ko" lang="ko">
+                  한국어
+                </option>
+                <option value="en" lang="en">
+                  English
+                </option>
+              </select>
+            </label>
             <button
               type="button"
               className={menuRowCls}
               onClick={() => openExternal(TERMS_URL)}
             >
-              <span className={menuLabelCls}>이용 약관</span>
+              <span className={menuLabelCls}>
+                {t("이용 약관", "Terms of service")}
+              </span>
               <img src={iconChevronRightSrc} alt="" className="size-5" />
             </button>
             <button
@@ -315,7 +356,9 @@ function MyPageContent() {
               className={menuRowCls}
               onClick={() => openExternal(PRIVACY_URL)}
             >
-              <span className={menuLabelCls}>개인정보처리방침</span>
+              <span className={menuLabelCls}>
+                {t("개인정보처리방침", "Privacy policy")}
+              </span>
               <img src={iconChevronRightSrc} alt="" className="size-5" />
             </button>
           </section>
@@ -330,7 +373,9 @@ function MyPageContent() {
               onClick={() => router.navigate({ to: "/my-page/feedback" })}
             >
               <img src={iconFeedbackSrc} alt="" className="size-5" />
-              <span className={menuLabelCls}>서비스 피드백 보내기</span>
+              <span className={menuLabelCls}>
+                {t("서비스 피드백 보내기", "Send feedback")}
+              </span>
               <img src={iconChevronRightSrc} alt="" className="size-5" />
             </button>
             <button
@@ -338,20 +383,24 @@ function MyPageContent() {
               className={menuRowCls}
               onClick={() => router.navigate({ to: "/my-page/blocked-users" })}
             >
-              <span className={menuLabelCls}>차단한 사용자</span>
+              <span className={menuLabelCls}>
+                {t("차단한 사용자", "Blocked users")}
+              </span>
               <img src={iconChevronRightSrc} alt="" className="size-5" />
             </button>
             <div className={menuRowCls}>
-              <span className={menuLabelCls}>버전 정보</span>
+              <span className={menuLabelCls}>{t("버전 정보", "Version")}</span>
               <span className="text-b5 text-fg-neutral-bold">
                 {APP_VERSION}
               </span>
             </div>
             <button type="button" className={menuRowCls} onClick={handleLogout}>
-              <span className={menuLabelCls}>로그아웃</span>
+              <span className={menuLabelCls}>{t("로그아웃", "Log out")}</span>
             </button>
             <button type="button" className={menuRowCls} onClick={handleDelete}>
-              <span className={menuLabelCls}>계정 삭제</span>
+              <span className={menuLabelCls}>
+                {t("계정 삭제", "Delete account")}
+              </span>
             </button>
           </section>
         </div>

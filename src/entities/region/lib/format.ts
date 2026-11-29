@@ -1,10 +1,19 @@
+import { englishRegionNames } from "./english-region-names"
+import type { Locale } from "@/shared/lib/locale"
+
 /**
  * 지역명 표시용 포맷 — 행정 접미사(시/군/구, 특별시/광역시 등)를 뗀다.
  * 데이터 키(geojson feature name)는 풀네임을 유지하고 표시할 때만 사용.
  * ex. "강릉시" → "강릉", "서울특별시" → "서울", "고성군" → "고성"
  */
-export function formatRegionName(name: string): string {
-  return name.replace(/(특별자치시|특별자치도|특별시|광역시|[시군구])$/, "")
+export function formatRegionName(name: string, locale: Locale = "ko"): string {
+  const shortName = name.replace(
+    /(특별자치시|특별자치도|특별시|광역시|[시군구])$/,
+    ""
+  )
+  return locale === "en"
+    ? (englishRegionNames[shortName] ?? shortName)
+    : shortName
 }
 
 /** 도(광역시 포함) 뱃지 표시명 — 접미사를 뗀 축약형. ex. "강원특별자치도" → "강원" */
@@ -30,6 +39,9 @@ const PROVINCE_BADGE_LABELS: Record<string, string> = {
   제주특별자치도: "제주",
 }
 
-export function formatProvinceBadgeName(province: string): string {
-  return PROVINCE_BADGE_LABELS[province] ?? formatRegionName(province)
+export function formatProvinceBadgeName(
+  province: string,
+  locale: Locale = "ko"
+): string {
+  return formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province, locale)
 }

@@ -5,6 +5,7 @@ import { Ban, ChevronRight, Ellipsis, Trash2 } from "lucide-react"
 
 import { reportMailto } from "../lib/report-mailto"
 import { confirmBlockAuthor } from "../lib/confirm-block-author"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import { useBlockedAuthors } from "@/entities/photo"
 import { useSessionStore } from "@/entities/user"
 import { cn } from "@/shared/lib/utils"
@@ -77,7 +78,9 @@ const CHIP_OFFSET = 44
 const TOOLTIP_BOTTOM_FIXED = 136
 
 /** 이미지 삭제 확인 팝업 (Figma case 2-3) — 삭제=true, 취소·X·바깥클릭=false */
-function confirmDeletePhoto(): Promise<boolean> {
+function confirmDeletePhoto(
+  t: ReturnType<typeof useTranslation>
+): Promise<boolean> {
   return overlay.openAsync<boolean>(({ isOpen, close, unmount }) => (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close(false)}>
       <DialogContent
@@ -87,7 +90,7 @@ function confirmDeletePhoto(): Promise<boolean> {
       >
         <button
           type="button"
-          aria-label="닫기"
+          aria-label={t("닫기", "Close")}
           onClick={() => close(false)}
           className="absolute top-4 right-4 flex size-7 items-center justify-center text-fg-neutral-bold"
         >
@@ -101,10 +104,10 @@ function confirmDeletePhoto(): Promise<boolean> {
         </div>
         <DialogHeader className="items-center gap-2.5 py-2 text-center">
           <DialogTitle className="text-h5-1 text-fg-neutral-bold">
-            이미지를 삭제하시겠습니까?
+            {t("이미지를 삭제하시겠습니까?", "Delete this image?")}
           </DialogTitle>
           <DialogDescription className="text-b6 text-fg-neutral-subtle">
-            삭제 후에는 복구할 수 없어요.
+            {t("삭제 후에는 복구할 수 없어요.", "This can't be undone.")}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-3">
@@ -113,14 +116,14 @@ function confirmDeletePhoto(): Promise<boolean> {
             className="w-25 shrink-0"
             onClick={() => close(false)}
           >
-            취소
+            {t("취소", "Cancel")}
           </ButtonCta>
           <ButtonCta
             variant="danger"
             className="flex-1"
             onClick={() => close(true)}
           >
-            삭제
+            {t("삭제", "Delete")}
           </ButtonCta>
         </DialogFooter>
       </DialogContent>
@@ -196,6 +199,8 @@ function PhotoViewerContent({
   /** 닫힘 애니메이션 종료 후 오버레이 정리 */
   unmount: () => void
 }) {
+  const t = useTranslation()
+  const locale = useLocale()
   const { photos, initialId, onEdit, onDelete } = options
   const accountId = useSessionStore((state) => state.currentUser?.id)
   const blocked = useBlockedAuthors(accountId)
@@ -299,7 +304,9 @@ function PhotoViewerContent({
   const handleEdit = () => {
     setMenuOpen(false)
     if (!onEdit) {
-      showToast({ message: "준비 중인 기능이에요" })
+      showToast({
+        message: t("준비 중인 기능이에요", "This feature is coming soon"),
+      })
       return
     }
     // 기록 플로우가 뷰어 위로 열리지 않게 먼저 닫는다
@@ -312,7 +319,7 @@ function PhotoViewerContent({
     deletePendingRef.current = true
     setDeletePending(true)
     setMenuOpen(false)
-    const confirmed = await confirmDeletePhoto()
+    const confirmed = await confirmDeletePhoto(t)
     if (!confirmed) {
       deletePendingRef.current = false
       setDeletePending(false)
@@ -324,11 +331,17 @@ function PhotoViewerContent({
       close()
       await deletion
     } catch {
-      showToast({ message: "삭제에 실패했어요", icon: "alert" })
+      showToast({
+        message: t("삭제에 실패했어요", "Couldn't delete the photo"),
+        icon: "alert",
+      })
       return
     }
     // 시안(3065-14819)은 완료 토스트인데도 빨간 ! — 삭제라는 파괴적 결과를 강조하는 의도
-    showToast({ message: "삭제가 완료됐어요.", icon: "alert" })
+    showToast({
+      message: t("삭제가 완료됐어요.", "Photo deleted."),
+      icon: "alert",
+    })
   }
 
   return (
@@ -348,7 +361,9 @@ function PhotoViewerContent({
         if (e.key === "ArrowRight") goTo(index + 1)
       }}
     >
-      <DialogTitle className="sr-only">사진 자세히 보기</DialogTitle>
+      <DialogTitle className="sr-only">
+        {t("사진 자세히 보기", "View photo details")}
+      </DialogTitle>
 
       {/* 사진 영역 — 탭: UI 숨김 토글 / 좌우 스와이프: 이전·다음 사진 */}
       <div ref={containerRef} className="absolute inset-0">
@@ -358,7 +373,7 @@ function PhotoViewerContent({
               <img src={iconAlertDangerSrc} alt="" className="size-9" />
             </span>
             <p className="text-h5-1 text-fg-neutral-inverse">
-              이미지를 불러올 수 없어요
+              {t("이미지를 불러올 수 없어요", "Couldn't load the image")}
             </p>
             <button
               type="button"
@@ -368,13 +383,17 @@ function PhotoViewerContent({
               }}
               className="flex h-14 items-center justify-center rounded-full bg-bg-neutral-weak px-10 text-h6 text-fg-neutral-bold"
             >
-              다시 시도
+              {t("다시 시도", "Try again")}
             </button>
           </div>
         ) : (
           <button
             type="button"
-            aria-label={uiHidden ? "화면 정보 보이기" : "화면 정보 숨기기"}
+            aria-label={
+              uiHidden
+                ? t("화면 정보 보이기", "Show photo details")
+                : t("화면 정보 숨기기", "Hide photo details")
+            }
             onClick={handleTap}
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
@@ -386,8 +405,11 @@ function PhotoViewerContent({
               src={photo.imageUrl}
               alt={
                 photo.uploader
-                  ? `${photo.uploader.nickname}의 여행 사진`
-                  : "여행 사진"
+                  ? t(
+                      `${photo.uploader.nickname}의 여행 사진`,
+                      `Travel photo by ${photo.uploader.nickname}`
+                    )
+                  : t("여행 사진", "Travel photo")
               }
               draggable={false}
               onLoad={measure}
@@ -437,7 +459,7 @@ function PhotoViewerContent({
       >
         <div className="flex h-[76px] items-center justify-between px-4 py-2">
           <DialogPrimitive.Close asChild>
-            <ButtonIcon aria-label="닫기">
+            <ButtonIcon aria-label={t("닫기", "Close")}>
               <img src={iconCloseBoldSrc} alt="" className="size-6" />
             </ButtonIcon>
           </DialogPrimitive.Close>
@@ -445,30 +467,32 @@ function PhotoViewerContent({
           (!isMine && (photo.reportTarget || authorId)) ? (
             <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
               <DropdownMenuTrigger asChild>
-                <ButtonIcon aria-label="더보기">
+                <ButtonIcon aria-label={t("더보기", "More options")}>
                   <Ellipsis />
                 </ButtonIcon>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 {isMine ? (
                   <DropdownMenuItem onSelect={handleEdit}>
-                    수정하기
+                    {t("수정하기", "Edit")}
                     <ChevronRight className="size-4" />
                   </DropdownMenuItem>
                 ) : photo.reportTarget ? (
                   <DropdownMenuItem asChild>
                     <a
-                      href={reportMailto(photo.reportTarget)}
+                      href={reportMailto(photo.reportTarget, locale)}
                       onClick={() => {
                         setMenuOpen(false)
                         showToast({
-                          message:
+                          message: t(
                             "메일 앱이 열리지 않으면 pinnned.dev@gmail.com으로 직접 신고해 주세요.",
+                            "If your mail app doesn't open, send your report to pinnned.dev@gmail.com."
+                          ),
                           duration: 6000,
                         })
                       }}
                     >
-                      신고하기
+                      {t("신고하기", "Report")}
                       <ChevronRight className="size-4" />
                     </a>
                   </DropdownMenuItem>
@@ -487,7 +511,7 @@ function PhotoViewerContent({
                         close()
                     }}
                   >
-                    차단하기
+                    {t("차단하기", "Block")}
                     <Ban className="size-4" />
                   </DropdownMenuItem>
                 ) : null}
@@ -497,7 +521,7 @@ function PhotoViewerContent({
                     disabled={deletePending}
                     className="text-fg-danger-solid"
                   >
-                    삭제하기
+                    {t("삭제하기", "Delete")}
                     <Trash2 className="size-4" />
                   </DropdownMenuItem>
                 ) : null}

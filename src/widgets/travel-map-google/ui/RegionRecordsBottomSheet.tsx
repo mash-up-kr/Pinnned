@@ -5,6 +5,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react"
 import type { PotMember } from "@/entities/travel-pot"
 import type { Photo } from "@/entities/photo"
 import type { PhotoViewerUploader } from "@/features/photo-gallery"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import { openPhotoViewer } from "@/features/photo-gallery"
 import { useRecordStore } from "@/features/travel-record"
 import {
@@ -94,6 +95,8 @@ function RecordTile({
   onOpenPhoto: (photo: Photo) => void
   className?: string
 }) {
+  const locale = useLocale()
+  const t = useTranslation()
   if (!photo) {
     return (
       <div
@@ -118,13 +121,13 @@ function RecordTile({
               <span className="flex size-7 items-center justify-center rounded-full border-[2.5px] border-stroke-neutral-bold bg-white/70">
                 <img src={iconAddSrc} alt="" className="size-5" />
               </span>
-              내 사진 올리기
+              {t("내 사진 올리기", "Upload my photo")}
             </span>
           </button>
         ) : (
           <img
             src={iconZzzSrc}
-            alt="아직 기록하지 않았어요"
+            alt={t("아직 기록하지 않았어요", "No record yet")}
             className="absolute top-1/2 left-1/2 w-[47px] -translate-x-1/2 -translate-y-1/2"
           />
         )}
@@ -137,7 +140,10 @@ function RecordTile({
     <button
       type="button"
       onClick={() => onOpenPhoto(photo)}
-      aria-label={`${member.nickname}의 사진 크게 보기`}
+      aria-label={t(
+        `${member.nickname}의 사진 크게 보기`,
+        `Enlarge ${member.nickname}’s photo`
+      )}
       className={cn(
         "relative block overflow-hidden rounded-[16px] border border-stroke-neutral-weak bg-bg-neutral-solid text-left outline-none focus:outline-none",
         TILE_ASPECT,
@@ -147,7 +153,10 @@ function RecordTile({
       {/* draggable=false — 사진을 끌면 네이티브 이미지 드래그가 붙어 시트 드래그가 끊긴다 */}
       <img
         src={photo.thumbnailUrl}
-        alt={`${member.nickname}의 ${keyword?.label ?? "여행"} 사진`}
+        alt={t(
+          `${member.nickname}의 ${keyword?.label ?? "여행"} 사진`,
+          `Travel photo by ${member.nickname}`
+        )}
         draggable={false}
         className="absolute inset-0 size-full object-cover"
       />
@@ -163,7 +172,7 @@ function RecordTile({
       {keyword ? (
         <img
           src={keyword.emojiSrc}
-          alt={keyword.label}
+          alt={locale === "en" ? keyword.englishLabel : keyword.label}
           className="absolute top-[11px] right-[13px] size-6 object-contain"
         />
       ) : null}
@@ -179,6 +188,7 @@ export function RegionRecordsBottomSheet({
   onClose,
   onAddPhoto,
 }: RegionRecordsBottomSheetProps) {
+  const locale = useLocale()
   const currentUser = useSessionStore((s) => s.currentUser)
   const currentUserId = currentUser?.id
   const potId = usePotStore((s) => s.currentPotId)
@@ -436,7 +446,7 @@ export function RegionRecordsBottomSheet({
       >
         <div className="flex min-w-0 flex-col gap-[2.187px]">
           <BottomSheetTitle className="text-left text-h3-1 text-black">
-            {formatRegionName(region)}
+            {formatRegionName(region, locale)}
           </BottomSheetTitle>
           <div className="flex flex-wrap gap-0.5">
             {keywords.map((keyword) => (
@@ -450,7 +460,8 @@ export function RegionRecordsBottomSheet({
                   alt=""
                   className="size-5 object-contain"
                 />
-                {keyword.label} {keywordCounts.get(keyword.id)}
+                {locale === "en" ? keyword.englishLabel : keyword.label}{" "}
+                {keywordCounts.get(keyword.id)}
               </span>
             ))}
           </div>

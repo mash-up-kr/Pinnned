@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 
 import type { TravelKeyword } from "@/entities/photo"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { ButtonIcon } from "@/shared/ui/button-icon"
 import { Profile } from "@/shared/ui/profile"
@@ -135,6 +136,8 @@ export function PreviewStep({
   onBack: () => void
   onConfirm: () => void
 }) {
+  const locale = useLocale()
+  const t = useTranslation()
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 flex flex-col overflow-hidden">
       {/* 지도가 비치는 프로스티드 글라스 — 키워드 색 미리보기(지역 폴리곤)가 아래 깔린다 */}
@@ -182,7 +185,11 @@ export function PreviewStep({
         : null}
 
       <div className="relative z-20 mt-[var(--safe-top)] flex h-[76px] shrink-0 items-center px-4">
-        <ButtonIcon aria-label="뒤로 가기" disabled={pending} onClick={onBack}>
+        <ButtonIcon
+          aria-label={t("뒤로 가기", "Go back")}
+          disabled={pending}
+          onClick={onBack}
+        >
           <img src={iconArrowLeftSrc} alt="" className="size-6" />
         </ButtonIcon>
 
@@ -202,14 +209,18 @@ export function PreviewStep({
         <h2 className="text-center text-h3 whitespace-pre-line text-fg-neutral-bold [text-shadow:0_0_32px_white]">
           {keyword ? (
             <>
-              우리의 여행은
+              {t("우리의 여행은", "Our trip was")}
               <br />
               <span className="underline" style={{ color: keyword.mapColor }}>
-                {keyword.label}!투어
+                {locale === "en" ? keyword.englishLabel : keyword.label}
+                {t("!투어", "!")}
               </span>
             </>
           ) : (
-            "우리의 여행 기록을\n지도에 남길게요"
+            t(
+              "우리의 여행 기록을\n지도에 남길게요",
+              "Save this trip on your map"
+            )
           )}
         </h2>
 
@@ -288,7 +299,9 @@ export function PreviewStep({
 
       <div className="relative z-20 shrink-0 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),34px)]">
         <ButtonCta disabled={pending} aria-busy={pending} onClick={onConfirm}>
-          {pending ? "기록 중..." : "지도에 기록하기"}
+          {pending
+            ? t("기록 중...", "Saving…")
+            : t("지도에 기록하기", "Add to the map")}
         </ButtonCta>
       </div>
     </div>

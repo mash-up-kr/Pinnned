@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { ArrowLeft, X } from "lucide-react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { ButtonIcon } from "@/shared/ui/button-icon"
@@ -34,6 +35,7 @@ function CreatedStep({
   leaderName: string
   onClose: () => void
 }) {
+  const t = useTranslation()
   // 시스템 공유 시트(카톡 등) 노출, 미지원 브라우저는 클립보드 복사로 폴백
   const share = async () => {
     const link = inviteLinkFor(code)
@@ -45,7 +47,10 @@ function CreatedStep({
       } catch (error) {
         if (!(error instanceof Error && error.name === "AbortError")) {
           showToast({
-            message: "공유하지 못했어요. 다시 시도해 주세요.",
+            message: t(
+              "공유하지 못했어요. 다시 시도해 주세요.",
+              "Couldn't share the invite. Please try again."
+            ),
             icon: "alert",
             className: "bottom-[106px]",
           })
@@ -53,7 +58,11 @@ function CreatedStep({
       }
       return
     }
-    await copyText(link, "초대 링크가 복사됐어요", "bottom-[106px]")
+    await copyText(
+      link,
+      t("초대 링크가 복사됐어요", "Invite link copied"),
+      "bottom-[106px]"
+    )
     trackInviteShared("copy_link", "pot_created")
   }
 
@@ -61,7 +70,7 @@ function CreatedStep({
     // 폼 → 완료 화면 교체가 한 프레임에 일어나 하단 CTA가 위로 '확' 튀어 보인다 — 화면째 페이드인
     <MobileLayout className="relative flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
       <div className="flex w-full items-center px-4 pt-[calc(var(--safe-top)_+_17px)] pb-[17px]">
-        <ButtonIcon aria-label="닫기" onClick={onClose}>
+        <ButtonIcon aria-label={t("닫기", "Close")} onClick={onClose}>
           <X />
         </ButtonIcon>
       </div>
@@ -69,7 +78,7 @@ function CreatedStep({
         <h1 className="px-4 py-1 text-h3-1 text-fg-neutral-bold">
           {name}
           <br />
-          여행팟이 만들어졌어요!
+          {t("여행팟이 만들어졌어요!", "Your travel group is ready!")}
         </h1>
       </main>
       {/* 하단 고정 영역: 툴팁 32 + 간격 25 + CTA 56×2 + 간격 10 */}
@@ -82,7 +91,10 @@ function CreatedStep({
           // 기울임은 등장 애니메이션 래퍼(TicketPrintStage)가 담당 — 카드는 정방향으로 인쇄
           className="pointer-events-auto rotate-none"
         >
-          <p className="sr-only">초대코드 {code}</p>
+          <p className="sr-only">
+            {t("초대코드", "Invite code")}
+            {code}
+          </p>
           <div aria-hidden="true" className="flex gap-[6px]">
             {code
               .slice(0, 6)
@@ -97,23 +109,31 @@ function CreatedStep({
               ))}
           </div>
           <p className="text-h9 text-neutral-900">
-            함께 여행할 친구들을 초대해 보세요!
+            {t(
+              "함께 여행할 친구들을 초대해 보세요!",
+              "Invite friends to travel with you!"
+            )}
           </p>
         </TicketCard>
       </TicketPrintStage>
       <div className="flex w-full flex-col items-center gap-[25px] px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
         {/* 최대 인원 안내 — 첫 생성 후 상시 노출, 자동 사라짐 없음 (Figma 1374-173 #7-2) */}
         <Tooltip direction="bottom">
-          최대 6명까지 함께할 수 있어요. (1/6)
+          {t(
+            "최대 6명까지 함께할 수 있어요. (1/6)",
+            "Up to 6 people can join. (1/6)"
+          )}
         </Tooltip>
         <div className="flex w-full flex-col gap-[10px]">
-          <ButtonCta onClick={share}>초대코드 공유하기</ButtonCta>
+          <ButtonCta onClick={share}>
+            {t("초대코드 공유하기", "Share invite code")}
+          </ButtonCta>
           <ButtonCta
             variant="secondary"
             className="shadow-[0px_0px_10px_0px_rgba(142,150,169,0.12)]"
             onClick={onClose}
           >
-            홈으로
+            {t("홈으로", "Back to home")}
           </ButtonCta>
         </div>
       </div>
@@ -123,6 +143,7 @@ function CreatedStep({
 
 /** 여행팟 생성 페이지 — 이름 입력 → 티켓 완료 화면. (Figma 1893-12129, 완료 화면 2588-38543) */
 export function PotCreatePage() {
+  const t = useTranslation()
   const router = useRouter()
   const createPot = usePotStore((s) => s.createPot)
   const createPartyMutation = useCreateParty()
@@ -164,14 +185,20 @@ export function PotCreatePage() {
       const pot = USE_MOCK
         ? createPot(trimmedName, {
             id: currentUser?.id ?? "me",
-            nickname: currentUser?.nickname ?? "나",
+            nickname: currentUser?.nickname ?? t("나", "Me"),
             profileImageUrl: currentUser?.profileImageUrl ?? null,
           })
         : await createPartyMutation.mutateAsync(trimmedName)
 
       setCreated({ id: pot.id, name: pot.name, code: pot.inviteCode })
     } catch {
-      showToast({ message: "여행팟 생성에 실패했어요", icon: "alert" })
+      showToast({
+        message: t(
+          "여행팟 생성에 실패했어요",
+          "Couldn't create the travel group"
+        ),
+        icon: "alert",
+      })
       createSubmitPendingRef.current = false
       setCreateSubmitPending(false)
     }
@@ -182,13 +209,16 @@ export function PotCreatePage() {
       <CreatedStep
         name={created.name}
         code={created.code}
-        leaderName={currentUser?.nickname ?? "나"}
+        leaderName={currentUser?.nickname ?? t("나", "Me")}
         onClose={() => {
           goToMap()
           // 새 팟은 지도 안내 오버레이가 먼저 뜨는 첫 진입이라 기본 위치(하단 34) (Figma 3065-19291 #10).
           // 오버레이 등장에 맞춰 띄운다 — 먼저 뜨면 어색하다
           showToastWithMapTips(created.id, {
-            message: `${created.name}에 참여했어요 (1/${POT_CAPACITY})`,
+            message: t(
+              `${created.name}에 참여했어요 (1/${POT_CAPACITY})`,
+              `You joined ${created.name} (1/${POT_CAPACITY})`
+            ),
             icon: "check",
           })
         }}
@@ -199,7 +229,7 @@ export function PotCreatePage() {
   return (
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
       <div className="flex w-full items-center px-4 pt-[calc(var(--safe-top)_+_17px)] pb-[17px]">
-        <ButtonIcon aria-label="뒤로 가기" onClick={goBack}>
+        <ButtonIcon aria-label={t("뒤로 가기", "Go back")} onClick={goBack}>
           <ArrowLeft />
         </ButtonIcon>
       </div>
@@ -212,13 +242,16 @@ export function PotCreatePage() {
       >
         <main className="flex flex-1 flex-col gap-6 px-4">
           <h1 className="text-h3-1 text-fg-neutral-bold">
-            새로운 팟 이름을
+            {t("새로운 팟 이름을", "Choose a name")}
             <br />
-            정해 주세요
+            {t("정해 주세요", "for your new group")}
           </h1>
           <TextField
-            label="여행팟 이름"
-            placeholder="우리 팟의 이름을 입력해주세요."
+            label={t("여행팟 이름", "Travel group name")}
+            placeholder={t(
+              "우리 팟의 이름을 입력해주세요.",
+              "Enter your group name."
+            )}
             value={name}
             disabled={isCreating}
             onChange={(e) => setName(e.target.value)}
@@ -231,7 +264,9 @@ export function PotCreatePage() {
             aria-busy={isCreating}
             onClick={() => void handleCreate()}
           >
-            {isCreating ? "생성 중..." : "팟 만들기"}
+            {isCreating
+              ? t("생성 중...", "Creating…")
+              : t("팟 만들기", "Create group")}
           </ButtonCta>
         </div>
       </form>

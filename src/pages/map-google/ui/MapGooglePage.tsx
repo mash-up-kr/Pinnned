@@ -7,6 +7,7 @@ import { shouldShowZoomGuide } from "../lib/zoomGuide"
 import { ZoomInGuide } from "./ZoomInGuide"
 
 import type { ZoomStage } from "@/widgets/travel-map-google"
+import { useTranslation } from "@/shared/lib/locale-context"
 import { AppHeader } from "@/widgets/app-header"
 import { PotSelector } from "@/widgets/pot-dropdown"
 import { TravelMapGoogle } from "@/widgets/travel-map-google"
@@ -34,6 +35,7 @@ import { useSessionStore } from "@/entities/user"
 import { useAppBottomNav } from "@/shared/ui/app-bottom-nav-context"
 
 function MapGooglePageContent() {
+  const t = useTranslation()
   const router = useRouter()
   const queryClient = useQueryClient()
   const { setMapState, recenterSignal } = useAppBottomNav()
@@ -130,7 +132,10 @@ function MapGooglePageContent() {
     return (
       <MobileLayout className="flex min-h-[var(--app-vh)] items-center">
         <QueryFeedback
-          message="여행팟을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요."
+          message={t(
+            "여행팟을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.",
+            "Couldn't load your travel groups. Check your connection and try again."
+          )}
           onAction={() => void refetch()}
           pending={isFetching}
         />
@@ -194,7 +199,7 @@ function MapGooglePageContent() {
                 // 시안 3241-70879도 이 행에서 42px 버튼이 세로 중앙(y=8)이다
                 <div className="flex h-[58px] items-center px-4">
                   <ButtonIcon
-                    aria-label="지도 축소"
+                    aria-label={t("지도 축소", "Zoom out")}
                     className="pointer-events-auto"
                     onClick={() => setZoomOutToCitySignal((n) => n + 1)}
                   >
@@ -208,7 +213,7 @@ function MapGooglePageContent() {
               <>
                 <button
                   type="button"
-                  aria-label="지도 상세 보기"
+                  aria-label={t("지도 상세 보기", "View map details")}
                   onClick={zoomToDetail}
                   className="absolute inset-0 z-0 bg-transparent p-0"
                 />

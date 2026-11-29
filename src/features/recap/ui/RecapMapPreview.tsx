@@ -18,6 +18,7 @@ import type { RECAP_MAP_VIEW } from "../lib/recap-map-config"
 
 import type { Photo, TravelKeyword } from "@/entities/photo"
 import { findKeyword, groupTrips } from "@/entities/photo"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import { formatProvinceBadgeName } from "@/entities/region"
 import { computeCentroid } from "@/shared/lib/geo"
 import { loadKoreaGeoJson } from "@/shared/lib/loadKoreaGeoJson"
@@ -205,8 +206,13 @@ function GoogleRecapMap({
   markers: Array<RecapMarker>
   mapView: typeof RECAP_MAP_VIEW
 }) {
+  const locale = useLocale()
   return (
-    <APIProvider apiKey={GOOGLE_MAPS_KEY} libraries={["marker"]}>
+    <APIProvider
+      apiKey={GOOGLE_MAPS_KEY}
+      language={locale}
+      libraries={["marker"]}
+    >
       <GoogleMap
         mapId={GOOGLE_MAP_ID}
         // 지도 페이지와 같은 이유로 래스터 — 벡터(WebGL)는 모바일에서 컨텍스트를 잃으면 회색으로 굳는다
@@ -320,6 +326,8 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
   onRetry?: () => void
   retryKey?: number
 }) {
+  const locale = useLocale()
+  const t = useTranslation()
   const [geojson, setGeojson] = React.useState(EMPTY_GEO)
   const [nation, setNation] = React.useState<GeoJSON.Feature | null>(null)
   const [hasError, setHasError] = React.useState(false)
@@ -453,13 +461,13 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
           key: `province-${aggregate.province}`,
           keyword,
           count: aggregate.regionCount,
-          label: `${formatProvinceBadgeName(aggregate.province)}+${aggregate.regionCount}`,
+          label: `${formatProvinceBadgeName(aggregate.province, locale)}+${aggregate.regionCount}`,
           position: aggregate.position,
           geoPosition: aggregate.geoPosition,
         },
       ]
     })
-  }, [cityMarkers, provinceAggregates, useProvinceView])
+  }, [cityMarkers, locale, provinceAggregates, useProvinceView])
 
   // 도 단위 모드에선 도 전체를 대표 키워드 색으로 칠한다 (시안 3229-11008)
   const fillKeywords = React.useMemo(() => {
@@ -495,7 +503,7 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
         viewBox="0 0 270 480"
         className="absolute inset-0 z-[-1] size-full opacity-0"
         role="img"
-        aria-label="여행 기록 지도"
+        aria-label={t("여행 기록 지도", "Travel map")}
         shapeRendering="geometricPrecision"
         textRendering="geometricPrecision"
       >
@@ -646,14 +654,14 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
         <div className="absolute inset-0 flex items-center justify-center bg-[#79d5e6]/90 px-6 text-center">
           <div className="flex flex-col items-center gap-2">
             <p className="text-sm font-medium text-[#232936]">
-              지도를 불러오지 못했어요.
+              {t("지도를 불러오지 못했어요.", "Couldn’t load the map.")}
             </p>
             <button
               type="button"
               className="rounded-full bg-[#232936] px-3 py-1.5 text-xs font-medium text-white"
               onClick={onRetry}
             >
-              다시 시도
+              {t("다시 시도", "Try again")}
             </button>
           </div>
         </div>

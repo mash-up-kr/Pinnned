@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { Header } from "@/shared/ui/header"
@@ -15,6 +16,7 @@ const NICKNAME_MAX = 6
 const NICKNAME_INPUT_MAX = NICKNAME_MAX + 1
 
 function MyProfileEditContent() {
+  const t = useTranslation()
   const router = useRouter()
   const user = useSessionStore((s) => s.currentUser)
   const updateUser = useSessionStore((s) => s.updateUser)
@@ -71,7 +73,10 @@ function MyProfileEditContent() {
       })
     } catch {
       showToast({
-        message: "프로필 수정에 실패했어요. 다시 시도해 주세요.",
+        message: t(
+          "프로필 수정에 실패했어요. 다시 시도해 주세요.",
+          "Couldn't update your profile. Please try again."
+        ),
         icon: "alert",
         // 저장 CTA(bottom 34 + 높이 56) 위 16px — 토스트 위치 규칙(2차 UT)
         className: "bottom-[106px]",
@@ -90,12 +95,15 @@ function MyProfileEditContent() {
         : {}),
     })
     await goMyPage()
-    showToast({ message: "프로필 수정이 완료됐어요.", icon: "check" })
+    showToast({
+      message: t("프로필 수정이 완료됐어요.", "Profile updated."),
+      icon: "check",
+    })
   }
 
   return (
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
-      <Header title="프로필 수정" onIconClick={goMyPage} />
+      <Header title={t("프로필 수정", "Edit profile")} onIconClick={goMyPage} />
 
       <main
         className="flex flex-1 flex-col items-center gap-5 px-4 pt-7"
@@ -125,7 +133,7 @@ function MyProfileEditContent() {
         />
 
         <p className="text-b6 text-fg-neutral-subtle">
-          혹은 기본 아바타를 선택해주세요
+          {t("혹은 기본 아바타를 선택해주세요", "Or choose a default avatar")}
         </p>
 
         <div className="flex w-full items-center justify-center gap-[clamp(1rem,calc((var(--app-vw)_-_311px)/4),2.5rem)]">
@@ -133,7 +141,7 @@ function MyProfileEditContent() {
             <button
               key={i}
               type="button"
-              aria-label={`기본 아바타 ${i + 1}`}
+              aria-label={t(`기본 아바타 ${i + 1}`, `Default avatar ${i + 1}`)}
               aria-pressed={selectedAvatar === i}
               className="rounded-full"
               onClick={() => {
@@ -153,11 +161,16 @@ function MyProfileEditContent() {
         </div>
 
         <TextField
-          placeholder="닉네임을 입력해 주세요."
+          placeholder={t("닉네임을 입력해 주세요.", "Enter your nickname.")}
           value={nickname}
           inputClassName="rounded-xl"
           error={
-            nicknameTooLong ? "*닉네임은 최대 6글자까지 가능해요" : undefined
+            nicknameTooLong
+              ? t(
+                  "*닉네임은 최대 6글자까지 가능해요",
+                  "*Your nickname can be up to 6 characters."
+                )
+              : undefined
           }
           onChange={(e) =>
             setNickname(e.target.value.slice(0, NICKNAME_INPUT_MAX))
@@ -171,7 +184,7 @@ function MyProfileEditContent() {
           aria-busy={saving}
           onClick={handleSave}
         >
-          {saving ? "저장 중…" : "저장"}
+          {saving ? t("저장 중…", "Saving…") : t("저장", "Save")}
         </ButtonCta>
       </div>
     </MobileLayout>

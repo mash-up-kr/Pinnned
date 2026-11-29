@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import iconCameraAddSrc from "@/shared/assets/icon-camera-add.svg"
 import avatarCatSrc from "@/shared/assets/profile-avatar-cat.svg"
@@ -58,7 +59,7 @@ function Profile({
   size = "lg",
   type = "default",
   src = DEFAULT_PROFILE_SRC,
-  alt = "프로필 사진",
+  alt,
   onImageClick,
   className,
   ...props
@@ -70,6 +71,7 @@ function Profile({
   /** add-image 타입에서 카메라 배지 클릭 핸들러 */
   onImageClick?: () => void
 }) {
+  const t = useTranslation()
   const showBadge = type === "add-image" && (size === "lg" || size === "xl")
 
   return (
@@ -83,7 +85,7 @@ function Profile({
     >
       <img
         src={src}
-        alt={alt}
+        alt={alt ?? t("프로필 사진", "Profile photo")}
         className={cn(
           "size-full rounded-full object-cover",
           borderClass(type, size)
@@ -92,7 +94,7 @@ function Profile({
       {showBadge ? (
         <button
           type="button"
-          aria-label="프로필 사진 변경"
+          aria-label={t("프로필 사진 변경", "Change profile photo")}
           onClick={(event) => {
             event.stopPropagation()
             onImageClick?.()

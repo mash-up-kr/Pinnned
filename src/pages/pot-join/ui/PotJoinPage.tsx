@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 import { ArrowLeft, X } from "lucide-react"
 
 import type { PotMember, TravelPot } from "@/entities/travel-pot"
+import { useTranslation } from "@/shared/lib/locale-context"
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { ButtonIcon } from "@/shared/ui/button-icon"
 import { MobileLayout } from "@/shared/ui/mobile-layout"
@@ -29,16 +30,19 @@ const CODE_LENGTH = 6
 
 // [정책 1893-21176 #4·#5·#6] 에러 토스트 문구 — 3초 노출은 토스트 기본 duration
 const JOIN_ERROR_MESSAGES = {
-  not_found: "존재하지 않는 코드예요",
-  already_joined: "현재 참여중인 여행팟 코드예요",
-  full: "정원이 다 찼어요 (6/6)",
+  not_found: ["존재하지 않는 코드예요", "This code doesn’t exist"],
+  already_joined: [
+    "현재 참여중인 여행팟 코드예요",
+    "This is the code for your current travel group",
+  ],
+  full: ["정원이 다 찼어요 (6/6)", "This group is full (6/6)"],
 } as const
 
-const JOIN_CODE_MESSAGES: Record<string, string> = {
+const JOIN_CODE_MESSAGES: Partial<Record<string, readonly [string, string]>> = {
   INVALID_INVITE_CODE: JOIN_ERROR_MESSAGES.not_found,
   ALREADY_JOINED_PARTY: JOIN_ERROR_MESSAGES.already_joined,
   PARTY_FULL: JOIN_ERROR_MESSAGES.full,
-  RATE_LIMITED: "잠시 후 다시 시도해 주세요",
+  RATE_LIMITED: ["잠시 후 다시 시도해 주세요", "Please try again in a moment"],
 }
 
 // 토스트 위치 규칙(2차 UT): 하단 고정 요소 상단에서 16px 위.
@@ -75,19 +79,24 @@ function ConfirmStep({
   onRetry: () => void
   onConfirm: () => void
 }) {
+  const t = useTranslation()
   return (
     // 시안 배경 #eff1f5 = neutral-100 (bg-neutral-solid) — 흰 티켓이 도드라지도록 입력 스텝보다 한 단계 진함
     <MobileLayout className="relative flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-solid">
       <div className="flex w-full items-center px-4 pt-[calc(var(--safe-top)_+_17px)] pb-[17px]">
-        <ButtonIcon aria-label="닫기" disabled={joinPending} onClick={onClose}>
+        <ButtonIcon
+          aria-label={t("닫기", "Close")}
+          disabled={joinPending}
+          onClick={onClose}
+        >
           <X />
         </ButtonIcon>
       </div>
       <main className="flex flex-1 flex-col">
         <h1 className="px-4 py-1 text-h3-1 text-fg-neutral-bold">
-          아래 여행팟이 맞는지
+          {t("아래 여행팟이 맞는지", "Is this the travel group")}
           <br />
-          확인해 주세요
+          {t("확인해 주세요", "you want to join?")}
         </h1>
       </main>
       {/* 하단 고정 영역: CTA 56 */}
@@ -102,7 +111,10 @@ function ConfirmStep({
           // 기울임은 안착 애니메이션 래퍼(TicketPrintStage)가 담당 — 카드는 정방향으로 인쇄
           className="pointer-events-auto rotate-none"
         >
-          <p className="sr-only">초대코드 {code}</p>
+          <p className="sr-only">
+            {t("초대코드", "Invite code")}
+            {code}
+          </p>
           {/* 코드 6칸 축소판 — 생성 완료 티켓 셀의 0.588배 (시안 2588-38033) */}
           <div aria-hidden="true" className="flex gap-[3.5px]">
             {code
@@ -141,14 +153,14 @@ function ConfirmStep({
           onClick={onRetry}
           disabled={joinPending}
         >
-          다시 입력
+          {t("다시 입력", "Re-enter code")}
         </ButtonCta>
         <ButtonCta
           disabled={joinPending}
           aria-busy={joinPending}
           onClick={onConfirm}
         >
-          {joinPending ? "참여 중..." : "맞아요"}
+          {joinPending ? t("참여 중...", "Joining…") : t("맞아요", "Yes, join")}
         </ButtonCta>
       </div>
     </MobileLayout>
@@ -160,6 +172,7 @@ function ConfirmStep({
  * (Figma 코드 입력 1893-12640 · 참여 확인 2588-37965 · 정책 1893-21176)
  */
 function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
+  const t = useTranslation()
   const router = useRouter()
   const previewJoin = usePotStore((s) => s.previewJoin)
   const confirmJoin = usePotStore((s) => s.confirmJoin)
@@ -214,7 +227,10 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
     // [정책 #10] "OOO에 참여했어요 (n/6)" — 지도 진입 화면 위 3초 노출
     const className = mapToastClassName(pot.id)
     showToastWithMapTips(pot.id, {
-      message: `${pot.name}에 참여했어요 (${memberCount}/${POT_CAPACITY})`,
+      message: t(
+        `${pot.name}에 참여했어요 (${memberCount}/${POT_CAPACITY})`,
+        `You joined ${pot.name} (${memberCount}/${POT_CAPACITY})`
+      ),
       icon: "check",
       ...(className ? { className } : {}),
     })
@@ -223,10 +239,11 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
   const showJoinError = (error: unknown) => {
     setCodeError(true)
     const errorCode = getGraphQLErrorCode(error)
+    const message = errorCode ? JOIN_CODE_MESSAGES[errorCode] : undefined
     showToast({
-      message:
-        (errorCode && JOIN_CODE_MESSAGES[errorCode]) ||
-        "초대코드를 확인해 주세요",
+      message: message
+        ? t(message[0], message[1])
+        : t("초대코드를 확인해 주세요", "Check your invite code"),
       icon: "alert",
       className: CODE_TOAST_POSITION,
     })
@@ -240,7 +257,10 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
     goToMap()
     // 어느 팟인지는 지도 우상단 드롭다운이 보여준다 — 문구는 핵심만 짧게
     const options = {
-      message: "이미 참여중인 여행팟이에요",
+      message: t(
+        "이미 참여중인 여행팟이에요",
+        "You've already joined this group"
+      ),
       icon: "alert-neutral",
     } as const
     if (myPot) {
@@ -265,8 +285,9 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
       const result = previewJoin(code, currentUser?.id)
       if (result.status !== "ok") {
         setCodeError(true)
+        const [korean, english] = JOIN_ERROR_MESSAGES[result.status]
         showToast({
-          message: JOIN_ERROR_MESSAGES[result.status],
+          message: t(korean, english),
           icon: "alert",
           className: CODE_TOAST_POSITION,
         })
@@ -320,7 +341,7 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
       const mockPot = current.mockPot
       confirmJoin(mockPot, {
         id: currentUser?.id ?? "me",
-        nickname: currentUser?.nickname ?? "나",
+        nickname: currentUser?.nickname ?? t("나", "Me"),
         profileImageUrl: currentUser?.profileImageUrl ?? null,
       })
       goToMap()
@@ -377,15 +398,15 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
   return (
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
       <div className="flex w-full items-center px-4 pt-[calc(var(--safe-top)_+_17px)] pb-[17px]">
-        <ButtonIcon aria-label="뒤로 가기" onClick={goBack}>
+        <ButtonIcon aria-label={t("뒤로 가기", "Go back")} onClick={goBack}>
           <ArrowLeft />
         </ButtonIcon>
       </div>
       <main className="flex flex-1 flex-col gap-6 px-4">
         <h1 className="text-h3-1 text-fg-neutral-bold">
-          우리 팟의 초대코드를
+          {t("우리 팟의 초대코드를", "Enter your travel group's")}
           <br />
-          입력해 주세요
+          {t("입력해 주세요", "invite code")}
         </h1>
         <NumberCode
           length={CODE_LENGTH}
@@ -412,7 +433,9 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
           onClick={() => void handleSubmit()}
           aria-busy={previewLoading || previewSubmitPending}
         >
-          {previewLoading || previewSubmitPending ? "확인 중…" : "참여하기"}
+          {previewLoading || previewSubmitPending
+            ? t("확인 중…", "Checking…")
+            : t("참여하기", "Join")}
         </ButtonCta>
       </div>
     </MobileLayout>
