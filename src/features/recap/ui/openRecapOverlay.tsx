@@ -177,6 +177,7 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
 
   return (
     <div
+      data-recap-overlay
       role="dialog"
       aria-modal="true"
       aria-label={t("여행 리캡", "Travel recap")}

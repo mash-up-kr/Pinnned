@@ -31,7 +31,7 @@ function AppBottomNav() {
   if (!isTabPage || mapTipsOpen || (isMap && !mapState.visible)) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),34px)] z-10">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),34px)] z-10 [[data-app-frame]:has([data-recap-overlay])_&]:hidden">
       <BottomNav
         className="pointer-events-auto"
         active={active}
