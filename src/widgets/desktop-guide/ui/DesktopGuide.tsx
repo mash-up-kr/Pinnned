@@ -117,7 +117,7 @@ export function DesktopGuide({
       >
         <div
           data-app-screen
-          className="min-h-[var(--app-vh)] bg-background [view-transition-name:app-screen]"
+          className="min-h-[var(--app-vh)] bg-background [view-transition-name:app-screen] frame:[&:has([data-my-page-content])]:h-[var(--app-vh)] frame:[&:has([data-my-page-content])]:overflow-y-auto"
         >
           <PortalContainerProvider container={frame}>
             {children}

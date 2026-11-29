@@ -297,7 +297,10 @@ function MyPageContent() {
   }
 
   return (
-    <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
+    <MobileLayout
+      data-my-page-content
+      className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle"
+    >
       {/* 시안 3065-17083 — 하단 내비가 생기며 뒤로가기 없이 타이틀만 */}
       <Header
         title={t("마이페이지", "My page")}
