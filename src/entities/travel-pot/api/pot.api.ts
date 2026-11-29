@@ -129,6 +129,7 @@ export type MapCellKeyword =
 
 export interface MapCell {
   regionCode: string
+  regionName?: string
   keyword: MapCellKeyword
   /** "+N" 배지 — 이 칸에 찍힌 핀 수. 핀은 지역마다 하나라 곧 등록된 지역 수다 */
   regionCount: number
@@ -148,18 +149,21 @@ const PARTY_MAP_OVERVIEW_QUERY = /* GraphQL */ `
       memberCount
       country {
         regionCode
+        regionName
         keyword
         regionCount
         recordedMemberCount
       }
       provinces {
         regionCode
+        regionName
         keyword
         regionCount
         recordedMemberCount
       }
       municipalities {
         regionCode
+        regionName
         keyword
         regionCount
         recordedMemberCount

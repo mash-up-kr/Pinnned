@@ -1,3 +1,4 @@
+import { useTranslation } from "@/shared/lib/locale-context"
 import { cn } from "@/shared/lib/utils"
 import { Skeleton } from "@/shared/ui/skeleton"
 import iconAlertDangerSrc from "@/shared/assets/icon-alert-danger.svg"
@@ -27,6 +28,7 @@ export function RegionAlbumCard({
   showAlert: boolean
   onClick: () => void
 }) {
+  const t = useTranslation()
   const recordedCount = slots.filter((slot) => slot.thumbnailUrl).length
 
   return (
@@ -38,7 +40,10 @@ export function RegionAlbumCard({
       <span className="flex w-full items-center justify-between">
         <span className="text-h5 text-neutral-900">{name}</span>
         <span className="text-h9 text-fg-neutral-subtle">
-          {recordedCount}/{slots.length}명
+          {t(
+            `${recordedCount}/${slots.length}명`,
+            `${recordedCount}/${slots.length} members`
+          )}
         </span>
       </span>
 
@@ -77,7 +82,7 @@ export function RegionAlbumCard({
       {showAlert ? (
         <span className="flex items-center gap-1 text-b8 text-fg-danger-solid">
           <img src={iconAlertDangerSrc} alt="" className="size-4" />
-          아직 기록하지 않은 여행이 있어요
+          {t("아직 기록하지 않은 여행이 있어요", "You have trips to record")}
         </span>
       ) : null}
     </button>

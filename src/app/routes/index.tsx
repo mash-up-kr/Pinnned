@@ -22,7 +22,7 @@ const STRUCTURED_DATA = {
       "@id": `${SITE_URL}#website`,
       name: "Pinnned",
       url: SITE_URL,
-      inLanguage: "ko",
+      inLanguage: ["ko", "en"],
       publisher: { "@id": `${SITE_URL}#organization` },
     },
     {
@@ -32,7 +32,7 @@ const STRUCTURED_DATA = {
       description: DESCRIPTION,
       applicationCategory: "TravelApplication",
       operatingSystem: "Web",
-      inLanguage: "ko",
+      inLanguage: ["ko", "en"],
       image: `${SITE_URL}og-image.jpg`,
       offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
       publisher: { "@id": `${SITE_URL}#organization` },

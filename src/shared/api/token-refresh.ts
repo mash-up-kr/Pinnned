@@ -1,6 +1,7 @@
 import { reportRestFailure } from "./error-reporter/api-failure"
 import { reportApiFailure } from "./error-reporter/reporter"
 import { clearTokens, getRefreshToken, setTokens } from "./token-storage"
+import { getBrowserLocale } from "@/shared/lib/locale"
 
 async function doRefresh(): Promise<boolean> {
   const refreshToken = getRefreshToken()
@@ -10,7 +11,10 @@ async function doRefresh(): Promise<boolean> {
   try {
     res = await fetch("/api/auth/refresh", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Accept-Language": getBrowserLocale(),
+      },
       body: JSON.stringify({ refreshToken }),
     })
   } catch (error) {

@@ -1,3 +1,5 @@
+import { REGION_NAME_BY_CODE } from "@/shared/api/region-codes"
+
 /**
  * 지역명 표시용 포맷 — 행정 접미사(시/군/구, 특별시/광역시 등)를 뗀다.
  * 데이터 키(geojson feature name)는 풀네임을 유지하고 표시할 때만 사용.
@@ -31,5 +33,21 @@ const PROVINCE_BADGE_LABELS: Record<string, string> = {
 }
 
 export function formatProvinceBadgeName(province: string): string {
-  return PROVINCE_BADGE_LABELS[province] ?? formatRegionName(province)
+  return formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province)
+}
+
+const PROVINCE_NAME_BY_CODE: Record<string, string> = {
+  "31": "경기도",
+  "32": "강원도",
+  "33": "충청북도",
+  "34": "충청남도",
+  "35": "전라북도",
+  "36": "전라남도",
+  "37": "경상북도",
+  "38": "경상남도",
+  "39": "제주특별자치도",
+}
+
+export function provinceNameByCode(code: string): string | undefined {
+  return REGION_NAME_BY_CODE[code] ?? PROVINCE_NAME_BY_CODE[code]
 }

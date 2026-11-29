@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Calendar } from "./calendar"
-
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { LocaleContext } from "@/shared/lib/locale-context"
 
 const meta: Meta<typeof Calendar> = {
   component: Calendar,
@@ -17,6 +17,17 @@ const meta: Meta<typeof Calendar> = {
 }
 export default meta
 type Story = StoryObj<typeof Calendar>
+
+export const English: Story = {
+  decorators: [
+    (Story) => (
+      <LocaleContext.Provider value="en">
+        <Story />
+      </LocaleContext.Provider>
+    ),
+  ],
+  args: { defaultMonth: new Date(2026, 6, 1) },
+}
 
 /** 단일 날짜 선택. */
 export const Single: Story = {

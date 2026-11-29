@@ -1,4 +1,5 @@
 import { useRouter } from "@tanstack/react-router"
+import { useTranslation } from "@/shared/lib/locale-context"
 import iconZzzSrc from "@/shared/assets/icon-zzz.svg"
 import { useBlockedAuthorStore, useBlockedAuthors } from "@/entities/photo"
 import { useSessionStore } from "@/entities/user"
@@ -8,6 +9,7 @@ import { MobileLayout } from "@/shared/ui/mobile-layout"
 import { showToast } from "@/shared/ui/toast"
 
 function BlockedUsersContent() {
+  const t = useTranslation()
   const router = useRouter()
   const accountId = useSessionStore((state) => state.currentUser?.id)
   const authors = useBlockedAuthors(accountId)
@@ -18,7 +20,7 @@ function BlockedUsersContent() {
   return (
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle pb-[max(env(safe-area-inset-bottom),34px)]">
       <Header
-        title="차단한 사용자"
+        title={t("차단한 사용자", "Blocked users")}
         onIconClick={() => {
           void router.navigate({ to: "/my-page" })
         }}
@@ -26,7 +28,10 @@ function BlockedUsersContent() {
       <main className="flex flex-1 flex-col gap-4 px-4 py-4">
         {failed ? (
           <p role="alert" className="text-b6 text-fg-danger-solid">
-            차단 목록을 읽지 못했어요. 브라우저 저장소 설정을 확인해 주세요.
+            {t(
+              "차단 목록을 읽지 못했어요. 브라우저 저장소 설정을 확인해 주세요.",
+              "Couldn't load your blocked users. Check your browser storage settings."
+            )}
           </p>
         ) : authors.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 py-12 text-center">
@@ -35,12 +40,12 @@ function BlockedUsersContent() {
             </span>
             <div className="flex flex-col gap-2">
               <h2 className="text-h6 text-fg-neutral-bold">
-                차단한 사용자가 없어요
+                {t("차단한 사용자가 없어요", "You haven't blocked anyone")}
               </h2>
               <p className="text-b6 text-fg-neutral-subtle">
-                차단한 사용자는 이곳에서
+                {t("차단한 사용자는 이곳에서", "You can review and unblock")}
                 <br />
-                확인하고 해제할 수 있어요.
+                {t("확인하고 해제할 수 있어요.", "blocked users here.")}
               </p>
             </div>
           </div>
@@ -56,7 +61,10 @@ function BlockedUsersContent() {
                 </span>
                 <button
                   type="button"
-                  aria-label={`${author.nickname} 차단 해제`}
+                  aria-label={t(
+                    `${author.nickname} 차단 해제`,
+                    `Unblock ${author.nickname}`
+                  )}
                   className="min-h-11 shrink-0 px-2 text-h8 text-fg-brand-solid"
                   onClick={() => {
                     try {
@@ -64,18 +72,21 @@ function BlockedUsersContent() {
                         .getState()
                         .unblock(accountId, author.id)
                       showToast({
-                        message: "차단을 해제했어요.",
+                        message: t("차단을 해제했어요.", "User unblocked."),
                         icon: "check",
                       })
                     } catch {
                       showToast({
-                        message: "차단 해제를 저장하지 못했어요.",
+                        message: t(
+                          "차단 해제를 저장하지 못했어요.",
+                          "Couldn't save the change."
+                        ),
                         icon: "alert",
                       })
                     }
                   }}
                 >
-                  해제
+                  {t("해제", "Unblock")}
                 </button>
               </li>
             ))}

@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import type { TravelKeyword } from "@/entities/photo"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import iconAddSrc from "@/shared/assets/icon-add.svg"
 import { Input } from "@/shared/ui/input"
 
@@ -21,6 +22,8 @@ export function PhotoStep({
   comment: string
   onCommentChange: (value: string) => void
 }) {
+  const locale = useLocale()
+  const t = useTranslation()
   return (
     <div className="travel-record-photo-group mx-auto flex w-fit max-w-full flex-col gap-2">
       {/* 피그마 비율(343x377)을 유지하고, 낮은 화면에서는 높이를 줄여 너비를 함께 축소한다. */}
@@ -39,7 +42,7 @@ export function PhotoStep({
                 <img src={iconAddSrc} alt="" className="size-5" />
               </span>
               <span className="text-h8-1 text-fg-neutral-bold">
-                사진 추가하기
+                {t("사진 추가하기", "Add a photo")}
               </span>
             </span>
           )}
@@ -57,7 +60,9 @@ export function PhotoStep({
               className="size-10 shrink-0 object-contain"
             />
             {/* 이 시안(3065-15424)만 fill이 토큰이 아닌 raw #000이다 */}
-            <span className="text-h3 text-black">{keyword.label}</span>
+            <span className="text-h3 text-black">
+              {locale === "en" ? keyword.englishLabel : keyword.label}
+            </span>
           </span>
         ) : null}
       </div>
@@ -68,7 +73,10 @@ export function PhotoStep({
         onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
           onCommentChange(e.target.value)
         }
-        placeholder="사진 한 줄 설명을 적고 친구와 공유해요"
+        placeholder={t(
+          "사진 한 줄 설명을 적고 친구와 공유해요",
+          "Write a short caption and share it with friends"
+        )}
         maxLength={40}
       />
     </div>

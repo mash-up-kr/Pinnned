@@ -5,6 +5,7 @@ import { RecordTile, RecordTileSkeleton } from "./RecordTile"
 import type { RecordMember } from "./RecordTile"
 import type { Photo } from "@/entities/photo"
 import type { PhotoViewerUploader } from "@/features/photo-gallery"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import { cn } from "@/shared/lib/utils"
 import { MobileLayout } from "@/shared/ui/mobile-layout"
 import { QueryFeedback } from "@/shared/ui/query-feedback"
@@ -23,7 +24,7 @@ import {
 } from "@/entities/photo"
 import { selectCurrentPotMembers, usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
-import { formatRegionName } from "@/entities/region"
+import { useRegionName } from "@/entities/region"
 import { isTravelAlbumRegionEntry } from "@/shared/lib/travel-album-navigation"
 
 /** 그리드 카드 1개 — 사진 1장(기록 O) 또는 멤버 placeholder(기록 X, photo null) */
@@ -34,6 +35,9 @@ interface RecordCard {
 }
 
 function TravelAlbumRegionContent({ region }: { region: string }) {
+  const locale = useLocale()
+  const regionName = useRegionName()
+  const t = useTranslation()
   const router = useRouter()
   const locationState = useLocation({ select: (location) => location.state })
   const currentPotId = usePotStore((s) => s.currentPotId)
@@ -184,14 +188,14 @@ function TravelAlbumRegionContent({ region }: { region: string }) {
       <div className="pt-[var(--safe-top)]">
         <div className="relative flex flex-col items-center gap-1 pt-5 pb-4">
           <ButtonIcon
-            aria-label="뒤로 가기"
+            aria-label={t("뒤로 가기", "Go back")}
             onClick={goBack}
             className="absolute top-[17px] left-4 z-10"
           >
             <img src={iconArrowLeftSrc} alt="" className="size-6" />
           </ButtonIcon>
           <h1 className="pointer-events-none text-h3 text-fg-neutral-bold [text-shadow:0_0_32px_white]">
-            {formatRegionName(region)}
+            {regionName(region)}
           </h1>
           {/* 멤버 프로필 나열 + "n/N명 기록 완료" — n은 이 지역에 올린 멤버 수, N은 팟 전체 (정책 2).
               올린 멤버는 실선, 안 올린 멤버는 점선 프로필 */}
@@ -219,7 +223,8 @@ function TravelAlbumRegionContent({ region }: { region: string }) {
             </div>
             <p className="text-h9 text-fg-neutral-subtle">
               <span className="text-fg-neutral-bold">{uploadedIds.size}</span>/
-              {orderedMembers.length}명 기록 완료
+              {orderedMembers.length}
+              {t("명 기록 완료", " members posted")}
             </p>
           </div>
         </div>
@@ -242,7 +247,8 @@ function TravelAlbumRegionContent({ region }: { region: string }) {
                 alt=""
                 className="size-5 object-contain"
               />
-              {keyword.label} {keywordCounts.get(keyword.id)}
+              {locale === "en" ? keyword.englishLabel : keyword.label}{" "}
+              {keywordCounts.get(keyword.id)}
             </span>
           ))}
         </div>
@@ -252,8 +258,14 @@ function TravelAlbumRegionContent({ region }: { region: string }) {
         <QueryFeedback
           message={
             regionPhotos.length > 0
-              ? "새 사진을 불러오지 못했어요. 이전 기록을 표시하고 있어요."
-              : "사진을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요."
+              ? t(
+                  "새 사진을 불러오지 못했어요. 이전 기록을 표시하고 있어요.",
+                  "Couldn't load new photos. Showing previous records."
+                )
+              : t(
+                  "사진을 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.",
+                  "Couldn't load photos. Check your connection and try again."
+                )
           }
           onAction={() => void refetch()}
           pending={isFetching}

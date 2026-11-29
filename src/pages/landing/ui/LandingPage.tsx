@@ -6,6 +6,11 @@ import { ButtonCta } from "@/shared/ui/button-cta"
 import { API_BASE_URL, USE_MOCK } from "@/shared/api/client"
 import { isIos } from "@/shared/lib/is-ios"
 import { APP_LOGIN_MARKER } from "@/shared/lib/app-login"
+import {
+  changeLocale,
+  useLocale,
+  useTranslation,
+} from "@/shared/lib/locale-context"
 import { RedirectIfAuthed } from "@/features/auth"
 import iconAppleSrc from "@/shared/assets/icon-apple.svg"
 import iconGoogleSrc from "@/shared/assets/icon-google.svg"
@@ -21,6 +26,8 @@ type Provider = "kakao" | "apple" | "google"
  */
 export function LandingPage() {
   const router = useRouter()
+  const locale = useLocale()
+  const t = useTranslation()
   React.useEffect(() => {
     window.sessionStorage.removeItem(APP_LOGIN_MARKER)
   }, [])
@@ -57,7 +64,12 @@ export function LandingPage() {
     <>
       {/* 페이지 유일한 제목 — 스플래시는 영상뿐이라 스크린리더·검색엔진이 읽을 텍스트가 없다.
           RedirectIfAuthed 안에 두면 하이드레이션 전엔 렌더되지 않아 SSR HTML에서 빠진다 */}
-      <h1 className="sr-only">Pinnned — 친구와 함께 만드는 여행 기록 지도</h1>
+      <h1 className="sr-only">
+        {t(
+          "Pinnned — 친구와 함께 만드는 여행 기록 지도",
+          "Pinnned — Map your travels with friends"
+        )}
+      </h1>
       <RedirectIfAuthed>
         <AppSplash onMotionEnd={finishSplash}>
           {/* CTA — Action Area px-16, 홈 인디케이터 영역(34px) 위. 스플래시 모션 종료 후 페이드인.
@@ -79,13 +91,13 @@ export function LandingPage() {
               onClick={() => startLogin("kakao")}
             >
               <img src={iconKakaoSrc} alt="" className="size-6" />
-              카카오로 시작하기
+              {t("카카오로 시작하기", "Continue with Kakao")}
             </ButtonCta>
             {/* Apple 버튼 가이드: 다른 로그인 버튼과 같은 크기, 검정 배경·흰 로고 — primary 토큰이 그대로 맞는다 */}
             {showApple && (
               <ButtonCta className="gap-2" onClick={() => startLogin("apple")}>
                 <img src={iconAppleSrc} alt="" className="size-6" />
-                Apple로 시작하기
+                {t("Apple로 시작하기", "Continue with Apple")}
               </ButtonCta>
             )}
             {/* Google 버튼 가이드: 흰 배경 + 컬러 G 로고. G는 24px 박스를 꽉 채워 카카오(16px 글리프)보다 커 보여 18px로 */}
@@ -94,8 +106,16 @@ export function LandingPage() {
               onClick={() => startLogin("google")}
             >
               <img src={iconGoogleSrc} alt="" className="size-4.5" />
-              Google로 시작하기
+              {t("Google로 시작하기", "Continue with Google")}
             </ButtonCta>
+            <button
+              type="button"
+              className="self-center rounded-lg px-3 py-2 text-b6 text-fg-neutral-solid"
+              lang={locale === "ko" ? "en" : "ko"}
+              onClick={() => changeLocale(locale === "ko" ? "en" : "ko")}
+            >
+              {t("English", "한국어")}
+            </button>
           </div>
         </AppSplash>
       </RedirectIfAuthed>

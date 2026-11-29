@@ -1,6 +1,7 @@
 import * as React from "react"
 import { getMapLoadingState } from "../lib/mapLoading"
 import type { TravelMapImplProps } from "./TravelMapGoogleImpl"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { loadKoreaGeoJson } from "@/shared/lib/loadKoreaGeoJson"
 import { cn } from "@/shared/lib/utils"
@@ -15,6 +16,7 @@ export function TravelMapGoogle({
   onMapReady,
   ...implProps
 }: TravelMapImplProps & { className?: string }) {
+  const t = useTranslation()
   const [Impl, setImpl] =
     React.useState<React.ComponentType<TravelMapImplProps> | null>(null)
   // 지역 폴리곤과 Google 기본 타일이 모두 준비된 뒤에만 로딩 오버레이를 닫는다.
@@ -156,10 +158,19 @@ export function TravelMapGoogle({
           >
             <p className="text-b6 text-fg-neutral-subtle">
               {loadingState === "impl-error"
-                ? "지도를 불러오는 중 문제가 발생했어요."
+                ? t(
+                    "지도를 불러오는 중 문제가 발생했어요.",
+                    "Something went wrong while loading the map."
+                  )
                 : loadingState === "geo-error"
-                  ? "지도 경계 데이터를 불러오지 못했어요."
-                  : "지도가 준비되지 않았어요. 네트워크 상태를 확인해 주세요."}
+                  ? t(
+                      "지도 경계 데이터를 불러오지 못했어요.",
+                      "Couldn't load the map boundaries."
+                    )
+                  : t(
+                      "지도가 준비되지 않았어요. 네트워크 상태를 확인해 주세요.",
+                      "The map isn't ready. Check your connection."
+                    )}
             </p>
             <Button
               variant="surface"
@@ -169,14 +180,16 @@ export function TravelMapGoogle({
               aria-busy={retrying}
               onClick={handleRetry}
             >
-              {retrying ? "다시 불러오는 중" : "다시 시도"}
+              {retrying
+                ? t("다시 불러오는 중", "Reloading")
+                : t("다시 시도", "Try again")}
             </Button>
           </div>
         ) : (
           /* 시안 3065-19371 — 핀 심볼만 바운스하고 두 텍스트는 고정 */
           <div
             role="status"
-            aria-label="지도를 불러오는 중"
+            aria-label={t("지도를 불러오는 중", "Loading the map")}
             className="flex flex-col items-center gap-4 px-4 py-2"
           >
             <div className="flex flex-col items-center gap-4">
@@ -202,7 +215,7 @@ export function TravelMapGoogle({
                 !loadingFontsReady && "invisible"
               )}
             >
-              잠시만 기다려주세요...
+              {t("잠시만 기다려주세요...", "Please wait…")}
             </p>
           </div>
         )}

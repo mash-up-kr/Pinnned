@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useRouter, useSearch } from "@tanstack/react-router"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { setTokens } from "@/shared/api/token-storage"
 import { showToast } from "@/shared/ui/toast"
@@ -18,6 +19,7 @@ import { MobileLayout } from "@/shared/ui/mobile-layout"
 
 /** 백엔드 소셜 로그인(카카오·Apple·Google) 콜백이 ?code(성공) 또는 ?error(실패)를 붙여 보내는 착지 페이지. */
 export function LoginCallbackPage() {
+  const t = useTranslation()
   const router = useRouter()
   const login = useSessionStore((s) => s.login)
   const { code, error } = useSearch({ from: "/login/callback" })
@@ -62,7 +64,12 @@ export function LoginCallbackPage() {
     }
 
     if (error || !code) {
-      fail("로그인에 실패했어요. 다시 시도해 주세요.")
+      fail(
+        t(
+          "로그인에 실패했어요. 다시 시도해 주세요.",
+          "Couldn't sign in. Please try again."
+        )
+      )
       return
     }
 
@@ -92,21 +99,36 @@ export function LoginCallbackPage() {
           }
           return
         }
-        fail("로그인에 실패했어요. 다시 시도해 주세요.")
+        fail(
+          t(
+            "로그인에 실패했어요. 다시 시도해 주세요.",
+            "Couldn't sign in. Please try again."
+          )
+        )
       } catch {
         // 교환 코드 만료(2분)·재사용 포함
-        fail("로그인이 만료됐어요. 다시 시도해 주세요.")
+        fail(
+          t(
+            "로그인이 만료됐어요. 다시 시도해 주세요.",
+            "Your session expired. Please try again."
+          )
+        )
       }
     })()
-  }, [code, error, login, returnToApp, router])
+  }, [code, error, login, returnToApp, router, t])
 
   if (appRedirectFailed && returnToApp && code && !error) {
     return (
       <MobileLayout className="flex flex-col justify-center gap-6 px-4 text-center">
         <div>
-          <h1 className="text-h3 text-fg-neutral-bold">앱을 열지 못했어요</h1>
+          <h1 className="text-h3 text-fg-neutral-bold">
+            {t("앱을 열지 못했어요", "Couldn't open the app")}
+          </h1>
           <p className="mt-2 text-b7 text-fg-neutral-subtle">
-            다시 시도하거나 웹에서 로그인을 완료해 주세요.
+            {t(
+              "다시 시도하거나 웹에서 로그인을 완료해 주세요.",
+              "Try again or finish signing in on the web."
+            )}
           </p>
         </div>
         <div className="flex flex-col gap-3">
@@ -115,7 +137,7 @@ export function LoginCallbackPage() {
               window.location.href = `${APP_LOGIN_SCHEME}://login/callback?code=${encodeURIComponent(code)}`
             }}
           >
-            앱에서 다시 시도
+            {t("앱에서 다시 시도", "Try again in the app")}
           </ButtonCta>
           <ButtonCta
             variant="secondary"
@@ -124,7 +146,7 @@ export function LoginCallbackPage() {
               setReturnToApp(false)
             }}
           >
-            웹에서 계속
+            {t("웹에서 계속", "Continue on the web")}
           </ButtonCta>
         </div>
       </MobileLayout>

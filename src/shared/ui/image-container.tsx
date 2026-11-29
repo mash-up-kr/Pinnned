@@ -1,5 +1,6 @@
 import * as React from "react"
 import { X } from "lucide-react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { cn } from "@/shared/lib/utils"
 
@@ -35,6 +36,7 @@ export function ImageContainer({
   className,
   ...props
 }: ImageContainerProps) {
+  const t = useTranslation()
   const [error, setError] = React.useState(false)
 
   React.useEffect(() => {
@@ -67,7 +69,7 @@ export function ImageContainer({
       {onRemove ? (
         <button
           type="button"
-          aria-label="이미지 제거"
+          aria-label={t("이미지 제거", "Remove image")}
           onClick={onRemove}
           className="absolute top-1.5 right-1.5 flex size-5.5 items-center justify-center rounded-full bg-neutral-900/60"
         >

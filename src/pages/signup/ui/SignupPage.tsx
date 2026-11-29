@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { DialogTitle } from "@/shared/ui/dialog"
@@ -47,28 +48,31 @@ function PermissionContent({
   onClose: () => void
   onCancel: () => void
 }) {
+  const t = useTranslation()
   return (
     <>
       <button
         type="button"
-        aria-label="닫기"
+        aria-label={t("닫기", "Close")}
         className="absolute top-2 right-2 flex size-11 items-center justify-center"
         onClick={onClose}
       >
         <img src={iconCloseSrc} alt="" className="size-5" />
       </button>
       <DialogTitle className="py-2 text-center text-h5-1 text-fg-neutral-bold">
-        서비스 이용을 위해
+        {t("서비스 이용을 위해", "To use Pinnned,")}
         <br />
-        접근 권한을 허용해 주세요.
+        {t("접근 권한을 허용해 주세요.", "please allow access.")}
       </DialogTitle>
       <div className="flex items-center rounded-[12px] bg-bg-neutral-subtle p-5">
         <div className="flex items-center gap-3">
           <img src={iconCameraSrc} alt="" className="size-9 shrink-0" />
           <div className="flex flex-col gap-1">
-            <span className="text-h6-1 text-fg-neutral-bold">갤러리</span>
+            <span className="text-h6-1 text-fg-neutral-bold">
+              {t("갤러리", "Photo library")}
+            </span>
             <span className="text-b8 text-fg-neutral-subtle">
-              이미지 저장 및 업로드
+              {t("이미지 저장 및 업로드", "Save and upload images")}
             </span>
           </div>
         </div>
@@ -79,10 +83,10 @@ function PermissionContent({
           className="w-25 shrink-0"
           onClick={onCancel}
         >
-          취소
+          {t("취소", "Cancel")}
         </ButtonCta>
         <ButtonCta className="flex-1" onClick={onClose}>
-          확인
+          {t("확인", "OK")}
         </ButtonCta>
       </div>
     </>
@@ -98,11 +102,12 @@ function PermissionRequiredContent({
   onClose: () => void
   onConfirm: () => void
 }) {
+  const t = useTranslation()
   return (
     <>
       <button
         type="button"
-        aria-label="닫기"
+        aria-label={t("닫기", "Close")}
         className="absolute top-2 right-2 flex size-11 items-center justify-center"
         onClick={onClose}
       >
@@ -110,15 +115,21 @@ function PermissionRequiredContent({
       </button>
       <div className="flex flex-col items-center gap-[10px] py-2 text-center">
         <DialogTitle className="text-h5-1 text-fg-neutral-bold">
-          원활한 서비스 이용을 위해
+          {t("원활한 서비스 이용을 위해", "To save and upload photos,")}
           <br />
-          갤러리 접근 권한을 허용해 주세요
+          {t(
+            "갤러리 접근 권한을 허용해 주세요",
+            "allow access to your photo library"
+          )}
         </DialogTitle>
         <p className="text-b6 text-fg-neutral-subtle">
-          갤러리 접근 권한 허용 시, 이미지 업로드가 가능합니다.
+          {t(
+            "갤러리 접근 권한 허용 시, 이미지 업로드가 가능합니다.",
+            "Photo library access lets you upload images."
+          )}
         </p>
       </div>
-      <ButtonCta onClick={onConfirm}>확인</ButtonCta>
+      <ButtonCta onClick={onConfirm}>{t("확인", "OK")}</ButtonCta>
     </>
   )
 }
@@ -169,11 +180,12 @@ function SignupCompleteContent({
   onClose: () => void
   onConfirm: () => void
 }) {
+  const t = useTranslation()
   return (
     <>
       <button
         type="button"
-        aria-label="닫기"
+        aria-label={t("닫기", "Close")}
         className="absolute top-2 right-2 flex size-11 items-center justify-center"
         onClick={onClose}
       >
@@ -181,20 +193,24 @@ function SignupCompleteContent({
       </button>
       <div className="flex flex-col gap-[10px] py-2 text-center">
         <DialogTitle className="text-h5-1 text-fg-neutral-bold">
-          {nickname}님
+          {t(`${nickname}님`, nickname)}
           <br />
-          회원가입이 완료되었어요!
+          {t("회원가입이 완료되었어요!", "You're all signed up!")}
         </DialogTitle>
         <p className="text-b6 text-fg-neutral-subtle">
-          친구와 함께 최고의 여행 순간을 담아 보세요.
+          {t(
+            "친구와 함께 최고의 여행 순간을 담아 보세요.",
+            "Capture your favorite travel moments with friends."
+          )}
         </p>
       </div>
-      <ButtonCta onClick={onConfirm}>확인</ButtonCta>
+      <ButtonCta onClick={onConfirm}>{t("확인", "OK")}</ButtonCta>
     </>
   )
 }
 
 export function SignupPage() {
+  const t = useTranslation()
   const router = useRouter()
   const login = useSessionStore((s) => s.login)
   // 실서버 모드: 콜백에서 받은 signupToken 없이는 가입 불가 — 랜딩으로 돌려보낸다
@@ -284,8 +300,14 @@ export function SignupPage() {
           showToast({
             message:
               e.status === 409
-                ? "이미 가입된 계정이에요. 다시 로그인해 주세요."
-                : "가입 시간이 만료됐어요. 다시 로그인해 주세요.",
+                ? t(
+                    "이미 가입된 계정이에요. 다시 로그인해 주세요.",
+                    "This account already exists. Please sign in again."
+                  )
+                : t(
+                    "가입 시간이 만료됐어요. 다시 로그인해 주세요.",
+                    "Your sign-up session expired. Please sign in again."
+                  ),
             icon: "alert",
             className: landingToastClassName(),
           })
@@ -293,7 +315,10 @@ export function SignupPage() {
           return
         }
         showToast({
-          message: "회원가입에 실패했어요. 다시 시도해 주세요.",
+          message: t(
+            "회원가입에 실패했어요. 다시 시도해 주세요.",
+            "Couldn't create your account. Please try again."
+          ),
           icon: "alert",
           // 가입 CTA(bottom 34 + 높이 56) 위 16px
           className: "bottom-[106px]",
@@ -334,7 +359,11 @@ export function SignupPage() {
 
   return (
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col">
-      <Header direction="center" icon={false} title="프로필 선택" />
+      <Header
+        direction="center"
+        icon={false}
+        title={t("프로필 선택", "Choose a profile photo")}
+      />
 
       <main
         className="flex flex-1 flex-col items-center gap-5 px-4 pt-7"
@@ -365,7 +394,7 @@ export function SignupPage() {
         />
 
         <p className="text-b6 text-fg-neutral-subtle">
-          혹은 기본 아바타를 선택해주세요
+          {t("혹은 기본 아바타를 선택해주세요", "Or choose a default avatar")}
         </p>
 
         {/* 간격: 375px에서 16px(디자인 기준), 화면이 넓어지면 뷰포트 따라 최대 40px까지 확장 */}
@@ -374,7 +403,7 @@ export function SignupPage() {
             <button
               key={i}
               type="button"
-              aria-label={`기본 아바타 ${i + 1}`}
+              aria-label={t(`기본 아바타 ${i + 1}`, `Default avatar ${i + 1}`)}
               aria-pressed={selectedAvatar === i}
               className="rounded-full"
               onClick={() => {
@@ -393,10 +422,15 @@ export function SignupPage() {
         </div>
 
         <TextField
-          placeholder="닉네임을 입력해 주세요."
+          placeholder={t("닉네임을 입력해 주세요.", "Enter your nickname.")}
           value={nickname}
           error={
-            nicknameTooLong ? "*닉네임은 최대 6글자까지 가능해요" : undefined
+            nicknameTooLong
+              ? t(
+                  "*닉네임은 최대 6글자까지 가능해요",
+                  "*Your nickname can be up to 6 characters."
+                )
+              : undefined
           }
           onChange={(e) =>
             setNickname(e.target.value.slice(0, NICKNAME_INPUT_MAX))
@@ -410,7 +444,7 @@ export function SignupPage() {
           aria-busy={submitting}
           onClick={() => void handleSubmit()}
         >
-          {submitting ? "가입 중…" : "다음"}
+          {submitting ? t("가입 중…", "Signing up…") : t("다음", "Next")}
         </ButtonCta>
       </div>
     </MobileLayout>

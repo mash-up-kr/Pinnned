@@ -19,6 +19,7 @@ export type TravelKeywordId =
 export interface TravelKeyword {
   id: TravelKeywordId
   label: string
+  englishLabel: string
   /** 키워드 스티커 그래픽 — 선택 화면·지도 위 스티커에 공통 사용 */
   emojiSrc: string
   /** 지도 핀·스티커 전용 그래픽 (Figma 2343-16755) */
@@ -43,6 +44,7 @@ export const TRAVEL_KEYWORDS: Array<TravelKeyword> = [
   {
     id: "HEALING",
     label: "힐링",
+    englishLabel: "Relaxation",
     emojiSrc: mapStickerHealingSrc,
     mapStickerSrc: mapStickerHealingSrc,
     mapPinSrc: mapPinHealingSrc,
@@ -54,6 +56,7 @@ export const TRAVEL_KEYWORDS: Array<TravelKeyword> = [
   {
     id: "ACTIVITY",
     label: "액티비티",
+    englishLabel: "Activities",
     emojiSrc: mapStickerActivitySrc,
     mapStickerSrc: mapStickerActivitySrc,
     mapPinSrc: mapPinActivitySrc,
@@ -65,6 +68,7 @@ export const TRAVEL_KEYWORDS: Array<TravelKeyword> = [
   {
     id: "FOOD",
     label: "맛집",
+    englishLabel: "Food",
     emojiSrc: mapStickerFoodSrc,
     mapStickerSrc: mapStickerFoodSrc,
     mapPinSrc: mapPinFoodSrc,
@@ -76,6 +80,7 @@ export const TRAVEL_KEYWORDS: Array<TravelKeyword> = [
   {
     id: "DESSERT",
     label: "디저트",
+    englishLabel: "Dessert",
     emojiSrc: mapStickerDessertSrc,
     mapStickerSrc: mapStickerDessertSrc,
     mapPinSrc: mapPinDessertSrc,
@@ -87,6 +92,7 @@ export const TRAVEL_KEYWORDS: Array<TravelKeyword> = [
   {
     id: "PHOTO",
     label: "사진",
+    englishLabel: "Photography",
     emojiSrc: mapStickerPhotoSrc,
     mapStickerSrc: mapStickerPhotoSrc,
     mapPinSrc: mapPinPhotoSrc,

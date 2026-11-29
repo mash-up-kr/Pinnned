@@ -2,6 +2,7 @@ import globeSrc from "../assets/globe.png"
 import type { ComponentProps } from "react"
 
 import { cn } from "@/shared/lib/utils"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 /**
  * 지도 메인 하단 내비게이션 (시안 1745-38063). 어두운 필 바 위에 지구본이 얹힌 형태.
@@ -26,9 +27,10 @@ function BottomNav({
   /** 여행 기록이 하나도 없으면 지도에서 앨범 진입 불가 */
   albumDisabled?: boolean
 }) {
+  const t = useTranslation()
   return (
     <nav
-      aria-label="주요 메뉴"
+      aria-label={t("주요 메뉴", "Main navigation")}
       className={cn(
         "relative mx-auto w-[310px] [view-transition-name:app-bottom-nav]",
         className
@@ -57,7 +59,7 @@ function BottomNav({
             />
           </svg>
           <span className="text-[10px] leading-[1.5] font-semibold tracking-[-0.2px]">
-            여행 앨범
+            {t("여행 앨범", "Travel album")}
           </span>
         </button>
         <button
@@ -77,7 +79,7 @@ function BottomNav({
             />
           </svg>
           <span className="text-[10px] leading-[1.5] font-semibold tracking-[-0.2px]">
-            마이페이지
+            {t("마이페이지", "My page")}
           </span>
         </button>
       </div>
@@ -87,7 +89,7 @@ function BottomNav({
       {onGlobeClick ? (
         <button
           type="button"
-          aria-label="지도 보기"
+          aria-label={t("지도 보기", "View map")}
           onClick={onGlobeClick}
           className="absolute top-[-35.36px] left-1/2 -translate-x-1/2 transition-transform duration-100 ease-out active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100"
         >

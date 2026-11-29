@@ -57,6 +57,7 @@ import type { ImageFillOverlay } from "../lib/ImageFillOverlay"
 import type { RegionFill } from "@/entities/region"
 import type { DecoratePreview } from "@/features/travel-record"
 import type { TravelKeyword, TravelKeywordId } from "@/entities/photo"
+import { useLocale, useTranslation } from "@/shared/lib/locale-context"
 import {
   findKeyword,
   useAllPhotos,
@@ -65,8 +66,9 @@ import {
 } from "@/entities/photo"
 import {
   formatProvinceBadgeName,
-  formatRegionName,
+  provinceNameByCode,
   useRegionColorStore,
+  useRegionName,
 } from "@/entities/region"
 import {
   selectCurrentPotMembers,
@@ -186,6 +188,7 @@ type Centroid = {
 /** 1단계(전국 뷰) 도 단위 집계 — Figma 줌인 기준(1959-6730) */
 type ProvinceAggregate = {
   province: string
+  displayName?: string
   keyword: TravelKeyword
   /** 도 소속 전체 지역명 — 1단계에서 도 전체를 색칠할 때 사용 */
   regions: Array<string>
@@ -212,22 +215,6 @@ type CameraPadding = {
   bottom: number
   left: number
   right: number
-}
-
-const PROVINCE_NAME_BY_CODE: Record<string, string> = {
-  "31": "경기도",
-  "32": "강원도",
-  "33": "충청북도",
-  "34": "충청남도",
-  "35": "전라북도",
-  "36": "전라남도",
-  "37": "경상북도",
-  "38": "경상남도",
-  "39": "제주특별자치도",
-}
-
-function provinceNameByCode(code: string): string | undefined {
-  return REGION_NAME_BY_CODE[code] ?? PROVINCE_NAME_BY_CODE[code]
 }
 
 function MapStickerGraphic({
@@ -275,6 +262,7 @@ function CategoryMapPin({
   bottomBadge?: string
   topBadge?: string
 }) {
+  const t = useTranslation()
   const badgeStyle = { backgroundColor: keyword.mapColor }
 
   return (
@@ -283,7 +271,7 @@ function CategoryMapPin({
     <div className="relative h-[51px] w-[46px]">
       {topBadge ? (
         <span
-          aria-label={`여행 ${topBadge}회`}
+          aria-label={t(`여행 ${topBadge}회`, `${topBadge} trips`)}
           className={cn(CATEGORY_PIN_COUNT_BADGE, "absolute")}
           style={badgeStyle}
         >
@@ -374,6 +362,8 @@ const RegionAddMarkers = React.memo(function RegionAddMarkerLayer({
   markers: Array<Centroid>
   onStartDecorate: (name: string) => void
 }) {
+  const t = useTranslation()
+  const regionName = useRegionName()
   return (
     <>
       {markers.map(({ name, lng, lat }) => (
@@ -386,7 +376,7 @@ const RegionAddMarkers = React.memo(function RegionAddMarkerLayer({
           // 클릭·접근성은 마커 자체가 처리한다 (MARKER_CONTENT 참고).
           // clickable이 없으면 콘텐츠에 pointer-events:none이 걸려 클릭도 안 먹는다
           clickable
-          title={`${name} 꾸미기`}
+          title={t(`${name} 꾸미기`, `Customize ${regionName(name)}`)}
           onClick={() => onStartDecorate(name)}
         >
           <div className={MARKER_CONTENT}>
@@ -394,7 +384,7 @@ const RegionAddMarkers = React.memo(function RegionAddMarkerLayer({
               <img src={iconAddSrc} alt="" className="size-5" />
             </span>
             <span className="text-h8-1 text-fg-neutral-bold [text-shadow:0_0_8px_white]">
-              {formatRegionName(name)}
+              {regionName(name)}
             </span>
           </div>
         </AdvancedMarker>
@@ -411,6 +401,8 @@ const CollaborationProgressMarkers = React.memo(
     markers: Array<CollaborationProgressMarker>
     onRegionClick: (name: string) => void
   }) {
+    const t = useTranslation()
+    const regionName = useRegionName()
     return (
       <>
         {markers.map(({ name, lng, lat, trip }) => (
@@ -421,12 +413,15 @@ const CollaborationProgressMarkers = React.memo(
             collisionBehavior={DETAIL_MARKER_COLLISION}
             zIndex={DETAIL_ACTION_Z_INDEX}
             clickable
-            title={`${formatRegionName(name)} 여행 기록`}
+            title={t(
+              `${regionName(name)} 여행 기록`,
+              `${regionName(name)} travel records`
+            )}
             onClick={() => onRegionClick(name)}
           >
             <div className={MARKER_CONTENT}>
               <span className="text-h8-1 text-fg-neutral-bold [text-shadow:0_0_8px_white]">
-                {formatRegionName(name)}
+                {regionName(name)}
               </span>
               {/* 등록한 인원 / 전체 팟원 수 — 완료 여부와 관계없이 진행 상황을 표시한다 */}
               {trip.hasMine && !trip.isComplete ? (
@@ -454,6 +449,7 @@ const ProvinceAggregateMarkers = React.memo(
   }: {
     aggregates: Array<ProvinceAggregate>
   }) {
+    const t = useTranslation()
     return (
       <>
         {aggregates.map((agg) => (
@@ -464,12 +460,13 @@ const ProvinceAggregateMarkers = React.memo(
           >
             <CategoryMapPin
               keyword={agg.keyword}
-              imageAlt={`${formatProvinceBadgeName(agg.province)} 대표 키워드 ${
-                agg.keyword.label
-              }`}
-              bottomBadge={`${formatProvinceBadgeName(agg.province)}+${
-                agg.regionCount
-              }`}
+              imageAlt={t(
+                `${agg.displayName ?? formatProvinceBadgeName(agg.province)} 대표 키워드 ${
+                  agg.keyword.label
+                }`,
+                `${agg.displayName ?? formatProvinceBadgeName(agg.province)}: ${agg.keyword.englishLabel}`
+              )}
+              bottomBadge={`${agg.displayName ?? formatProvinceBadgeName(agg.province)}+${agg.regionCount}`}
             />
           </AdvancedMarker>
         ))}
@@ -487,6 +484,8 @@ const TripStickerMarkers = React.memo(function TripStickerMarkerLayer({
   stickerOnly: boolean
   onTripClick: (trip: CollaborationTrip) => void
 }) {
+  const t = useTranslation()
+  const regionName = useRegionName()
   return (
     <>
       {pins.map((p) => (
@@ -499,7 +498,10 @@ const TripStickerMarkers = React.memo(function TripStickerMarkerLayer({
           collisionBehavior={DETAIL_MARKER_COLLISION}
           zIndex={DETAIL_STICKER_Z_INDEX}
           clickable
-          title={`${formatRegionName(p.trip.region)} 여행 기록하기`}
+          title={t(
+            `${regionName(p.trip.region)} 여행 기록하기`,
+            `Record a trip to ${regionName(p.trip.region)}`
+          )}
           onClick={() => onTripClick(p.trip)}
         >
           {stickerOnly ? (
@@ -517,9 +519,10 @@ const TripStickerMarkers = React.memo(function TripStickerMarkerLayer({
             <div className="transition-transform hover:scale-110 active:scale-95">
               <CategoryMapPin
                 keyword={p.keyword}
-                imageAlt={`${formatRegionName(p.trip.region)} ${
-                  p.keyword.label
-                }`}
+                imageAlt={t(
+                  `${regionName(p.trip.region)} ${p.keyword.label}`,
+                  `${regionName(p.trip.region)} ${p.keyword.englishLabel}`
+                )}
                 topBadge={p.visitCount > 1 ? String(p.visitCount) : undefined}
               />
             </div>
@@ -710,6 +713,8 @@ export type TravelMapImplProps = {
 }
 
 export function TravelMapGoogleImpl(props: TravelMapImplProps) {
+  const locale = useLocale()
+  const t = useTranslation()
   const { onReady } = props
   const missingKey = !GOOGLE_MAPS_KEY
   // 키가 없으면 지도가 뜰 일이 없다 — 준비 완료로 알려야 래퍼 스켈레톤이 내려가고
@@ -721,13 +726,19 @@ export function TravelMapGoogleImpl(props: TravelMapImplProps) {
   if (missingKey) {
     return (
       <div className="flex size-full items-center justify-center bg-muted p-6 text-center text-b6 text-muted-foreground">
-        VITE_GOOGLE_MAPS_API_KEY가 설정되지 않았습니다. .env에 Google Maps
-        JavaScript API 키를 추가해 주세요.
+        {t(
+          "VITE_GOOGLE_MAPS_API_KEY가 설정되지 않았습니다. .env에 Google Maps JavaScript API 키를 추가해 주세요.",
+          "The map is unavailable because the Google Maps API key is missing."
+        )}
       </div>
     )
   }
   return (
-    <APIProvider apiKey={GOOGLE_MAPS_KEY} libraries={["marker"]}>
+    <APIProvider
+      apiKey={GOOGLE_MAPS_KEY}
+      language={locale}
+      libraries={["marker"]}
+    >
       <TravelMapGoogleInner {...props} />
     </APIProvider>
   )
@@ -1093,10 +1104,15 @@ function TravelMapGoogleInner({
   onTilesLoaded,
   onReady,
 }: TravelMapImplProps) {
+  const locale = useLocale()
+  const t = useTranslation()
+  const regionName = useRegionName()
   const router = useRouter()
   const currentPotId = usePotStore((s) => s.currentPotId)
   const currentPotName = usePotStore(
-    (s) => s.pots.find((pot) => pot.id === s.currentPotId)?.name ?? "우리 팟"
+    (s) =>
+      s.pots.find((pot) => pot.id === s.currentPotId)?.name ??
+      t("우리 팟", "Our travel group")
   )
   const currentUser = useSessionStore((s) => s.currentUser)
   const currentUserId = currentUser?.id ?? null
@@ -1233,6 +1249,8 @@ function TravelMapGoogleInner({
         return [
           {
             province,
+            displayName:
+              cell.regionName === cell.regionCode ? undefined : cell.regionName,
             keyword,
             regions: members.map((member) => member.name),
             regionCount: cell.regionCount,
@@ -1408,12 +1426,18 @@ function TravelMapGoogleInner({
     ? (partyMembers.find(
         (member) =>
           member.id === encouragementTrip.representativePhoto.uploaderId
-      )?.nickname ?? "팟원")
-    : "팟원"
+      )?.nickname ?? t("팟원", "Member"))
+    : t("팟원", "Member")
   const encouragementMessage = encouragementTrip
     ? encouragementTrip.representativePhoto.uploaderId === currentUserId
-      ? `${formatRegionName(encouragementTrip.region)} 여행 기록이 진행 중이에요!`
-      : `‘${encouragementRecorderName}’ 님이 ${formatRegionName(encouragementTrip.region)} 여행 기록을 시작했어요!`
+      ? t(
+          `${regionName(encouragementTrip.region)} 여행 기록이 진행 중이에요!`,
+          `A trip to ${regionName(encouragementTrip.region)} is being recorded!`
+        )
+      : t(
+          `‘${encouragementRecorderName}’ 님이 ${regionName(encouragementTrip.region)} 여행 기록을 시작했어요!`,
+          `${encouragementRecorderName} started recording a trip to ${regionName(encouragementTrip.region)}!`
+        )
     : ""
   const visibleRecordTip =
     latestMissingMineTrip &&
@@ -1877,8 +1901,14 @@ function TravelMapGoogleInner({
           >
             <CategoryMapPin
               keyword={countryKeyword}
-              imageAlt={`대한민국 대표 키워드 ${countryKeyword.label}`}
-              bottomBadge={`대한민국+${countryRegionCount}`}
+              imageAlt={t(
+                `대한민국 대표 키워드 ${locale === "en" ? countryKeyword.englishLabel : countryKeyword.label}`,
+                `Top keyword in South Korea: ${countryKeyword.englishLabel}`
+              )}
+              bottomBadge={t(
+                `대한민국+${countryRegionCount}`,
+                `South Korea +${countryRegionCount}`
+              )}
             />
           </AdvancedMarker>
         ) : null}
@@ -1897,7 +1927,10 @@ function TravelMapGoogleInner({
             collisionBehavior={DETAIL_MARKER_COLLISION}
             zIndex={DETAIL_TOOLTIP_Z_INDEX}
             clickable
-            title={`‘${formatRegionName(visibleRecordTip.trip.region)}’ 기록하기`}
+            title={t(
+              `‘${regionName(visibleRecordTip.trip.region)}’ 기록하기`,
+              `Record a trip to ${regionName(visibleRecordTip.trip.region)}`
+            )}
             onClick={() => {
               setDismissedRecordTipKey(visibleRecordTip.trip.key)
               handleRegionAction(visibleRecordTip.trip.region, false)
@@ -1906,7 +1939,10 @@ function TravelMapGoogleInner({
             <div className="-translate-y-8">
               <MapPillTooltip className="gap-1" withCaret>
                 <span className="flex items-center gap-1">
-                  {`‘${formatRegionName(visibleRecordTip.trip.region)}’ 기록하기`}
+                  {t(
+                    `‘${regionName(visibleRecordTip.trip.region)}’ 기록하기`,
+                    `Record a trip to ${regionName(visibleRecordTip.trip.region)}`
+                  )}
                   <span className="flex size-4 items-center justify-center rounded-full bg-bg-neutral-weak text-fg-neutral-bold">
                     <ArrowRight className="size-3" />
                   </span>
@@ -1926,7 +1962,7 @@ function TravelMapGoogleInner({
           >
             {/* 시안대로 배경 없는 텍스트만 — 지도 지명 라벨과 겹칠 때 대비용 은은한 글로우 */}
             <span className="text-h2 text-fg-neutral-bold [text-shadow:0_0_8px_white]">
-              {formatRegionName(decorating)}
+              {regionName(decorating)}
             </span>
           </AdvancedMarker>
         ) : null}
@@ -1967,10 +2003,13 @@ function TravelMapGoogleInner({
                 })
               }}
             >
-              ‘{currentPotName}’{" "}
-              {formatRegionName(visibleCompletionTrip.region)} 여행 기록 완료
-              했어요!{" "}
-              <span className="underline underline-offset-2">보러가기</span>
+              {t(
+                `‘${currentPotName}’ ${regionName(visibleCompletionTrip.region)} 여행 기록 완료했어요!`,
+                `“${currentPotName}” recorded a trip to ${regionName(visibleCompletionTrip.region)}!`
+              )}{" "}
+              <span className="underline underline-offset-2">
+                {t("보러가기", "View record")}
+              </span>
             </MapPillTooltip>
           ) : null}
         </div>
@@ -1991,10 +2030,10 @@ function TravelMapGoogleInner({
           )}
         >
           <span className="text-b6 text-fg-neutral-inverse">
-            최근 여행을 기록해볼까요?
+            {t("최근 여행을 기록해볼까요?", "Want to record a recent trip?")}
           </span>
           <span className="text-h8 text-fg-neutral-inverse underline">
-            기록하기
+            {t("기록하기", "Record a trip")}
           </span>
         </button>
       ) : null}

@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react"
 import type { ComponentProps } from "react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { cn } from "@/shared/lib/utils"
 import { Profile } from "@/shared/ui/profile"
@@ -20,6 +21,7 @@ function ProfileCard({
   profileSrc?: string
   onEdit?: () => void
 }) {
+  const t = useTranslation()
   return (
     <div
       className={cn(
@@ -36,7 +38,7 @@ function ProfileCard({
           onClick={onEdit}
           className="flex items-center gap-1 text-h8-1 text-fg-neutral-subtle transition-transform duration-100 ease-out active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100"
         >
-          프로필 수정
+          {t("프로필 수정", "Edit profile")}
           <ChevronRight className="size-4" />
         </button>
       </div>

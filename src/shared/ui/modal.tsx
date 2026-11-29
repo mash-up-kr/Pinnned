@@ -2,6 +2,7 @@ import { overlay } from "overlay-kit"
 import type { ComponentProps, ReactNode } from "react"
 
 import { Button } from "@/shared/ui/button"
+import { translateInBrowser } from "@/shared/lib/locale-context"
 import { ButtonCta } from "@/shared/ui/button-cta"
 import {
   Dialog,
@@ -31,7 +32,7 @@ type AlertOptions = {
 export function openAlert({
   title,
   description,
-  confirmText = "확인",
+  confirmText = translateInBrowser("확인", "OK"),
 }: AlertOptions): Promise<void> {
   return overlay.openAsync<void>(({ isOpen, close, unmount }) => (
     <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
@@ -77,8 +78,8 @@ type ConfirmOptions = {
 export function openConfirm({
   title,
   description,
-  confirmText = "확인",
-  cancelText = "취소",
+  confirmText = translateInBrowser("확인", "OK"),
+  cancelText = translateInBrowser("취소", "Cancel"),
   destructive = false,
 }: ConfirmOptions): Promise<boolean> {
   return overlay.openAsync<boolean>(({ isOpen, close, unmount }) => (

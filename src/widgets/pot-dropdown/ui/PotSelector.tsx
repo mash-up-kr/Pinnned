@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { getMemberPots, usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
@@ -16,6 +17,7 @@ const labelCls = "min-w-0 flex-1 truncate text-h8-1 text-fg-neutral-bold"
 
 // 메인 헤더의 여행팟 선택 트리거 + 드롭다운(팟 전환 / 생성·참여 진입)
 export function PotSelector() {
+  const t = useTranslation()
   const router = useRouter()
   const pots = usePotStore((s) => s.pots)
   const currentPotId = usePotStore((s) => s.currentPotId)
@@ -45,7 +47,7 @@ export function PotSelector() {
       >
         {/* 시안 글자색 #2d446c — 팔레트 부재로 최근접 토큰 blue-900(#2d4f69) 매핑 */}
         <span className="max-w-40 truncate text-h6-1 text-blue-900">
-          {current?.name ?? "여행팟 추가"}
+          {current?.name ?? t("여행팟 추가", "Add a travel group")}
         </span>
         <img src={iconChevronDownIosSrc} alt="" className="size-5" />
       </button>
@@ -55,7 +57,7 @@ export function PotSelector() {
           {/* 배경 클릭 시 닫힘 (시안 변경으로 dim 없음) */}
           <button
             type="button"
-            aria-label="닫기"
+            aria-label={t("닫기", "Close")}
             className="fixed inset-0 z-40 cursor-default"
             onClick={() => setOpen(false)}
           />
@@ -66,7 +68,7 @@ export function PotSelector() {
             {myPots.length > 0 ? (
               <div className={cardCls}>
                 <p className="w-full px-2 text-h9 text-fg-neutral-subtle">
-                  여행팟
+                  {t("여행팟", "Travel group")}
                 </p>
                 <div className="flex w-full flex-col">
                   {myPots.map((pot) => (
@@ -82,7 +84,7 @@ export function PotSelector() {
                       {pot.id === current?.id ? (
                         <img
                           src={iconCheckSrc}
-                          alt="현재 여행팟"
+                          alt={t("현재 여행팟", "Current travel group")}
                           className="size-5 shrink-0"
                         />
                       ) : null}
@@ -95,7 +97,7 @@ export function PotSelector() {
 
             <div className={cardCls}>
               <p className="w-full px-2 text-h9 text-fg-neutral-subtle">
-                여행팟 추가
+                {t("여행팟 추가", "Add a travel group")}
               </p>
               <div className="flex w-full flex-col">
                 <button
@@ -106,7 +108,9 @@ export function PotSelector() {
                   }}
                   className={rowCls}
                 >
-                  <span className={labelCls}>새 팟 만들기</span>
+                  <span className={labelCls}>
+                    {t("새 팟 만들기", "Create a travel group")}
+                  </span>
                   <img
                     src={iconChevronRightSrc}
                     alt=""
@@ -121,7 +125,9 @@ export function PotSelector() {
                   }}
                   className={rowCls}
                 >
-                  <span className={labelCls}>초대코드로 참여하기</span>
+                  <span className={labelCls}>
+                    {t("초대코드로 참여하기", "Join with an invite code")}
+                  </span>
                   <img
                     src={iconChevronRightSrc}
                     alt=""

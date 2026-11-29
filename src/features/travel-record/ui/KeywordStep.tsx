@@ -1,4 +1,5 @@
 import type { TravelKeywordId } from "@/entities/photo"
+import { useLocale } from "@/shared/lib/locale-context"
 import { TRAVEL_KEYWORD_OPTIONS } from "@/entities/photo"
 import { cn } from "@/shared/lib/utils"
 
@@ -20,6 +21,7 @@ export function KeywordStep({
   selected: TravelKeywordId | null
   onSelect: (id: TravelKeywordId) => void
 }) {
+  const locale = useLocale()
   return (
     <div className="flex flex-col items-center gap-3">
       {TRAVEL_KEYWORD_OPTIONS.map((keyword, i) => {
@@ -45,7 +47,7 @@ export function KeywordStep({
               className="travel-record-keyword-emoji shrink-0 object-contain"
             />
             <span className="travel-record-keyword-label whitespace-nowrap">
-              {keyword.label}
+              {locale === "en" ? keyword.englishLabel : keyword.label}
             </span>
           </button>
         )

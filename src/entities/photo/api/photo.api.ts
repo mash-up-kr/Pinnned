@@ -193,8 +193,18 @@ export function fetchPhotos(potId: string): Promise<Array<Photo>> {
  * 업로드 실패 토스트 문구 — 단계별 원인(서버 에러 코드·네트워크·클라 검증)을 드러낸다.
  * 원인을 삼키면 QA에서 "실패했어요"만 보여 presigned PUT CORS인지 서버 거부인지 알 수 없다.
  */
-export function uploadErrorMessage(error: unknown): string {
+export function uploadErrorMessage(
+  error: unknown,
+  locale: "ko" | "en" = "ko"
+): string {
   const code = getGraphQLErrorCode(error)
+  if (locale === "en") {
+    if (code === "UNAUTHENTICATED")
+      return "Your session expired. Please sign in again."
+    if (error instanceof TypeError)
+      return "Check your network connection and try again."
+    return "Couldn't upload the photo. Please try again."
+  }
   if (code === "UNAUTHENTICATED")
     return "로그인이 만료됐어요. 다시 로그인해 주세요."
   if (code) return `업로드에 실패했어요 (${code})`

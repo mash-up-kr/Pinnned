@@ -3,6 +3,7 @@ import { ClientError, GraphQLClient } from "graphql-request"
 import { authFetch } from "./auth-fetch"
 import { reportGraphQLResponse } from "./error-reporter/api-failure"
 import { getAccessToken } from "./token-storage"
+import { getBrowserLocale } from "@/shared/lib/locale"
 
 // 목 모드는 테스트 전용 — vite.config.ts의 test.env가 VITE_USE_MOCK=true로 고정해
 // 픽스처 기반 테스트를 돌린다. dev·prod 런타임은 항상 실서버(프록시 경유).
@@ -31,7 +32,10 @@ export const gqlClient = new GraphQLClient(endpoint, {
   responseMiddleware: reportGraphQLResponse,
   headers: (): Record<string, string> => {
     const token = getAccessToken()
-    return token ? { Authorization: `Bearer ${token}` } : {}
+    return {
+      "Accept-Language": getBrowserLocale(),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    }
   },
 })
 

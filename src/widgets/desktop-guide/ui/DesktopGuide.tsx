@@ -2,6 +2,7 @@ import * as React from "react"
 
 import { PhoneChrome } from "./PhoneChrome"
 import type { ReactNode } from "react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { TicketCard } from "@/entities/travel-pot"
 import { PortalContainerProvider } from "@/shared/ui/portal-container"
@@ -20,9 +21,10 @@ const SITE_QR_VALUE = "HTTPS://WWW.PINNNED.CO.KR"
  * 뷰포트 906px 아래로 갈수록 줄여 상단 블록과 티켓(438px)이 겹치지 않게 한다.
  */
 function DesktopAside() {
+  const t = useTranslation()
   return (
     <aside
-      aria-label="Pinnned 안내"
+      aria-label={t("Pinnned 안내", "About Pinnned")}
       className="hidden h-[min(936px,calc(100dvh-32px))] w-[500px] shrink-0 flex-col justify-between desktop:flex"
     >
       <div className="flex flex-col gap-[clamp(20px,calc((100dvh-760px)*0.37),54px)]">
@@ -31,9 +33,15 @@ function DesktopAside() {
           {/* logo-pinnned.svg 원본은 120×28 — 시안 슬롯 360×84로 확대 */}
           <img src={logoSrc} alt="Pinnned" className="h-[84px] w-[360px]" />
           <p className="text-[28px] leading-[1.5] font-semibold tracking-[-0.56px] text-fg-neutral-solid">
-            가족, 연인, 친구들과 함께
+            {t(
+              "가족, 연인, 친구들과 함께",
+              "With family, partners, and friends"
+            )}
             <br />
-            전국 각지 여행을 Pinnned!
+            {t(
+              "전국 각지 여행을 Pinnned!",
+              "Pin your travels across South Korea!"
+            )}
           </p>
         </div>
       </div>
@@ -44,10 +52,10 @@ function DesktopAside() {
         <TicketCard
           name="Pinnned.co.kr"
           fields={[
-            ["SEAT", "지금은"],
-            ["NUMBER", "모바일"],
-            ["BOARDING", "웹만"],
-            ["DATE", "제공하고 있어요"],
+            ["SEAT", t("지금은", "Available")],
+            ["NUMBER", t("모바일", "on")],
+            ["BOARDING", t("웹만", "mobile")],
+            ["DATE", t("제공하고 있어요", "web")],
           ]}
           fieldsFit="content"
           qrValue={SITE_QR_VALUE}
@@ -64,7 +72,10 @@ function DesktopAside() {
             ))}
           </div>
           <p className="text-b7 break-keep text-fg-neutral-solid">
-            모바일로 QR코드 스캔하고 바로 이용하기
+            {t(
+              "모바일로 QR코드 스캔하고 바로 이용하기",
+              "Scan the QR code to open Pinnned on your phone"
+            )}
           </p>
         </TicketCard>
       </div>
@@ -106,7 +117,7 @@ export function DesktopGuide({
       >
         <div
           data-app-screen
-          className="min-h-[var(--app-vh)] bg-background [view-transition-name:app-screen]"
+          className="min-h-[var(--app-vh)] bg-background [view-transition-name:app-screen] frame:[&:has([data-my-page-content])]:h-[var(--app-vh)] frame:[&:has([data-my-page-content])]:overflow-y-auto"
         >
           <PortalContainerProvider container={frame}>
             {children}

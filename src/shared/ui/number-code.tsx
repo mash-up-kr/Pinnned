@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import { cn } from "@/shared/lib/utils"
 
@@ -36,6 +37,7 @@ export function NumberCode({
   disabled = false,
   className,
 }: NumberCodeProps) {
+  const t = useTranslation()
   const refs = React.useRef<Array<HTMLInputElement | null>>([])
   const maxWidth =
     length * CODE_CELL_WIDTH_PX + Math.max(0, length - 1) * CODE_CELL_GAP_PX
@@ -110,7 +112,7 @@ export function NumberCode({
           readOnly={readOnly}
           disabled={disabled}
           tabIndex={readOnly ? -1 : undefined}
-          aria-label={`${i + 1}번째 자리`}
+          aria-label={t(`${i + 1}번째 자리`, `Character ${i + 1}`)}
           value={value[i] ?? ""}
           onChange={
             readOnly

@@ -5,6 +5,7 @@ import phoneMapSrc from "../assets/phone-map.jpg"
 import photoAlleySrc from "../assets/photo-alley.jpg"
 import photoBeachSrc from "../assets/photo-beach.jpg"
 import photoNightSrc from "../assets/photo-night.jpg"
+import { useTranslation } from "@/shared/lib/locale-context"
 import stickerActivitySrc from "@/shared/assets/map-stickers/activity.png"
 import stickerDessertSrc from "@/shared/assets/map-stickers/dessert.png"
 import stickerFoodSrc from "@/shared/assets/map-stickers/food.png"
@@ -23,14 +24,20 @@ const STEP_CONTENT = [
   {
     title: ["여행을 대표하는", "스티커를 골라요"],
     subtitle: "이번 여행, 한 가지 스티커로 정의한다면?",
+    englishTitle: ["Pick a sticker", "that sums up your trip"],
+    englishSubtitle: "Which sticker best captures your trip?",
   },
   {
     title: ["우리만의 여행 지도가", "만들어지는 중"],
     subtitle: "여행 후, 지도 위에 스티커로 추억을 기록해요",
+    englishTitle: ["Build your own", "travel map"],
+    englishSubtitle: "Add stickers to the map to remember each trip.",
   },
   {
     title: ["쉽게 기록하는", "우리의 여행 갤러리"],
     subtitle: "대표 사진으로 우리만의 갤러리를 만들어요",
+    englishTitle: ["Make a shared", "travel gallery"],
+    englishSubtitle: "Build a gallery together with your favorite photos.",
   },
 ] as const
 
@@ -71,32 +78,33 @@ function StickerChip({
 
 // 스텝1 그래픽 — 자수 스티커 칩 5종 (Figma 2632-37611)
 function StickerGraphic() {
+  const t = useTranslation()
   return (
     <>
       <StickerChip
         iconSrc={stickerDessertSrc}
-        label="디저트"
+        label={t("디저트", "Dessert")}
         inverse
         className="top-[125px] left-[232px] rotate-[2.4deg]"
       />
       <StickerChip
         iconSrc={stickerActivitySrc}
-        label="액티비티"
+        label={t("액티비티", "Activities")}
         className="top-[231px] left-[235px] rotate-[-2.9deg]"
       />
       <StickerChip
         iconSrc={stickerFoodSrc}
-        label="맛집"
+        label={t("맛집", "Food")}
         className="top-[63px] left-[121px] rotate-[-6.9deg]"
       />
       <StickerChip
         iconSrc={stickerPhotoSrc}
-        label="감성"
+        label={t("감성", "Scenery")}
         className="top-[175px] left-[99px] rotate-[6.7deg]"
       />
       <StickerChip
         iconSrc={stickerHealingSrc}
-        label="힐링"
+        label={t("힐링", "Relaxation")}
         className="top-[307px] left-[143px] rotate-[4.3deg]"
       />
     </>
@@ -192,9 +200,11 @@ function OnboardingOverlay({
   onFinish: () => void | Promise<void>
   unmount: () => void
 }) {
+  const t = useTranslation()
   const [step, setStep] = useState<Step>(initialStep)
   const [closing, setClosing] = useState(false)
-  const { title, subtitle } = STEP_CONTENT[step - 1]
+  const { title, subtitle, englishTitle, englishSubtitle } =
+    STEP_CONTENT[step - 1]
   const Graphic = STEP_GRAPHICS[step - 1]
   const touchStart = useRef<{ x: number; y: number } | null>(null)
 
@@ -235,7 +245,7 @@ function OnboardingOverlay({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="서비스 소개"
+      aria-label={t("서비스 소개", "About Pinnned")}
       className={cn(
         "fixed inset-y-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 bg-bg-neutral-subtle",
         closing && "animate-out duration-300 fade-out-0 fill-mode-forwards"
@@ -275,11 +285,13 @@ function OnboardingOverlay({
             <div className="flex flex-col gap-4 px-4 text-center">
               {/* 텍스트 섀도 색은 neutral-400 12% (Figma z-index/50 효과) — 섀도 토큰이 없어 값 고정 */}
               <h2 className="text-h2 text-fg-neutral-bold [text-shadow:0_0_20px_rgba(142,150,169,0.12)]">
-                {title[0]}
+                {t(title[0], englishTitle[0])}
                 <br />
-                {title[1]}
+                {t(title[1], englishTitle[1])}
               </h2>
-              <p className="text-b4 text-fg-neutral-solid">{subtitle}</p>
+              <p className="text-b4 text-fg-neutral-solid">
+                {t(subtitle, englishSubtitle)}
+              </p>
             </div>
             {/* 그래픽 영역 343×343 (Figma Graphic 프레임) */}
             <div aria-hidden className="relative size-[343px]">
@@ -289,7 +301,9 @@ function OnboardingOverlay({
         </div>
 
         {/* 진행 표시 — 현재 스텝은 16×8 pill, 나머지는 8px 점 */}
-        <p className="sr-only">3단계 중 {step}단계</p>
+        <p className="sr-only">
+          {t(`3단계 중 ${step}단계`, `Step ${step} of 3`)}
+        </p>
         <div
           aria-hidden
           className="flex shrink-0 items-center justify-center gap-2"
@@ -310,7 +324,7 @@ function OnboardingOverlay({
 
         <div className="shrink-0 px-4 pt-10 pb-[max(env(safe-area-inset-bottom),34px)]">
           {/* 마지막 스텝도 시안대로 "다음" (Figma 2632-37688) */}
-          <ButtonCta onClick={goNext}>다음</ButtonCta>
+          <ButtonCta onClick={goNext}>{t("다음", "Next")}</ButtonCta>
         </div>
       </div>
     </div>

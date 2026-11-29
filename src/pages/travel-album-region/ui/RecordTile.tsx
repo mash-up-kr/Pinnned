@@ -2,6 +2,7 @@ import * as React from "react"
 
 import iconZzzSrc from "../assets/icon-zzz.svg"
 import type { Photo } from "@/entities/photo"
+import { useTranslation } from "@/shared/lib/locale-context"
 import { findKeyword } from "@/entities/photo"
 import { cn } from "@/shared/lib/utils"
 import { Profile } from "@/shared/ui/profile"
@@ -83,6 +84,7 @@ export function RecordTile({
   /** 1인팟 1열 카드처럼 비율을 바꿀 때 */
   className?: string
 }) {
+  const t = useTranslation()
   // 로드가 끝난(성공/실패) src — boolean 대신 src를 기억해 사진 교체 시 placeholder가 다시 뜨고,
   // 실패 시에도 settle 처리해 skeleton이 영구히 남지 않는다
   const [settledSrc, setSettledSrc] = React.useState<string | null>(null)
@@ -107,7 +109,10 @@ export function RecordTile({
         )}
         <img
           src={photo.thumbnailUrl}
-          alt={`${member.nickname}의 ${keyword?.label ?? "여행"} 사진`}
+          alt={t(
+            `${member.nickname}의 ${keyword?.label ?? "여행"} 사진`,
+            `Travel photo by ${member.nickname}`
+          )}
           onLoad={settle}
           onError={settle}
           className="absolute inset-0 size-full object-cover"
@@ -159,7 +164,7 @@ export function RecordTile({
             <span className="flex size-7 items-center justify-center rounded-full border-[2.5px] border-stroke-neutral-bold bg-white/70">
               <img src={iconAddSrc} alt="" className="size-5" />
             </span>
-            내 사진 올리기
+            {t("내 사진 올리기", "Upload my photo")}
           </span>
         </button>
       ) : (
@@ -169,7 +174,9 @@ export function RecordTile({
             alt=""
             className="absolute top-1/2 left-1/2 w-[47px] -translate-x-1/2 -translate-y-1/2"
           />
-          <span className="sr-only">아직 기록하지 않았어요</span>
+          <span className="sr-only">
+            {t("아직 기록하지 않았어요", "No record yet")}
+          </span>
         </>
       )}
     </div>

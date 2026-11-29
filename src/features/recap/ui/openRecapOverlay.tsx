@@ -8,9 +8,19 @@ import { computeRecapStats } from "../lib/stats"
 import { RECAP_COUNTRY_LABEL, RECAP_COUNTRY_NAME } from "../lib/recap-model"
 import { RecapMapPreview } from "./RecapMapPreview"
 import type { RecapCardModel } from "../lib/recap-model"
+import {
+  translateInBrowser,
+  useLocale,
+  useTranslation,
+} from "@/shared/lib/locale-context"
 
 import { useAllPhotos, useBlockedAuthors } from "@/entities/photo"
-import { selectCurrentPotMembers, usePotStore } from "@/entities/travel-pot"
+import {
+  selectCurrentPotMembers,
+  usePartyMapOverview,
+  usePotStore,
+} from "@/entities/travel-pot"
+import { provinceNameByCode } from "@/entities/region"
 import { useSessionStore } from "@/entities/user"
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { ButtonIcon } from "@/shared/ui/button-icon"
@@ -38,7 +48,7 @@ async function exportRecapImage(
   try {
     await saveRecapImage(element, model, preparedBlob)
     showToast({
-      message: "이미지가 저장되었어요.",
+      message: translateInBrowser("이미지가 저장되었어요.", "Image saved."),
       icon: "check",
       // CTA(bottom 33 + 높이 56) 위 16px — 토스트 위치 규칙(2차 UT)
       className: "bottom-[106px]",
@@ -46,7 +56,10 @@ async function exportRecapImage(
   } catch (error) {
     console.error("리캡 이미지 저장 실패", error)
     showToast({
-      message: "이미지 저장을 실패했어요. 다시 시도해 주세요.",
+      message: translateInBrowser(
+        "이미지 저장을 실패했어요. 다시 시도해 주세요.",
+        "Couldn’t save the image. Please try again."
+      ),
       icon: "alert",
       className: "bottom-[106px]",
     })
@@ -54,7 +67,19 @@ async function exportRecapImage(
 }
 
 function RecapOverlay({ unmount }: { unmount: () => void }) {
+  const t = useTranslation()
+  const locale = useLocale()
   const currentPotId = usePotStore((s) => s.currentPotId)
+  const { data: mapOverview } = usePartyMapOverview(currentPotId)
+  const provinceNames = React.useMemo(() => {
+    const names = new Map<string, string>()
+    for (const cell of mapOverview?.provinces ?? []) {
+      const province = provinceNameByCode(cell.regionCode)
+      if (province && cell.regionName && cell.regionName !== cell.regionCode)
+        names.set(province, cell.regionName)
+    }
+    return names
+  }, [mapOverview])
   const potName = usePotStore(
     (s) => s.pots.find((p) => p.id === s.currentPotId)?.name ?? ""
   )
@@ -152,9 +177,10 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
 
   return (
     <div
+      data-recap-overlay
       role="dialog"
       aria-modal="true"
-      aria-label="여행 리캡"
+      aria-label={t("여행 리캡", "Travel recap")}
       className="fixed inset-y-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 overflow-hidden bg-[#f2faff]"
     >
       {/* 배경 — 지도가 비쳐 보이는 블러(시안의 하늘색~연두색 그라데이션) + 상/하단 흰 그라데이션 */}
@@ -173,7 +199,7 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
         {/* 상단 — 뒤로가기(좌) · 팟 이름 + 멤버 + 툴팁(중앙) */}
         <div className="relative h-[clamp(132px,calc(var(--app-vh)_-_638px),174px)] shrink-0 px-4">
           <ButtonIcon
-            aria-label="뒤로가기"
+            aria-label={t("뒤로가기", "Go back")}
             onClick={unmount}
             className="absolute top-[clamp(14px,calc(var(--app-vh)_-_785px),27px)] left-4"
           >
@@ -189,16 +215,31 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
                     key={member.id}
                     size="md"
                     src={member.profileImageUrl ?? undefined}
-                    alt={`${member.nickname} 프로필`}
+                    alt={t(
+                      `${member.nickname} 프로필`,
+                      `${member.nickname}’s profile`
+                    )}
                     className={index > 0 ? "-ml-2" : undefined}
                   />
                 ))}
               </div>
             </div>
             <Tooltip>
-              {RECAP_COUNTRY_NAME}에서{" "}
-              <span className="text-fg-brand-solid">{pinCount}개의 핀</span>을
-              만들었어요
+              {locale === "en" ? (
+                <>
+                  You placed{" "}
+                  <span className="text-fg-brand-solid">
+                    {pinCount} {pinCount === 1 ? "pin" : "pins"}
+                  </span>{" "}
+                  in South Korea
+                </>
+              ) : (
+                <>
+                  {RECAP_COUNTRY_NAME}에서{" "}
+                  <span className="text-fg-brand-solid">{pinCount}개의 핀</span>
+                  을 만들었어요
+                </>
+              )}
             </Tooltip>
           </div>
         </div>
@@ -207,7 +248,7 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
         <div className="relative flex min-h-0 flex-1 items-start justify-center px-4 pb-6">
           <div
             role="img"
-            aria-label="리캡 이미지 미리보기"
+            aria-label={t("리캡 이미지 미리보기", "Recap image preview")}
             data-recap-card
             ref={recapCardRef}
             className="[container-type:inline-size] relative mt-3 aspect-[270/480] h-[min(524px,calc(100%_-_12px))] w-auto max-w-full overflow-hidden rounded-[32px] border-2 border-[#232936] bg-[#79d5e6] shadow-[0_6px_18px_rgba(35,41,54,0.14)]"
@@ -251,6 +292,7 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
             />
             <RecapMapPreview
               photos={photos}
+              provinceNames={provinceNames}
               className="absolute inset-0"
               onReady={handleMapReady}
               onError={handleMapError}
@@ -299,7 +341,9 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
               )
             }
           >
-            {isPreparing ? "이미지 준비 중..." : "이미지로 내보내기"}
+            {isPreparing
+              ? t("이미지 준비 중...", "Preparing image…")
+              : t("이미지로 내보내기", "Export as image")}
           </ButtonCta>
         </div>
       </div>

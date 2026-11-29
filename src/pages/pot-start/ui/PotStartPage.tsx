@@ -2,6 +2,7 @@ import * as React from "react"
 import { useRouter } from "@tanstack/react-router"
 import { ArrowLeft, ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
+import { useTranslation } from "@/shared/lib/locale-context"
 
 import iconPinSrc from "@/shared/assets/icon-pin.svg"
 import iconTicketSrc from "@/shared/assets/icon-ticket.svg"
@@ -47,6 +48,7 @@ function StartOptionRow({
 
 /** 여행팟 시작 온보딩 페이지 — 새 팟 만들기 / 초대코드로 참여하기. (Figma 1893-11882) */
 export function PotStartPage({ inviteCode }: { inviteCode?: string }) {
+  const t = useTranslation()
   const router = useRouter()
   const currentUserId = useSessionStore((s) => s.currentUser?.id ?? null)
   const { hasPot } = useMyPots(currentUserId)
@@ -84,34 +86,43 @@ export function PotStartPage({ inviteCode }: { inviteCode?: string }) {
   return (
     <MobileLayout className="flex min-h-[var(--app-vh)] flex-col bg-bg-neutral-subtle">
       <div className="flex w-full items-center px-4 pt-[calc(var(--safe-top)_+_17px)] pb-[17px]">
-        <ButtonIcon aria-label="뒤로 가기" onClick={goBack}>
+        <ButtonIcon aria-label={t("뒤로 가기", "Go back")} onClick={goBack}>
           <ArrowLeft />
         </ButtonIcon>
       </div>
       <main className="flex flex-1 flex-col px-4">
         <div className="flex flex-col gap-2 py-1">
           <h1 className="text-h3-1 text-fg-neutral-bold">
-            친구들과 함께할
+            {t("친구들과 함께할", "Start a travel group")}
             <br />
-            여행팟을 시작해요
+            {t("여행팟을 시작해요", "with your friends")}
           </h1>
           <p className="text-b6 text-fg-neutral-subtle">
-            직접 새로 만들거나, 초대받은 코드로 들어갈 수 있어요.
+            {t(
+              "직접 새로 만들거나, 초대받은 코드로 들어갈 수 있어요.",
+              "Create a new group or join one with an invite code."
+            )}
           </p>
         </div>
         <div className="flex w-full flex-col gap-4 py-6">
           <StartOptionRow
             iconSrc={iconPinSrc}
-            title="새 팟 만들기"
-            description="우리만의 여행팟을 새로 시작해요."
+            title={t("새 팟 만들기", "Create a travel group")}
+            description={t(
+              "우리만의 여행팟을 새로 시작해요.",
+              "Start a group for your travels."
+            )}
             onClick={() =>
               router.navigate({ to: "/pot-create", replace: true })
             }
           />
           <StartOptionRow
             iconSrc={iconTicketSrc}
-            title="초대코드로 참여하기"
-            description="친구가 보내준 코드를 입력해요."
+            title={t("초대코드로 참여하기", "Join with an invite code")}
+            description={t(
+              "친구가 보내준 코드를 입력해요.",
+              "Enter the code your friend sent you."
+            )}
             onClick={() => router.navigate({ to: "/pot-join", replace: true })}
           />
         </div>

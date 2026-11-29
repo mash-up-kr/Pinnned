@@ -16,7 +16,15 @@ function isValidRating(rating: number): boolean {
 }
 
 /** 별점 아래 캡션 — 선택 전 안내 문구, 선택 후 점수별 문구. */
-export function ratingLabel(rating: number): string {
+export function ratingLabel(
+  rating: number,
+  locale: "ko" | "en" = "ko"
+): string {
+  if (locale === "en") {
+    return isValidRating(rating)
+      ? ["Poor", "Fair", "Okay", "Good!", "Excellent!"][rating - 1]
+      : "Tap a star to rate your experience"
+  }
   return isValidRating(rating) ? RATING_LABELS[rating - 1] : RATING_PROMPT
 }
 
