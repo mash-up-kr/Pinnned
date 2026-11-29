@@ -305,8 +305,8 @@ function MyPageContent() {
         className="sticky top-0 z-20 bg-bg-neutral-subtle/95 backdrop-blur"
       />
 
-      {/* pb: 하단 내비(바닥 34 + 바 75) + 시안의 마지막 행↔바 간격 14 = 123 */}
-      <main className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-[calc(max(env(safe-area-inset-bottom),34px)+89px)]">
+      {/* 하단 내비의 바 75px, 지구본 돌출 36px, 마지막 행과의 간격 14px */}
+      <main className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-[calc(max(env(safe-area-inset-bottom),34px)+125px)]">
         <ProfileCard
           nickname={user?.nickname ?? t("사용자", "User")}
           profileSrc={user?.profileImageUrl ?? undefined}
