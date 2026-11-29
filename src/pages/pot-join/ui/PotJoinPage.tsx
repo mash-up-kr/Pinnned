@@ -112,8 +112,7 @@ function ConfirmStep({
           className="pointer-events-auto rotate-none"
         >
           <p className="sr-only">
-            {t("초대코드", "Invite code")}
-            {code}
+            {t(`초대코드: ${code}`, `Invite code: ${code}`)}
           </p>
           {/* 코드 6칸 축소판 — 생성 완료 티켓 셀의 0.588배 (시안 2588-38033) */}
           <div aria-hidden="true" className="flex gap-[3.5px]">

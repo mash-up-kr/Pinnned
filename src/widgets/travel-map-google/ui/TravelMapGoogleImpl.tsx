@@ -2003,8 +2003,10 @@ function TravelMapGoogleInner({
                 })
               }}
             >
-              ‘{currentPotName}’ {regionName(visibleCompletionTrip.region)}
-              {t(" 여행 기록 완료했어요!", " trip recorded!")}{" "}
+              {t(
+                `‘${currentPotName}’ ${regionName(visibleCompletionTrip.region)} 여행 기록 완료했어요!`,
+                `“${currentPotName}” recorded a trip to ${regionName(visibleCompletionTrip.region)}!`
+              )}{" "}
               <span className="underline underline-offset-2">
                 {t("보러가기", "View record")}
               </span>

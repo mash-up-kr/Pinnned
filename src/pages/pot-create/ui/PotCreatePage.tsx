@@ -92,8 +92,7 @@ function CreatedStep({
           className="pointer-events-auto rotate-none"
         >
           <p className="sr-only">
-            {t("초대코드", "Invite code")}
-            {code}
+            {t(`초대코드: ${code}`, `Invite code: ${code}`)}
           </p>
           <div aria-hidden="true" className="flex gap-[6px]">
             {code
