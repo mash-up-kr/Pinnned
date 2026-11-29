@@ -8,7 +8,11 @@ import { computeRecapStats } from "../lib/stats"
 import { RECAP_COUNTRY_LABEL, RECAP_COUNTRY_NAME } from "../lib/recap-model"
 import { RecapMapPreview } from "./RecapMapPreview"
 import type { RecapCardModel } from "../lib/recap-model"
-import { translateInBrowser, useTranslation } from "@/shared/lib/locale-context"
+import {
+  translateInBrowser,
+  useLocale,
+  useTranslation,
+} from "@/shared/lib/locale-context"
 
 import { useAllPhotos, useBlockedAuthors } from "@/entities/photo"
 import {
@@ -64,6 +68,7 @@ async function exportRecapImage(
 
 function RecapOverlay({ unmount }: { unmount: () => void }) {
   const t = useTranslation()
+  const locale = useLocale()
   const currentPotId = usePotStore((s) => s.currentPotId)
   const { data: mapOverview } = usePartyMapOverview(currentPotId)
   const provinceNames = React.useMemo(() => {
@@ -219,12 +224,21 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
               </div>
             </div>
             <Tooltip>
-              {t(`${RECAP_COUNTRY_NAME}에서 `, "You placed ")}
-              <span className="text-fg-brand-solid">
-                {pinCount}
-                {t("개의 핀", pinCount === 1 ? " pin" : " pins")}
-              </span>
-              {t("을 만들었어요", " in South Korea")}
+              {locale === "en" ? (
+                <>
+                  You placed{" "}
+                  <span className="text-fg-brand-solid">
+                    {pinCount} {pinCount === 1 ? "pin" : "pins"}
+                  </span>{" "}
+                  in South Korea
+                </>
+              ) : (
+                <>
+                  {RECAP_COUNTRY_NAME}에서{" "}
+                  <span className="text-fg-brand-solid">{pinCount}개의 핀</span>
+                  을 만들었어요
+                </>
+              )}
             </Tooltip>
           </div>
         </div>

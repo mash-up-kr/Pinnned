@@ -10,6 +10,11 @@ export type CalendarProps = React.ComponentProps<typeof DayPicker>
 
 // getDay() 인덱스(0=일) 기준 요일 라벨
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"]
+const englishCaption = new Intl.DateTimeFormat("en", {
+  month: "long",
+  year: "numeric",
+})
+const englishWeekday = new Intl.DateTimeFormat("en", { weekday: "short" })
 
 const navButton =
   "flex size-10 items-center justify-center rounded-full text-fg-neutral-bold transition-colors hover:bg-bg-neutral-solid disabled:pointer-events-none disabled:opacity-40"
@@ -24,11 +29,6 @@ const navButton =
  */
 export function Calendar({ className, classNames, ...props }: CalendarProps) {
   const locale = useLocale()
-  const caption = new Intl.DateTimeFormat("en", {
-    month: "long",
-    year: "numeric",
-  })
-  const weekday = new Intl.DateTimeFormat("en", { weekday: "short" })
   return (
     <DayPicker
       locale={locale === "en" ? enUS : ko}
@@ -39,10 +39,12 @@ export function Calendar({ className, classNames, ...props }: CalendarProps) {
       formatters={{
         formatCaption: (date) =>
           locale === "en"
-            ? caption.format(date)
+            ? englishCaption.format(date)
             : `${date.getFullYear()}년 ${date.getMonth() + 1}월`,
         formatWeekdayName: (date) =>
-          locale === "en" ? weekday.format(date) : WEEKDAYS[date.getDay()],
+          locale === "en"
+            ? englishWeekday.format(date)
+            : WEEKDAYS[date.getDay()],
       }}
       className={className}
       classNames={{
