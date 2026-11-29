@@ -40,8 +40,10 @@ export function RegionAlbumCard({
       <span className="flex w-full items-center justify-between">
         <span className="text-h5 text-neutral-900">{name}</span>
         <span className="text-h9 text-fg-neutral-subtle">
-          {recordedCount}/{slots.length}
-          {t("명", " members")}
+          {t(
+            `${recordedCount}/${slots.length}명`,
+            `${recordedCount}/${slots.length} members`
+          )}
         </span>
       </span>
 

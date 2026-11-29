@@ -345,8 +345,8 @@ function MyPotEditContent({ potId }: { potId: string }) {
         <ConfirmDangerContent
           title={t("팟을 나가시겠습니까?", "Leave this travel group?")}
           description={t(
-            "사진을 포함한 모든 데이터가 즉시 영구 삭제됩니다.\n삭제 후에는 복구할 수 없습니다.",
-            "All group data, including photos, will be permanently deleted. This can't be undone."
+            "이 팟에 남긴 내 여행 기록과 사진이 영구 삭제됩니다. 다른 멤버의 기록은 유지됩니다.",
+            "Your travel records and photos in this group will be permanently deleted. Other members’ records will remain."
           )}
           confirmText={t("나가기", "Leave")}
           onCancel={close}
@@ -426,8 +426,10 @@ function MyPotEditContent({ potId }: { potId: string }) {
 
         <section className="mt-6 flex w-full flex-col gap-2">
           <p className={sectionTitleCls}>
-            {t("멤버 (", "Members (")}
-            {pot.members.length})
+            {t(
+              `멤버 (${pot.members.length})`,
+              `Members (${pot.members.length})`
+            )}
           </p>
           <ul className="flex w-full flex-col gap-2">
             {members.map((member) => (
