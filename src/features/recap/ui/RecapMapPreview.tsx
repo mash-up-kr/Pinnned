@@ -19,7 +19,7 @@ import type { RECAP_MAP_VIEW } from "../lib/recap-map-config"
 import type { Photo, TravelKeyword } from "@/entities/photo"
 import { findKeyword, groupTrips } from "@/entities/photo"
 import { useLocale, useTranslation } from "@/shared/lib/locale-context"
-import { formatProvinceBadgeName } from "@/entities/region"
+import { formatProvinceBadgeName, useRegionName } from "@/entities/region"
 import { computeCentroid } from "@/shared/lib/geo"
 import { loadKoreaGeoJson } from "@/shared/lib/loadKoreaGeoJson"
 
@@ -313,6 +313,7 @@ function GoogleRecapMap({
 
 export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
   photos,
+  provinceNames,
   className,
   onReady,
   onError,
@@ -320,13 +321,14 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
   retryKey = 0,
 }: {
   photos: Array<Photo>
+  provinceNames?: ReadonlyMap<string, string>
   className?: string
   onReady?: () => void
   onError?: () => void
   onRetry?: () => void
   retryKey?: number
 }) {
-  const locale = useLocale()
+  const regionName = useRegionName()
   const t = useTranslation()
   const [geojson, setGeojson] = React.useState(EMPTY_GEO)
   const [nation, setNation] = React.useState<GeoJSON.Feature | null>(null)
@@ -461,13 +463,19 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
           key: `province-${aggregate.province}`,
           keyword,
           count: aggregate.regionCount,
-          label: `${formatProvinceBadgeName(aggregate.province, locale)}+${aggregate.regionCount}`,
+          label: `${provinceNames?.get(aggregate.province) ?? regionName(aggregate.province, formatProvinceBadgeName(aggregate.province))}+${aggregate.regionCount}`,
           position: aggregate.position,
           geoPosition: aggregate.geoPosition,
         },
       ]
     })
-  }, [cityMarkers, locale, provinceAggregates, useProvinceView])
+  }, [
+    cityMarkers,
+    provinceAggregates,
+    provinceNames,
+    regionName,
+    useProvinceView,
+  ])
 
   // 도 단위 모드에선 도 전체를 대표 키워드 색으로 칠한다 (시안 3229-11008)
   const fillKeywords = React.useMemo(() => {

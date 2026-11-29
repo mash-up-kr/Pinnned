@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router"
 
 import { RegionAlbumCard, RegionAlbumCardSkeleton } from "./RegionAlbumCard"
 import type { Photo } from "@/entities/photo"
-import { useLocale, useTranslation } from "@/shared/lib/locale-context"
+import { useTranslation } from "@/shared/lib/locale-context"
 import { AppHeader } from "@/widgets/app-header"
 import { PotSelector } from "@/widgets/pot-dropdown"
 import { MobileLayout } from "@/shared/ui/mobile-layout"
@@ -12,11 +12,11 @@ import { RequireAuth } from "@/features/auth"
 import { useAllPhotos, usePhotos } from "@/entities/photo"
 import { selectCurrentPotMembers, usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
-import { formatRegionName } from "@/entities/region"
+import { useRegionName } from "@/entities/region"
 import { trackEvent } from "@/shared/api/analytics"
 
 function TravelAlbumPageContent() {
-  const locale = useLocale()
+  const regionName = useRegionName()
   const t = useTranslation()
   const router = useRouter()
   const currentPotId = usePotStore((s) => s.currentPotId)
@@ -111,7 +111,7 @@ function TravelAlbumPageContent() {
         {regions.map((r) => (
           <RegionAlbumCard
             key={r.region}
-            name={formatRegionName(r.region, locale)}
+            name={regionName(r.region)}
             slots={r.slots}
             showAlert={r.showAlert}
             onClick={() =>

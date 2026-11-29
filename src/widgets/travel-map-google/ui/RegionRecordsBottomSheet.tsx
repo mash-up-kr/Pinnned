@@ -19,7 +19,7 @@ import {
 } from "@/entities/photo"
 import { usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
-import { formatRegionName } from "@/entities/region"
+import { useRegionName } from "@/entities/region"
 import { cn } from "@/shared/lib/utils"
 import { DEFAULT_PROFILE_SRC } from "@/shared/ui/profile"
 import { BottomSheetTitle } from "@/shared/ui/bottom-sheet"
@@ -189,6 +189,7 @@ export function RegionRecordsBottomSheet({
   onAddPhoto,
 }: RegionRecordsBottomSheetProps) {
   const locale = useLocale()
+  const regionName = useRegionName()
   const currentUser = useSessionStore((s) => s.currentUser)
   const currentUserId = currentUser?.id
   const potId = usePotStore((s) => s.currentPotId)
@@ -446,7 +447,7 @@ export function RegionRecordsBottomSheet({
       >
         <div className="flex min-w-0 flex-col gap-[2.187px]">
           <BottomSheetTitle className="text-left text-h3-1 text-black">
-            {formatRegionName(region, locale)}
+            {regionName(region)}
           </BottomSheetTitle>
           <div className="flex flex-wrap gap-0.5">
             {keywords.map((keyword) => (

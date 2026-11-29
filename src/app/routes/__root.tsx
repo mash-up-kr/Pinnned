@@ -12,6 +12,7 @@ import { ErrorReporterRuntime } from "@/shared/api/error-reporter"
 import { PwaRuntime } from "@/shared/ui/pwa-runtime"
 import { AppBottomNavProvider } from "@/shared/ui/app-bottom-nav-context"
 import { AppBottomNav } from "@/app/ui/AppBottomNav"
+import { RegionNameProvider } from "@/app/ui/RegionNameProvider"
 import { getLocale } from "@/app/locale"
 import { LocaleContext, useTranslation } from "@/shared/lib/locale-context"
 
@@ -131,11 +132,13 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <ErrorReporterRuntime />
         <LocaleContext.Provider value={locale}>
           <QueryProvider>
-            <AppBottomNavProvider>
-              <DesktopGuide bottomNav={<AppBottomNav />}>
-                <OverlayProvider>{children}</OverlayProvider>
-              </DesktopGuide>
-            </AppBottomNavProvider>
+            <RegionNameProvider>
+              <AppBottomNavProvider>
+                <DesktopGuide bottomNav={<AppBottomNav />}>
+                  <OverlayProvider>{children}</OverlayProvider>
+                </DesktopGuide>
+              </AppBottomNavProvider>
+            </RegionNameProvider>
           </QueryProvider>
         </LocaleContext.Provider>
         <TanStackDevtools

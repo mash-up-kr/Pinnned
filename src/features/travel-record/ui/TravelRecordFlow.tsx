@@ -24,7 +24,7 @@ import {
   uploadErrorMessage,
   useCreatePhoto,
 } from "@/entities/photo"
-import { formatRegionName, useRegionColorStore } from "@/entities/region"
+import { useRegionColorStore, useRegionName } from "@/entities/region"
 import { usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
 import { trackEvent } from "@/shared/api/analytics"
@@ -108,7 +108,8 @@ export function TravelRecordFlow({
   const photoInputRef = React.useRef<HTMLInputElement>(null)
 
   const keyword = findKeyword(keywordId ?? undefined)
-  const regionName = formatRegionName(region, locale)
+  const displayRegionName = useRegionName()
+  const regionName = displayRegionName(region)
 
   // 기록 완료율(travel_record_created ÷ started)의 분모. 지역마다 플로우가 새로 마운트된다.
   React.useEffect(() => {

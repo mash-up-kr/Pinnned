@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react"
-import { LOCALE_COOKIE } from "./locale"
+import { LOCALE_COOKIE, getBrowserLocale } from "./locale"
 import type { Locale } from "./locale"
 
 export const LocaleContext = createContext<Locale>("ko")
@@ -27,8 +27,5 @@ export function changeLocale(locale: Locale) {
 }
 
 export function translateInBrowser(korean: string, english: string) {
-  return typeof document !== "undefined" &&
-    document.documentElement.lang === "en"
-    ? english
-    : korean
+  return translations[getBrowserLocale()](korean, english)
 }

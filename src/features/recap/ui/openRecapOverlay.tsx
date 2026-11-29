@@ -11,7 +11,12 @@ import type { RecapCardModel } from "../lib/recap-model"
 import { translateInBrowser, useTranslation } from "@/shared/lib/locale-context"
 
 import { useAllPhotos, useBlockedAuthors } from "@/entities/photo"
-import { selectCurrentPotMembers, usePotStore } from "@/entities/travel-pot"
+import {
+  selectCurrentPotMembers,
+  usePartyMapOverview,
+  usePotStore,
+} from "@/entities/travel-pot"
+import { provinceNameByCode } from "@/entities/region"
 import { useSessionStore } from "@/entities/user"
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { ButtonIcon } from "@/shared/ui/button-icon"
@@ -60,6 +65,16 @@ async function exportRecapImage(
 function RecapOverlay({ unmount }: { unmount: () => void }) {
   const t = useTranslation()
   const currentPotId = usePotStore((s) => s.currentPotId)
+  const { data: mapOverview } = usePartyMapOverview(currentPotId)
+  const provinceNames = React.useMemo(() => {
+    const names = new Map<string, string>()
+    for (const cell of mapOverview?.provinces ?? []) {
+      const province = provinceNameByCode(cell.regionCode)
+      if (province && cell.regionName && cell.regionName !== cell.regionCode)
+        names.set(province, cell.regionName)
+    }
+    return names
+  }, [mapOverview])
   const potName = usePotStore(
     (s) => s.pots.find((p) => p.id === s.currentPotId)?.name ?? ""
   )
@@ -262,6 +277,7 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
             />
             <RecapMapPreview
               photos={photos}
+              provinceNames={provinceNames}
               className="absolute inset-0"
               onReady={handleMapReady}
               onError={handleMapError}

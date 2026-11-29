@@ -1,5 +1,6 @@
 // 소셜 로그인 REST API (노션 스펙). 상대경로 — dev는 vite proxy, prod는 nitro가 백엔드로 프록시.
 import { reportRestFailure } from "@/shared/api/error-reporter"
+import { getBrowserLocale } from "@/shared/lib/locale"
 
 export class AuthApiError extends Error {
   constructor(
@@ -30,7 +31,10 @@ async function authPost<T>(path: string, body: unknown): Promise<T> {
   try {
     res = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Accept-Language": getBrowserLocale(),
+      },
       body: JSON.stringify(body),
     })
   } catch (error) {

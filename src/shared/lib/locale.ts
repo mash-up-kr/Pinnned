@@ -2,6 +2,13 @@ export type Locale = "ko" | "en"
 
 export const LOCALE_COOKIE = "pinnned_locale"
 
+export function getBrowserLocale(): Locale {
+  return typeof document !== "undefined" &&
+    document.documentElement.lang === "en"
+    ? "en"
+    : "ko"
+}
+
 export function resolveLocale(
   preference: string | undefined,
   country: string | undefined,

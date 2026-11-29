@@ -1,19 +1,12 @@
-import { englishRegionNames } from "./english-region-names"
-import type { Locale } from "@/shared/lib/locale"
+import { REGION_NAME_BY_CODE } from "@/shared/api/region-codes"
 
 /**
  * 지역명 표시용 포맷 — 행정 접미사(시/군/구, 특별시/광역시 등)를 뗀다.
  * 데이터 키(geojson feature name)는 풀네임을 유지하고 표시할 때만 사용.
  * ex. "강릉시" → "강릉", "서울특별시" → "서울", "고성군" → "고성"
  */
-export function formatRegionName(name: string, locale: Locale = "ko"): string {
-  const shortName = name.replace(
-    /(특별자치시|특별자치도|특별시|광역시|[시군구])$/,
-    ""
-  )
-  return locale === "en"
-    ? (englishRegionNames[shortName] ?? shortName)
-    : shortName
+export function formatRegionName(name: string): string {
+  return name.replace(/(특별자치시|특별자치도|특별시|광역시|[시군구])$/, "")
 }
 
 /** 도(광역시 포함) 뱃지 표시명 — 접미사를 뗀 축약형. ex. "강원특별자치도" → "강원" */
@@ -39,9 +32,22 @@ const PROVINCE_BADGE_LABELS: Record<string, string> = {
   제주특별자치도: "제주",
 }
 
-export function formatProvinceBadgeName(
-  province: string,
-  locale: Locale = "ko"
-): string {
-  return formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province, locale)
+export function formatProvinceBadgeName(province: string): string {
+  return formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province)
+}
+
+const PROVINCE_NAME_BY_CODE: Record<string, string> = {
+  "31": "경기도",
+  "32": "강원도",
+  "33": "충청북도",
+  "34": "충청남도",
+  "35": "전라북도",
+  "36": "전라남도",
+  "37": "경상북도",
+  "38": "경상남도",
+  "39": "제주특별자치도",
+}
+
+export function provinceNameByCode(code: string): string | undefined {
+  return REGION_NAME_BY_CODE[code] ?? PROVINCE_NAME_BY_CODE[code]
 }

@@ -24,7 +24,7 @@ import {
 } from "@/entities/photo"
 import { selectCurrentPotMembers, usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
-import { formatRegionName } from "@/entities/region"
+import { useRegionName } from "@/entities/region"
 import { isTravelAlbumRegionEntry } from "@/shared/lib/travel-album-navigation"
 
 /** 그리드 카드 1개 — 사진 1장(기록 O) 또는 멤버 placeholder(기록 X, photo null) */
@@ -36,6 +36,7 @@ interface RecordCard {
 
 function TravelAlbumRegionContent({ region }: { region: string }) {
   const locale = useLocale()
+  const regionName = useRegionName()
   const t = useTranslation()
   const router = useRouter()
   const locationState = useLocation({ select: (location) => location.state })
@@ -194,7 +195,7 @@ function TravelAlbumRegionContent({ region }: { region: string }) {
             <img src={iconArrowLeftSrc} alt="" className="size-6" />
           </ButtonIcon>
           <h1 className="pointer-events-none text-h3 text-fg-neutral-bold [text-shadow:0_0_32px_white]">
-            {formatRegionName(region, locale)}
+            {regionName(region)}
           </h1>
           {/* 멤버 프로필 나열 + "n/N명 기록 완료" — n은 이 지역에 올린 멤버 수, N은 팟 전체 (정책 2).
               올린 멤버는 실선, 안 올린 멤버는 점선 프로필 */}
