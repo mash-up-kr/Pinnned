@@ -6,6 +6,8 @@
         "components": [
           { "/": "/pot-start" },
           { "/": "/pot-start/*" },
+          { "/": "/pot-join" },
+          { "/": "/pot-join/*" },
           { "/": "/i/*" },
           { "/": "/I/*" }
         ]
