@@ -513,10 +513,10 @@
             transform: translateY(0) rotate(0deg);
         }
         80% {
-            transform: translateY(334px) rotate(0deg);
+            transform: translateY(calc(var(--ticket-height, 311px) + 23px)) rotate(0deg);
         }
         100% {
-            transform: translateY(334px) rotate(-4deg);
+            transform: translateY(calc(var(--ticket-height, 311px) + 23px)) rotate(-4deg);
         }
     }
 
@@ -673,7 +673,7 @@
        354px = 안착한 티켓 하단(기울임 포함). tan(atan2())는 길이÷길이를 비율로 바꾼다 */
     .ticket-print-stage-position {
         --ticket-floor: calc(var(--safe-top) + 140px);
-        --ticket-fit: 354px;
+        --ticket-fit: calc(354px + var(--ticket-extra, 0px));
         --ticket-bottom: calc(
             var(--ticket-reserve) + max(env(safe-area-inset-bottom), 34px)
         );
@@ -681,7 +681,7 @@
             var(--ticket-floor),
             min(
                 calc(var(--safe-top) * 0.75 + 25%),
-                calc(100% - var(--ticket-bottom) - 354px)
+                calc(100% - var(--ticket-bottom) - var(--ticket-fit))
             )
         );
     }

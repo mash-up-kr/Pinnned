@@ -130,14 +130,20 @@ function ConfirmStep({
           </div>
           <ul className="flex flex-wrap items-center gap-x-[9px] gap-y-px">
             {preview.members.map((member) => (
-              <li key={member.id} className="flex items-center gap-1">
+              <li
+                key={member.id}
+                className="flex max-w-full min-w-0 items-center gap-1"
+              >
                 <Profile
                   size="xs"
                   src={member.profileImageUrl ?? DEFAULT_PROFILE_SRC}
                   alt=""
                 />
                 {/* 12px/20px SemiBold — 대응 타이포 토큰 부재로 시안 수치 직접 지정 */}
-                <span className="text-[12px] leading-5 font-semibold tracking-[-0.1px] text-neutral-900">
+                <span
+                  title={member.nickname}
+                  className="truncate text-[12px] leading-5 font-semibold tracking-[-0.1px] text-neutral-900"
+                >
                   {member.nickname}
                 </span>
               </li>
