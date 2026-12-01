@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { PotStartPage } from "@/pages/pot-start/ui/PotStartPage"
-import { InviteAppGate } from "@/features/invite-app"
 
 // 초대 링크(/pot-start?inviteCode=xxx) 코드 — 영문+숫자 6자리 외 값은 무시하고 일반 진입
 const INVITE_CODE_PATTERN = /^[a-z0-9]{6}$/i
@@ -17,9 +16,5 @@ export const Route = createFileRoute("/pot-start")({
 
 function PotStartRoute() {
   const { inviteCode } = Route.useSearch()
-  return (
-    <InviteAppGate inviteCode={inviteCode}>
-      <PotStartPage inviteCode={inviteCode} />
-    </InviteAppGate>
-  )
+  return <PotStartPage inviteCode={inviteCode} />
 }
