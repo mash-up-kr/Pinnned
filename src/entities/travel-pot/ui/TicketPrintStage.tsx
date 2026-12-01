@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react"
 import type { CSSProperties, ReactNode } from "react"
 
 /**
@@ -29,18 +30,38 @@ export function TicketPrintStage({
   align?: "center"
   children: ReactNode
 }) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [ticketHeight, setTicketHeight] = useState(311)
+  useEffect(() => {
+    const ticket =
+      stageRef.current?.querySelector<HTMLElement>("[data-ticket-card]")
+    if (!ticket) return
+    const measure = () => setTicketHeight(ticket.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(ticket)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div
+      ref={stageRef}
       className="ticket-print-stage-position pointer-events-none absolute inset-x-0 flex justify-center"
       data-align={align}
-      style={{ "--ticket-reserve": `${bottomReserve}px` } as CSSProperties}
+      style={
+        {
+          "--ticket-reserve": `${bottomReserve}px`,
+          "--ticket-height": `${ticketHeight}px`,
+          "--ticket-extra": `${Math.max(0, ticketHeight - 311)}px`,
+        } as CSSProperties
+      }
     >
-      <div className="ticket-print-stage relative h-[375px] w-full max-w-[375px] overflow-hidden">
+      <div className="ticket-print-stage relative h-[calc(375px+var(--ticket-extra))] w-full max-w-[375px] overflow-hidden">
         {/* 출력창 — 슬롯 라인(상단 edge) 위를 잘라 티켓이 프린터에서 인쇄되듯 내려온다.
             좌우/하단 패딩은 카드 그림자·기울기 몫 */}
         <div className="flex h-full justify-center overflow-hidden px-5">
           <div className="shrink-0">
-            <div className="relative top-[-302px] z-30 animate-ticket-card-print-v2 motion-reduce:[transform:translateY(334px)_rotate(-4deg)] motion-reduce:animate-none [&_[data-ticket-card]]:rotate-0">
+            <div className="relative top-[calc(9px-var(--ticket-height))] z-30 animate-ticket-card-print-v2 motion-reduce:[transform:translateY(calc(var(--ticket-height)+23px))_rotate(-4deg)] motion-reduce:animate-none [&_[data-ticket-card]]:rotate-0">
               {children}
             </div>
           </div>

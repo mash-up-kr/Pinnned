@@ -11,7 +11,7 @@ import { cn } from "@/shared/lib/utils"
  * TicketCard — 여행팟 티켓 카드.
  * (Figma 팟 생성 완료 2588-38543 · 참여 확인 2588-37965, 골격 동일)
  *
- * 고정 335×311, -3.71° 기울임, 절취선으로 상/하 스텁 분리.
+ * 폭 335px, 최소 높이 311px. 하단 내용이 늘면 여백을 유지하며 높이도 늘어난다.
  * 하단 스텁 좌측 내용만 화면별로 다르다 — children으로 주입. QR은 qrValue를 실제로 인코딩한다.
  */
 export function TicketCard({
@@ -56,7 +56,7 @@ export function TicketCard({
   return (
     <div
       className={cn(
-        "relative h-[311px] w-[335px] shrink-0 rotate-[-3.71deg] overflow-hidden rounded-[28px] border border-stroke-neutral-weak bg-white shadow-[0px_14px_32px_-6px_rgba(26,31,41,0.12)]",
+        "relative min-h-[311px] w-[335px] shrink-0 rotate-[-3.71deg] overflow-hidden rounded-[28px] border border-stroke-neutral-weak bg-white pt-[206px] shadow-[0px_14px_32px_-6px_rgba(26,31,41,0.12)]",
         className
       )}
       data-ticket-card
@@ -149,8 +149,8 @@ export function TicketCard({
         alt=""
         className="absolute top-[182px] left-1/2 h-[24px] w-[359px] max-w-none -translate-x-1/2"
       />
-      <div className="absolute top-[206px] left-0 flex w-full items-center gap-[10px] px-6 pt-4 pb-6">
-        <div className="flex w-[211px] flex-col gap-2">{children}</div>
+      <div className="flex w-full items-center gap-[10px] px-6 pt-4 pb-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
         <div className="flex size-[64px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] border-[1.5px] border-neutral-200 bg-white text-neutral-900">
           {/* 기존 시안 에셋과 같은 비율 — 64px 박스 가운데 40px(사방 ~10px 여백).
               바깥 흰 여백이 QR 조용 영역(quiet zone)이라 자체 여백은 0, 오류정정 L로 셀을 키운다 */}
