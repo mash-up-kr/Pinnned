@@ -66,7 +66,10 @@ export function InviteAppPrompt({
       >
         <DialogContent
           showCloseButton={false}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            if (event.target instanceof HTMLElement) event.target.focus()
+          }}
           className="gap-4 rounded-[32px] p-4"
         >
           <DialogHeader className="gap-2.5 py-2 text-center">

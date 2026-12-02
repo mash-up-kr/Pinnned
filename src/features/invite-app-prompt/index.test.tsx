@@ -28,6 +28,7 @@ describe("아이폰 초대 앱 열기", () => {
   it("로그인 화면을 마운트하기 전에 스킴·스토어 선택을 제공한다", () => {
     mount("Mozilla/5.0 (iPhone) Instagram")
     expect(screen.queryByText("웹 참여 화면")).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole("dialog"))
     expect(screen.getByText("앱에서 열기").getAttribute("href")).toBe(
       "pinnned://pot-start?inviteCode=lmloqn"
     )
