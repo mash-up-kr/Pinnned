@@ -1,0 +1,67 @@
+name: Release PR (develop → main)
+
+# 운영 반영 PR을 연다. 병합은 사람이 한다 (main 병합 = 웹·앱 즉시 반영).
+# 정기: 매주 월요일 10:00 KST · 수동: Actions 탭 → Run workflow
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Open release PR
+        env:
+          # 기본 GITHUB_TOKEN으로 만든 PR은 CI를 트리거하지 않는다 — PAT 사용
+          GH_TOKEN: ${{ secrets.TRIAGE_GH_TOKEN }}
+        run: |
+          if [ -n "$(gh pr list --base main --head develop --state open --json number --jq '.[0].number')" ]; then
+            echo "열린 릴리스 PR이 이미 있다 — develop 커밋은 그 PR에 자동으로 쌓인다"
+            exit 0
+          fi
+
+          changes=$(git log --no-merges --format='  - %s' origin/main..origin/develop)
+          if [ -z "$changes" ]; then
+            echo "main에 반영할 변경이 없다"
+            exit 0
+          fi
+
+          today=$(TZ=Asia/Seoul date +%F)
+          {
+            echo "## 📝 작업 내용"
+            echo
+            echo "- **develop → main 운영 반영 ($today)**"
+            echo "$changes"
+            echo
+            echo "<br/>"
+            echo
+            echo "## 📸 스크린샷"
+            echo
+            echo "N/A"
+            echo
+            echo "<br/>"
+            echo
+            echo "## 💬 추가 설명"
+            echo
+            echo "- 병합 즉시 www.pinnned.co.kr와 앱(WebView)에 반영된다. dev.pinnned.co.kr에서 확인 후 병합"
+            echo
+            echo "<br/>"
+            echo
+            echo "## 🔗 연결 이슈"
+            echo
+            echo "N/A"
+          } > body.md
+
+          gh pr create --base main --head develop \
+            --title "release: $today 운영 반영" \
+            --body-file body.md \
+            --reviewer 2YH02 --assignee inhachoi
