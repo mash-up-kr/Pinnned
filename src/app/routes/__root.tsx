@@ -15,9 +15,11 @@ import { AppBottomNav } from "@/app/ui/AppBottomNav"
 import { RegionNameProvider } from "@/app/ui/RegionNameProvider"
 import { getLocale } from "@/app/locale"
 import { LocaleContext, useTranslation } from "@/shared/lib/locale-context"
+import { PRODUCTION_HOST } from "@/shared/lib/production-host"
 
-// Microsoft Clarity 사용자 행동 분석 스니펫
+// Microsoft Clarity 사용자 행동 분석 스니펫 — 운영 주소에서만 녹화한다 (dev·미리보기·로컬 세션이 섞이지 않게)
 const CLARITY_SNIPPET = `(function(c,l,a,r,i,t,y){
+    if(c.location.hostname!=="${PRODUCTION_HOST}")return;
     c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
     t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
