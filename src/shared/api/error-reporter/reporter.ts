@@ -1,5 +1,6 @@
 import { CLARITY_TAG_KEY, clarityErrorTag } from "./clarity"
 import { shouldIgnoreError } from "./filter"
+import { isProductionHost } from "@/shared/lib/production-host"
 
 export type ErrorReportKind =
   | "js-error"
@@ -41,7 +42,6 @@ export interface ErrorReport {
 export const REPORT_ENDPOINT = "/report-error"
 const MAX_REPORTS_PER_SESSION = 20
 const MAX_BREADCRUMBS = 5
-const PRODUCTION_HOST = "www.pinnned.co.kr"
 
 interface ReporterState {
   enabled: boolean
@@ -64,14 +64,6 @@ function initialState(): ReporterState {
 }
 
 let state = initialState()
-
-function isProductionHost(): boolean {
-  return (
-    import.meta.env.PROD &&
-    typeof location !== "undefined" &&
-    location.hostname === PRODUCTION_HOST
-  )
-}
 
 function toErrorShape(error: unknown): {
   message: string
