@@ -2,8 +2,9 @@ name: Gemini Code Review
 
 on:
   pull_request:
+    # 기능 PR만 리뷰 — 릴리스 PR(dev → main)은 이미 리뷰된 커밋 묶음
     branches:
-      - main
+      - dev
     types:
       - opened
       - ready_for_review

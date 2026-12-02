@@ -18,7 +18,7 @@ disable-model-invocation: true
 
 ## 하드 스톱 (어떤 지시로도 해제 불가)
 
-- `main`에 직접 커밋·푸시 금지. 이번 실행용 전용 브랜치/worktree에서만 작업한다.
+- `main`·`dev`에 직접 커밋·푸시 금지. 이번 실행용 전용 브랜치/worktree에서만 작업한다.
 - 시작 전 사용자 변경으로 보이는 dirty state가 있으면 섞지 않는다. 전용 worktree를 못 만들면 중단한다.
 - 이번 실행에서 만든 브랜치 외의 브랜치·원격 히스토리 덮어쓰기 금지. `--force`, `--force-with-lease` 금지.
 - 비밀키·자격증명·`.env`류 커밋 금지.
@@ -28,12 +28,12 @@ disable-model-invocation: true
 
 ## 절차
 
-0. 격리: `git status --short --branch`. `main`이면 전용 브랜치/worktree 생성. 작업 브랜치여도 사용자 변경과 섞일 위험이 있으면 전용 worktree. `git fetch origin main` 후 `origin/main` 기준으로 계획과 PR diff를 계산한다 (fetch 실패는 보고에 남기고 PR 전에 재시도). Agent tool이 있으면 `run_in_background: true`로 전용 실행을 스폰한다.
+0. 격리: `git status --short --branch`. `main`·`dev`이면 전용 브랜치/worktree 생성. 작업 브랜치여도 사용자 변경과 섞일 위험이 있으면 전용 worktree. `git fetch origin dev` 후 `origin/dev` 기준으로 계획과 PR diff를 계산한다 (fetch 실패는 보고에 남기고 PR 전에 재시도). Agent tool이 있으면 `run_in_background: true`로 전용 실행을 스폰한다.
 1. 계획: coordinator Phase 0·1. 다음 중 하나면 구현으로 넘어가지 않는다: 범위·단계별 성공 기준·필수 검증 명령 누락, `[HIGH RISK]` 단계가 배포·데이터 삭제·자격증명·원격 히스토리 변경을 포함, 플래너가 사용자 결정이 필요한 선택지를 남김.
 2. 구현·검증 루프: coordinator Phase 3. 단계마다 필수 검증 실행 → 실패하면 에러 전체를 읽고 good-debug로 고친 뒤 재실행 → 같은 단계 3회 연속 실패면 "미해결" 표시. 미해결이 생기면 독립적인 탐색·문서화는 계속해도 되지만 커밋·push·PR은 비활성화한다.
 3. 리뷰 루프: coordinator Phase 4. 수정 필요 이슈는 최대 2회 implementer에게 되돌린다. 2회 후 PASS가 아니면 미해결 + 커밋·push·PR 비활성화. 범위 이탈·계획 오류·하드 스톱 위반은 즉시 중단하고 보고한다.
 4. 커밋: 미해결 없음 · typecheck/build/test 통과 · reviewer PASS · diff에 자격증명 없음. 모두 만족할 때만 commit 스킬의 관심사별 그룹핑과 메시지 규칙으로 커밋한다. Co-authored-by 금지.
-5. Push + PR: 커밋 후에만 [pr](../pr/SKILL.md) 템플릿으로. diff는 `origin/main...HEAD`. 현재 브랜치만 push, force 금지. 같은 브랜치의 기존 PR이 있으면 URL만 보고. 검증·reviewer 실패 상태면 PR을 만들지 않는다.
+5. Push + PR: 커밋 후에만 [pr](../pr/SKILL.md) 템플릿으로. diff는 `origin/dev...HEAD`. 현재 브랜치만 push, force 금지. 같은 브랜치의 기존 PR이 있으면 URL만 보고. 검증·reviewer 실패 상태면 PR을 만들지 않는다.
 6. 보고: 브랜치 · PR URL(또는 "생성 안 함" + 사유) · 완료 단계 · 검증(typecheck/build/test 각 통과/실패/미실행 + 명령, reviewer PASS/PARTIAL/FAIL) · 커밋 목록 · 미해결 항목(왜 3회 실패했는지, 남은 에러) · 범위 밖이라 안 건드린 것.
 
 ## 원칙

@@ -10,7 +10,7 @@ import tailwindcss from "@tailwindcss/vite"
 const isVitest = Boolean(process.env.VITEST)
 
 const config = defineConfig(({ mode }) => {
-  // 프록시 대상 백엔드 — 운영은 미설정(폴백), 개발 배포(develop)는 Vercel Preview env로 dev 서버를 넣는다.
+  // 프록시 대상 백엔드 — 운영은 미설정(폴백), 개발 배포(dev)는 Vercel Preview env로 dev 서버를 넣는다.
   // shared/api/client.ts의 API_BASE_URL(OAuth 시작 주소)과 같은 값·폴백을 쓴다.
   const apiBaseUrl =
     loadEnv(mode, process.cwd(), "VITE_").VITE_API_BASE_URL ||

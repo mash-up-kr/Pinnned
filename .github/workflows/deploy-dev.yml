@@ -1,9 +1,9 @@
 name: Deploy FE to Vercel (dev)
 
-# develop → dev.pinnned.co.kr (dev 백엔드 연결). 운영 배포는 deploy.yml(main).
+# dev → dev.pinnned.co.kr (dev 백엔드 연결). 운영 배포는 deploy.yml(main).
 on:
   push:
-    branches: [develop]
+    branches: [dev]
 
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -27,9 +27,9 @@ jobs:
 
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
-      # Preview 환경변수 중 develop 브랜치용 값(VITE_API_BASE_URL=dev 백엔드)을 받는다
+      # Preview 환경변수(VITE_API_BASE_URL=dev 백엔드)를 받는다
       - name: Pull Vercel Environment
-        run: vercel pull --yes --environment=preview --git-branch=develop --token=${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
       - name: Build
         run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
         env:
