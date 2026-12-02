@@ -5,7 +5,7 @@
 //   pnpm ui:shot --stop            띄워 둔 dev 서버 종료
 // 서버: 포트가 열려 있으면 재사용, 없으면 VITE_USE_MOCK=true로 띄우고 끝나도 유지한다 (콜드 부팅 20~30초, 재사용 0초).
 // 목 모드: 로그인 세션을 localStorage에 심어 인증 페이지도 바로 렌더한다 (/, /signup은 --guest 자동).
-// --before: origin/develop worktree를 임시 폴더에 띄워 같은 라우트를 before.*.png로 찍는다.
+// --before: origin/dev worktree를 임시 폴더에 띄워 같은 라우트를 before.*.png로 찍는다.
 // --publish <slug>: PNG를 pr-assets 브랜치의 <slug>/ 아래에 올리고 PR 본문용 마크다운을 출력한다.
 import { spawn, spawnSync } from "node:child_process"
 import {
@@ -216,9 +216,9 @@ let before = { files: [] }
 if (flag("before")) {
   const dir = join(tmpdir(), "udumeoli-ui-before")
   const git = (...a) => spawnSync("git", a, { stdio: "inherit" })
-  git("fetch", "origin", "develop")
-  if (existsSync(dir)) git("-C", dir, "checkout", "--detach", "origin/develop")
-  else git("worktree", "add", "--detach", dir, "origin/develop")
+  git("fetch", "origin", "dev")
+  if (existsSync(dir)) git("-C", dir, "checkout", "--detach", "origin/dev")
+  else git("worktree", "add", "--detach", dir, "origin/dev")
   const pnpm = process.env.npm_execpath
   const installArgs = ["install", "--prefer-offline", "--frozen-lockfile"]
   const r = pnpm

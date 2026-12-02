@@ -11,7 +11,7 @@ TanStack Start(SSR) · React 19 · TS strict · Tailwind 4 · shadcn/ui · pnpm.
 
 ## Branches
 
-- 작업 브랜치는 `develop`에서 따고 `develop`으로 PR(→ dev.pinnned.co.kr). `main`은 운영(→ www, 앱 WebView)이며 `release-pr.yml`의 develop → main PR(merge commit)로만 반영. hotfix만 main 직행 후 develop에 병합.
+- 작업 브랜치는 `dev`에서 따고 `dev`로 PR(→ dev.pinnned.co.kr). `main`은 운영(→ www, 앱 WebView)이며 `release-pr.yml`의 dev → main PR(merge commit)로만 반영. hotfix만 main 직행 후 dev에 병합.
 
 ## Rules (`.claude/rules`, 자동 로드)
 

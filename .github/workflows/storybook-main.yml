@@ -2,9 +2,9 @@ name: Storybook Main Deploy
 
 on:
   push:
-    # 병합된 최신 컴포넌트 기준 (기능 PR은 develop으로 병합된다)
+    # 병합된 최신 컴포넌트 기준 (기능 PR은 dev로 병합된다)
     branches:
-      - develop
+      - dev
 
 permissions:
   contents: write
