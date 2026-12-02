@@ -12,6 +12,7 @@ import { DEFAULT_PROFILE_SRC, Profile } from "@/shared/ui/profile"
 import { showToast } from "@/shared/ui/toast"
 import { USE_MOCK, getGraphQLErrorCode } from "@/shared/api/client"
 import { RequireAuth } from "@/features/auth"
+import { InviteAppPrompt } from "@/features/invite-app-prompt"
 import { hasSeenMapTips, showToastWithMapTips } from "@/features/onboarding"
 import {
   POT_CAPACITY,
@@ -452,8 +453,10 @@ export function PotJoinPage({ initialCode }: { initialCode?: string }) {
     // 참여(preview·join) 요청은 인증 필수 — 초대링크로 온 미로그인 유저(카톡 인앱
     // 브라우저 등)가 여기서 인증 에러 토스트를 받는 대신 로그인부터 타게 한다.
     // 보관된 초대코드는 로그인 콜백이 다시 이 화면으로 데려온 뒤 프리필된다
-    <RequireAuth>
-      <PotJoinPageContent initialCode={initialCode} />
-    </RequireAuth>
+    <InviteAppPrompt key={initialCode} inviteCode={initialCode}>
+      <RequireAuth>
+        <PotJoinPageContent initialCode={initialCode} />
+      </RequireAuth>
+    </InviteAppPrompt>
   )
 }
