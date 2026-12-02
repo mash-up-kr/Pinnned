@@ -12,9 +12,9 @@ description: |
 ## 작업 절차
 
 1. `git status --short --branch`로 현재 브랜치와 미커밋 변경을 확인한다.
-   - 현재 브랜치가 `main`이면 중단한다.
+   - 현재 브랜치가 `main`·`develop`이면 중단한다.
    - 미커밋 변경이 있으면 PR에 포함되지 않으므로, 먼저 커밋 절차가 필요한지 확인한다.
-2. `git fetch origin main` 후 `git log origin/main...HEAD --oneline`과 `git diff origin/main...HEAD`로 변경사항 전체를 파악한다.
+2. `git fetch origin develop` 후 `git log origin/develop...HEAD --oneline`과 `git diff origin/develop...HEAD`로 변경사항 전체를 파악한다.
 3. 같은 브랜치의 기존 PR이 있는지 확인한다. 있으면 새 PR을 만들지 않고 기존 PR URL을 보고한다.
 4. UI 변경(`src/**/*.tsx` 또는 `src/app/styles.css` diff)이 있으면 스크린샷을 만든다:
    - 변경된 화면의 라우트를 고른다. 화면당 1장. 상태(빈 화면, 시트 열림 등)가 핵심이면 `--wait "<selector>"`로 상태별 1장 추가.
@@ -65,8 +65,8 @@ description: |
 ## 실행
 
 ```bash
-gh pr create --base main --title "<title>" --body "<filled template>"
+gh pr create --base develop --title "<title>" --body "<filled template>"
 ```
 
-base 브랜치는 `main`으로 한다.
+base 브랜치는 `develop`으로 한다. 운영 반영(develop → main)은 `release-pr.yml` 워크플로가 연다.
 force push는 하지 않는다.

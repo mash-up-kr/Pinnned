@@ -19,7 +19,7 @@ diff 또는 프로젝트 전체가 이 저장소 고유 컨벤션에 맞는지�
 ### Step 1. 대상 확보
 
 - diff 모드 기본: `git diff HEAD` (스테이징 여부 무관하게 작업 중인 변경)
-- diff 모드, 브랜치 전체 리뷰 요청 시: `git diff main...HEAD`
+- diff 모드, 브랜치 전체 리뷰 요청 시: `git diff develop...HEAD`
 - 전체 스캔 모드: `src/` 아래 파일 전체 (레이어별로 나눠 순회 — `app` → `pages` → `shared` → 그 외)
 
 ### Step 2. 파일별 적용 룰 선택
