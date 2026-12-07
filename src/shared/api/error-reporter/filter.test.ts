@@ -93,4 +93,38 @@ describe("shouldIgnoreError", () => {
   it("'Failed to fetch'는 스택이 없어도 보낸다 (API 실패 경로가 따로 분류)", () => {
     expect(shouldIgnoreError({ message: "Failed to fetch" })).toBe(false)
   })
+
+  it("브라우저가 중단한 View transition(InvalidStateError)은 무시한다", () => {
+    for (const reason of ["Document hidden", "Viewport size changed"]) {
+      expect(
+        shouldIgnoreError({
+          message: `InvalidStateError: Transition was aborted because of invalid state. ${reason}`,
+        })
+      ).toBe(true)
+    }
+  })
+
+  it("사용자 요청으로 DB가 삭제된 브라우저 에러는 무시한다", () => {
+    expect(
+      shouldIgnoreError({
+        message: "UnknownError: Database deleted by request of the user",
+      })
+    ).toBe(true)
+  })
+
+  it("인앱 브라우저 주입 스크립트(iabjs://)만 스택에 있으면 무시한다", () => {
+    expect(
+      shouldIgnoreError({
+        message: "Error: Error invoking postMessage: Java object is gone",
+        stack:
+          "Error: x\n    at sendDataToNative (iabjs://navigation_performance_logger_android:1:11722)",
+      })
+    ).toBe(true)
+    expect(
+      shouldIgnoreError({
+        message: "Error: x",
+        stack: `Error: x\n    at iabjs://a:1:1\n    at ${OWN_STACK.split("at ")[1]}`,
+      })
+    ).toBe(false)
+  })
 })
