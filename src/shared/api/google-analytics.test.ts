@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://www.pinnned.co.kr/"}
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { initializeGoogleAnalytics } from "./google-analytics"

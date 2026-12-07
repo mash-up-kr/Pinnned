@@ -4,6 +4,8 @@ const IGNORED_MESSAGE_PATTERNS = [
   /^ResizeObserver loop/, // 브라우저가 내는 무해한 경고
   /AbortError/, // 사용자가 탭을 닫거나 요청을 취소한 것
   /View transition was skipped because document visibility state is hidden/, // 탭이 백그라운드라 브라우저가 전환을 건너뜀
+  /Transition was aborted because of invalid state/, // 전환 중 탭 숨김·뷰포트 크기 변경(인앱 브라우저 UI 등)으로 브라우저가 중단한 View transition
+  /Database deleted by request of the user/, // 우리는 IndexedDB를 안 쓴다 — 브라우저·인앱 웹뷰가 사용자 요청으로 DB를 지운 것
 ]
 
 const THIRD_PARTY_ORIGINS = [
@@ -14,10 +16,11 @@ const THIRD_PARTY_ORIGINS = [
   "moz-extension://",
   "safari-extension://",
   "safari-web-extension://",
+  "iabjs://", // 인스타그램 등 인앱 브라우저가 주입하는 스크립트
 ]
 
 const FRAME_URL_PATTERN =
-  /(?:https?|chrome-extension|moz-extension|safari-extension|safari-web-extension):\/\/[^\s)]+/g
+  /(?:https?|iabjs|chrome-extension|moz-extension|safari-extension|safari-web-extension):\/\/[^\s)]+/g
 
 export function shouldIgnoreError(input: {
   message: string

@@ -6,6 +6,7 @@ import {
 
 import { getFirebaseApp } from "./firebase"
 import type { Analytics } from "firebase/analytics"
+import { isProductionHost } from "@/shared/lib/production-host"
 
 const MEASUREMENT_ID = "G-0D3HZ92ZME"
 const SCRIPT_ID = "google-analytics"
@@ -35,7 +36,7 @@ export function appPlatform(): "app" | "web" {
  * Analytics를 쓸 수 있는 상태면 true를 돌려준다 (Remote Config는 그 뒤에 초기화해야 실험 배정이 기록된다).
  */
 export function initializeGoogleAnalytics(): boolean {
-  if (!import.meta.env.PROD || typeof window === "undefined") return false
+  if (!isProductionHost() || typeof window === "undefined") return false
   if (
     window.location.pathname === "/login/callback" ||
     window.location.pathname === "/login/callback/"
@@ -102,7 +103,7 @@ export function sendGoogleAnalyticsEvent(
   eventName: string,
   params: EventParams = {}
 ): void {
-  if (!import.meta.env.PROD || typeof window === "undefined") return
+  if (!isProductionHost() || typeof window === "undefined") return
   if (firebaseAnalytics || window.gtag) dispatchEvent(eventName, params)
   else pendingEvents.push([eventName, params])
 }

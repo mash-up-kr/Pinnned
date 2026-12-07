@@ -59,7 +59,7 @@ FE / BE 구분:
 **FE · FE+BE**
 
 1. Pinnned에 이슈 1개: `gh issue create -R mash-up-kr/Pinnned --label bug,weekly-triage,fe --title "<증상 한 줄> — <원인 한 줄>" --body-file <file>`. 본문: 노션 행 링크 목록(발생 횟수 합), 재현 조건, 원인 파일:줄 + 근거 한 문장.
-2. 브랜치 `fix/weekly-triage-<today>`에서(없으면 `main`에서 만든다) 코드 수정. 증상만 가리는 패치 금지, 원인 지점을 고친다. 수정에는 그 원인을 재현하는 테스트 하나를 함께 둔다.
+2. 브랜치 `fix/weekly-triage-<today>`에서(없으면 `dev`에서 만든다) 코드 수정. 증상만 가리는 패치 금지, 원인 지점을 고친다. 수정에는 그 원인을 재현하는 테스트 하나를 함께 둔다.
 3. `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 통과 확인. 통과 못 하면 이 묶음의 변경을 `git checkout -- . && git clean -fd`로 되돌리고 이슈만 남긴다(`원인 요약`에 "[수정 보류] 검증 실패: <이유>").
 4. 통과하면 **묶음별로 커밋 1개** (`.claude/skills/commit`의 메시지 규칙, 승인 대기 없음, `Co-authored-by`·`Generated` 푸터 금지).
 5. 노션: `node scripts/qa-notion.mjs update <pageId> --json '{"원인 요약":"<원인 한 줄>","FE 이슈":"<url>"}'` (수정 커밋이 있으면 PR 생성 후 5절에서 `PR`을 다시 갱신). `진행`은 건드리지 않는다 — PR이 머지될 때 자동으로 Done이 된다.
@@ -77,7 +77,7 @@ FE / BE 구분:
 
 ```bash
 git push -u origin fix/weekly-triage-<today>
-gh pr create --base main --label weekly-triage --reviewer 2YH02 --assignee inhachoi --title "fix: 주간 에러 트리아지 <today>" --body-file <file>
+gh pr create --base dev --label weekly-triage --reviewer 2YH02 --assignee inhachoi --title "fix: 주간 에러 트리아지 <today>" --body-file <file>
 ```
 
 본문은 `.github/PULL_REQUEST_TEMPLATE.md` 구조를 그대로 따른다. 읽는 사람은 이 본문만 보고 머지 여부를 정한다.
@@ -138,4 +138,4 @@ gh pr create --base main --label weekly-triage --reviewer 2YH02 --assignee inhac
 
 - 근거 없는 이슈, 중복 이슈, FE·BE 구분이 틀린 이슈. 확신이 없으면 보류.
 - 증상만 가리는 패치(try/catch로 감싸기, optional chaining 남발)만으로 "수정"이라 부르는 것. 수집 필터만 고치고 끝내기 전에, 앱 코드에서 고칠 원인이 정말 없는지 먼저 확인한다.
-- 노션 API 직접 호출, BE 코드 수정, main 직접 push, 자동 재시도.
+- 노션 API 직접 호출, BE 코드 수정, main·dev 직접 push, 자동 재시도.
