@@ -29,6 +29,7 @@ import { usePotStore } from "@/entities/travel-pot"
 import { useSessionStore } from "@/entities/user"
 import { trackEvent } from "@/shared/api/analytics"
 import { cn } from "@/shared/lib/utils"
+import { useBackClose } from "@/shared/lib/use-back-close"
 import { ButtonCta } from "@/shared/ui/button-cta"
 import { ButtonIcon } from "@/shared/ui/button-icon"
 import { showToast } from "@/shared/ui/toast"
@@ -129,6 +130,8 @@ export function TravelRecordFlow({
     closeStore()
     onClose?.()
   }, [closeStore, onClose])
+  // 지도 위 풀스크린이라 기기 뒤로가기는 플로우를 닫는다 (안 받으면 앱이 종료된다)
+  useBackClose(true, closeFlow)
 
   // 이동은 RECORD_STEPS 순서만 따른다 — 단계를 넣고 빼도 여기는 손댈 게 없다
   const stepIndex = RECORD_STEPS.indexOf(step)

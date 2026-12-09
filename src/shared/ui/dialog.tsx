@@ -4,12 +4,32 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { XIcon } from "lucide-react"
 import { usePortalContainer } from "@/shared/ui/portal-container"
 import { cn } from "@/shared/lib/utils"
+import { useBackClose } from "@/shared/lib/use-back-close"
 import { Button } from "@/shared/ui/button"
 
 function Dialog({
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  // 기기 뒤로가기로 닫으려면 열림 상태를 알아야 한다 — 비제어(DialogTrigger)도 여기서 들고 있는다
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
+  const open = openProp ?? uncontrolledOpen
+  const handleOpenChange = (next: boolean) => {
+    if (openProp === undefined) setUncontrolledOpen(next)
+    onOpenChange?.(next)
+  }
+  useBackClose(open, () => handleOpenChange(false))
+
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      open={open}
+      onOpenChange={handleOpenChange}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({
