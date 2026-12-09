@@ -28,6 +28,7 @@ import { Profile } from "@/shared/ui/profile"
 import { showToast } from "@/shared/ui/toast"
 import { Tooltip } from "@/shared/ui/tooltip"
 import { cn } from "@/shared/lib/utils"
+import { useBackClose } from "@/shared/lib/use-back-close"
 import { USE_MOCK } from "@/shared/api/client"
 import iconArrowLeftSrc from "@/shared/assets/icon-arrow-left.svg"
 import recapLocationIconSrc from "@/shared/assets/icon-recap-location.svg"
@@ -140,6 +141,8 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
     }),
     [orderedMembers, pinCount, potName]
   )
+
+  useBackClose(true, unmount)
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
