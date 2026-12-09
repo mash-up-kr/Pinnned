@@ -7,6 +7,7 @@ import photoAlleySrc from "../assets/map-tip-alley.jpg"
 import type { ToastOptions } from "@/shared/ui/toast"
 import { useTranslation } from "@/shared/lib/locale-context"
 import { cn } from "@/shared/lib/utils"
+import { useBackClose } from "@/shared/lib/use-back-close"
 import { showToast } from "@/shared/ui/toast"
 import iconAddSrc from "@/shared/assets/icon-add.svg"
 import iconCameraAddSrc from "@/shared/assets/icon-camera-add.svg"
@@ -148,6 +149,8 @@ function MapTipsOverlay({
     () => registerMapTipsOverlay(() => overlay.unmount(overlayId)),
     [overlayId]
   )
+  // 지도 위 풀스크린이라 기기 뒤로가기는 안내를 닫는다 (안 받으면 앱이 종료된다)
+  useBackClose(true, unmount)
 
   // 배경이 그려진 직후 대기 중인 토스트를 띄운다 — 다른 팟의 토스트가 남아 있으면 버린다
   useEffect(() => {
