@@ -329,6 +329,7 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
   retryKey?: number
 }) {
   const regionName = useRegionName()
+  const locale = useLocale()
   const t = useTranslation()
   const [geojson, setGeojson] = React.useState(EMPTY_GEO)
   const [nation, setNation] = React.useState<GeoJSON.Feature | null>(null)
@@ -463,7 +464,7 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
           key: `province-${aggregate.province}`,
           keyword,
           count: aggregate.regionCount,
-          label: `${provinceNames?.get(aggregate.province) ?? regionName(aggregate.province, formatProvinceBadgeName(aggregate.province))}+${aggregate.regionCount}`,
+          label: `${provinceNames?.get(aggregate.province) ?? regionName(aggregate.province, formatProvinceBadgeName(aggregate.province, locale))}+${aggregate.regionCount}`,
           position: aggregate.position,
           geoPosition: aggregate.geoPosition,
         },
@@ -471,6 +472,7 @@ export const RecapMapPreview = React.memo(function RecapMapPreviewInner({
     })
   }, [
     cityMarkers,
+    locale,
     provinceAggregates,
     provinceNames,
     regionName,

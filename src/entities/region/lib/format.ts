@@ -1,3 +1,4 @@
+import type { Locale } from "@/shared/lib/locale"
 import { REGION_NAME_BY_CODE } from "@/shared/api/region-codes"
 
 /**
@@ -32,8 +33,33 @@ const PROVINCE_BADGE_LABELS: Record<string, string> = {
   제주특별자치도: "제주",
 }
 
-export function formatProvinceBadgeName(province: string): string {
-  return formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province)
+// 영문 뱃지명 — BE region 테이블에는 도(31~39) 행이 없어 영문명이 오지 않는다 (광역시는 BE 이름을 쓴다)
+const PROVINCE_BADGE_LABELS_EN: Record<string, string> = {
+  서울: "Seoul",
+  부산: "Busan",
+  대구: "Daegu",
+  인천: "Incheon",
+  광주: "Gwangju",
+  대전: "Daejeon",
+  울산: "Ulsan",
+  세종: "Sejong",
+  경기: "Gyeonggi",
+  강원: "Gangwon",
+  충북: "Chungbuk",
+  충남: "Chungnam",
+  전북: "Jeonbuk",
+  전남: "Jeonnam",
+  경북: "Gyeongbuk",
+  경남: "Gyeongnam",
+  제주: "Jeju",
+}
+
+export function formatProvinceBadgeName(
+  province: string,
+  locale: Locale = "ko"
+): string {
+  const label = formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province)
+  return locale === "en" ? (PROVINCE_BADGE_LABELS_EN[label] ?? label) : label
 }
 
 const PROVINCE_NAME_BY_CODE: Record<string, string> = {
