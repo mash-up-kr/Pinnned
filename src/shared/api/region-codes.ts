@@ -35,7 +35,6 @@ export const REGION_CODE_BY_NAME: Record<string, string> = {
   강화군: "23310",
   옹진군: "23320",
   울주군: "26310",
-  세종시: "29010",
   의정부시: "31030",
   부천시: "31050",
   광명시: "31060",
@@ -180,7 +179,7 @@ export const REGION_CODE_BY_NAME: Record<string, string> = {
   서귀포시: "39020",
 }
 
-/** 서버 regionCode → 지역명 (고성군은 두 코드 모두 "고성군") */
+/** 서버 regionCode → 지역명 (고성군은 두 코드 모두 "고성군", 세종은 29·29010 모두 "세종특별자치시") */
 export const REGION_NAME_BY_CODE: Record<string, string> = {
   "11": "서울특별시",
   "21": "부산광역시",
@@ -195,7 +194,9 @@ export const REGION_NAME_BY_CODE: Record<string, string> = {
   "23310": "강화군",
   "23320": "옹진군",
   "26310": "울주군",
-  "29010": "세종시",
+  // 세종시(29010)는 세종특별자치시(29)와 같은 땅이라 지도에서 뺐다 — 기존 29010 기록은 세종특별자치시에 보인다
+  // ponytail: BE가 29010 기록을 29로 옮기면(udumeoli-spring#49) 이 줄을 지운다
+  "29010": "세종특별자치시",
   "31010": "수원시",
   "31020": "성남시",
   "31030": "의정부시",

@@ -34,7 +34,9 @@ export type KoreaGeo = {
 // 실패한 promise는 남기지 않아 다음 호출이 재시도할 수 있다.
 // 지도에서 제외하는 지역 — 기록 등록([+])·색칠·리캡 대상에서 모두 빠진다.
 // 울릉군: 리캡 프레임에서 울릉도·독도를 뺀 것과 맞춰 일단 등록도 받지 않는다
-const EXCLUDED_REGIONS = new Set(["울릉군"])
+// 세종시: 세종특별자치시(광역시 feature)와 같은 땅이라 [+]·이름이 같은 자리에 겹쳐 보였다.
+// 다른 광역시는 하위 지역이 "~구"라 자동으로 빠지는데, 세종만 하위 지역이 "~시"다
+const EXCLUDED_REGIONS = new Set(["울릉군", "세종시"])
 
 let cached: Promise<KoreaGeo> | null = null
 
