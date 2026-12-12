@@ -1,0 +1,1 @@
+import{H as e}from"./iframe-B29u03Y8.js";function r(){return typeof document<"u"&&document.documentElement.lang==="en"?"en":"ko"}const a=e.createContext("ko");function s(){return e.useContext(a)}function c(){return o[s()]}const o={ko:n=>n,en:(n,t)=>t};function i(n,t){return o[r()](n,t)}export{a as L,c as a,r as g,i as t,s as u};
