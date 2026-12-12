@@ -115,6 +115,7 @@ gh pr create --base dev --label weekly-triage --reviewer 2YH02 --assignee inhach
 (FE 이슈마다 한 줄)
 ```
 
+- 묶음마다 원인·수정을 리뷰어가 코드를 안 열어도 이해할 만큼 자세히 쓴다. 화면에 보이는 수정이면 `pnpm exec playwright install chromium` 후 `pnpm ui:shot <route> --viewports base --before --publish fix-weekly-triage-<today>`로 수정 전/후를 찍어 "스크린샷"에 `| 수정 전 | 수정 후 |` 표로 넣는다. 못 찍으면(재현 불가·특정 기기) 이유를 한 줄 적는다.
 - 본문에 `🤖 Generated with` 류 푸터를 넣지 않는다.
 - PR 생성 후 수정이 들어간 묶음의 노션 행에 `PR=<url>`을 갱신한다.
 - PR이 머지되면 별도 워크플로우가 본문의 노션 링크를 읽어 `해결`로 바꾸므로, **본문의 "증상" 줄에 노션 행 링크를 빠짐없이** 넣는다.
