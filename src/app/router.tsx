@@ -1,11 +1,25 @@
-import { createRouter as createTanStackRouter } from "@tanstack/react-router"
+import {
+  createRouter as createTanStackRouter,
+  parseSearchWith,
+  stringifySearchWith,
+} from "@tanstack/react-router"
 import { routeTree } from "../routeTree.gen"
 import { ErrorFallback } from "./error-fallback"
 import { navigationMotion } from "@/shared/lib/navigation-motion"
 
+// 검색 파라미터 값은 숫자로 바꾸지 않는다 — 초대코드 "12e345"가 JSON.parse로 숫자(Infinity)가 되어
+// 참여 화면이 깨졌다. 앱의 검색 파라미터는 모두 문자열이다
+function parseSearchValue(value: string): unknown {
+  const parsed: unknown = JSON.parse(value)
+  if (typeof parsed === "number") throw new Error("keep as string")
+  return parsed
+}
+
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
+    parseSearch: parseSearchWith(parseSearchValue),
+    stringifySearch: stringifySearchWith(JSON.stringify, parseSearchValue),
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,

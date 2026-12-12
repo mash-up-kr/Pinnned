@@ -43,6 +43,25 @@ export function TicketPrintStage({
     return () => observer.disconnect()
   }, [])
 
+  // 남는 높이 ÷ 티켓 높이 (styles.css `.ticket-print-stage-probe`) — 1보다 크면 축소하지 않는다
+  const availRef = useRef<HTMLDivElement>(null)
+  const fitRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const avail = availRef.current
+    const fit = fitRef.current
+    if (!avail || !fit) return
+    const measure = () => {
+      if (fit.offsetHeight > 0)
+        setScale(Math.min(1, avail.offsetHeight / fit.offsetHeight))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(avail)
+    observer.observe(fit)
+    return () => observer.disconnect()
+  }, [])
+
   return (
     <div
       ref={stageRef}
@@ -56,7 +75,17 @@ export function TicketPrintStage({
         } as CSSProperties
       }
     >
-      <div className="ticket-print-stage relative h-[calc(375px+var(--ticket-extra))] w-full max-w-[375px] overflow-hidden">
+      <div ref={availRef} aria-hidden className="ticket-print-stage-probe" />
+      <div
+        ref={fitRef}
+        aria-hidden
+        data-fit
+        className="ticket-print-stage-probe"
+      />
+      <div
+        className="ticket-print-stage relative h-[calc(375px+var(--ticket-extra))] w-full max-w-[375px] overflow-hidden"
+        style={{ scale }}
+      >
         {/* 출력창 — 슬롯 라인(상단 edge) 위를 잘라 티켓이 프린터에서 인쇄되듯 내려온다.
             좌우/하단 패딩은 카드 그림자·기울기 몫 */}
         <div className="flex h-full justify-center overflow-hidden px-5">

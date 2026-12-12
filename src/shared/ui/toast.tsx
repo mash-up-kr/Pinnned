@@ -1,7 +1,9 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { overlay } from "overlay-kit"
 
 import { cn } from "@/shared/lib/utils"
+import { usePortalContainer } from "@/shared/ui/portal-container"
 
 export type ToastIcon = "alert" | "alert-neutral" | "check" | "check-neutral"
 
@@ -69,8 +71,11 @@ function Toast({ message, icon, duration, className, onDismiss }: ToastProps) {
     const timer = setTimeout(onDismiss, duration)
     return () => clearTimeout(timer)
   }, [duration, onDismiss])
+  // 앱 화면(data-app-screen)은 view-transition-name 때문에 자체 쌓임 맥락이라, 그 안에 그리면
+  // z-[60]이어도 화면 밖 형제인 하단 내비(z-10)에 가려진다 — 시트·모달처럼 포털로 밖에 붙인다
+  const container = usePortalContainer()
 
-  return (
+  return createPortal(
     <div
       className={cn(
         // z-[60]: 모달/시트(z-50, body 끝 portal)가 열려 있어도 토스트가 항상 위에 보이도록
@@ -107,7 +112,8 @@ function Toast({ message, icon, duration, className, onDismiss }: ToastProps) {
           {message}
         </span>
       </div>
-    </div>
+    </div>,
+    container ?? document.body
   )
 }
 
