@@ -450,6 +450,7 @@ const ProvinceAggregateMarkers = React.memo(
     aggregates: Array<ProvinceAggregate>
   }) {
     const t = useTranslation()
+    const locale = useLocale()
     return (
       <>
         {aggregates.map((agg) => (
@@ -461,12 +462,12 @@ const ProvinceAggregateMarkers = React.memo(
             <CategoryMapPin
               keyword={agg.keyword}
               imageAlt={t(
-                `${agg.displayName ?? formatProvinceBadgeName(agg.province)} 대표 키워드 ${
+                `${agg.displayName ?? formatProvinceBadgeName(agg.province, locale)} 대표 키워드 ${
                   agg.keyword.label
                 }`,
-                `${agg.displayName ?? formatProvinceBadgeName(agg.province)}: ${agg.keyword.englishLabel}`
+                `${agg.displayName ?? formatProvinceBadgeName(agg.province, locale)}: ${agg.keyword.englishLabel}`
               )}
-              bottomBadge={`${agg.displayName ?? formatProvinceBadgeName(agg.province)}+${agg.regionCount}`}
+              bottomBadge={`${agg.displayName ?? formatProvinceBadgeName(agg.province, locale)}+${agg.regionCount}`}
             />
           </AdvancedMarker>
         ))}
