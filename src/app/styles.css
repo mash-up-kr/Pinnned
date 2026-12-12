@@ -698,18 +698,23 @@
 
     .ticket-print-stage {
         transform-origin: top center;
-        scale: min(
-            1,
-            tan(
-                atan2(
-                    calc(
-                        var(--app-vh) - var(--ticket-floor) -
-                            var(--ticket-bottom)
-                    ),
-                    var(--ticket-fit)
-                )
-            )
+    }
+
+    /* 축소 비율 측정용 — 남는 높이와 티켓 높이를 각각 높이로 둔 폭 0 박스. 비율은 TicketPrintStage가
+       두 높이를 재서 나눈다. CSS tan(atan2())로 직접 나누면 일부 iOS에서 티켓이 아주 작게 그려졌다 */
+    .ticket-print-stage-probe {
+        position: absolute;
+        top: 0;
+        visibility: hidden;
+        width: 0;
+        height: max(
+            0px,
+            calc(var(--app-vh) - var(--ticket-floor) - var(--ticket-bottom))
         );
+    }
+
+    .ticket-print-stage-probe[data-fit] {
+        height: var(--ticket-fit);
     }
 
     [data-align="center"] > .ticket-print-stage {
