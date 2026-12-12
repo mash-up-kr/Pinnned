@@ -71,6 +71,11 @@ describe("tripToPhotos", () => {
     })
   })
 
+  it("세종시(29010) 기록은 지도에 남은 세종특별자치시로 보인다", () => {
+    const sejong = { ...trip, regionCode: "29010" }
+    expect(tripToPhotos(sejong, "pot-1")[0].region).toBe("세종특별자치시")
+  })
+
   it("키워드는 핀이 아니라 올린 사람의 기록에서 가져온다", () => {
     const other = {
       ...trip,
