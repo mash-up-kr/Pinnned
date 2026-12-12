@@ -41,6 +41,9 @@ export async function uploadImageFile(file: File): Promise<string> {
     { input: { contentType } }
   )
   const { imageId, uploadUrl, encryptionHeaders } = target.createImageUploadUrl
+  // 안드로이드 앱 WebView에서 고른 사진(content:// 파일)을 File 그대로 body에 넘기면 일부 기기에서
+  // 전송 단계가 파일을 못 읽어 "Failed to fetch"로 끝난다 — 메모리로 먼저 읽어 보낸다 (최대 10MB)
+  const body = await normalized.arrayBuffer()
 
   // presigned URL은 발급 시 서명된 헤더(content-type + SSE-C encryptionHeaders)를
   // 그대로 요구한다 — 헤더를 빼면 서명 불일치로 업로드 자체가 거부된다
@@ -52,7 +55,7 @@ export async function uploadImageFile(file: File): Promise<string> {
         "Content-Type": contentType,
         ...Object.fromEntries(encryptionHeaders.map((h) => [h.key, h.value])),
       },
-      body: normalized,
+      body,
     })
   } catch (error) {
     reportRestFailure("PUT", uploadUrl, { error })
