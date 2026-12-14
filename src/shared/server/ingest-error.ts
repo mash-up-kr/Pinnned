@@ -150,6 +150,8 @@ export async function ingestServerError(
     const url = new URL(request.url)
     if (url.pathname === "/report-error") return
     if (request.headers.get("user-agent")?.includes(REPRO_USER_AGENT)) return
+    // 로컬 dev 서버의 500(HMR·워커 불안정)이 운영 QA DB에 섞이지 않게 한다 — 클라이언트의 isProductionHost와 같은 취지
+    if (import.meta.env.DEV) return
     const token = process.env.NOTION_TOKEN
     const databaseId = process.env.NOTION_QA_DB_ID
     if (!token || !databaseId) return
