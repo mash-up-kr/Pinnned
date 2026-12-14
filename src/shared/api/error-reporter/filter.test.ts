@@ -104,6 +104,16 @@ describe("shouldIgnoreError", () => {
     }
   })
 
+  it("Safari view transition 건너뜀·WebKit 미디어 컨트롤·인앱 주입 스크립트 에러는 무시한다", () => {
+    for (const message of [
+      "InvalidStateError: Skipping view transition because document visibility state has become hidden.",
+      "ReferenceError: Can't find variable: EmptyRanges",
+      "TypeError: undefined is not an object (evaluating 'window.webkit.messageHandlers')",
+    ]) {
+      expect(shouldIgnoreError({ message })).toBe(true)
+    }
+  })
+
   it("사용자 요청으로 DB가 삭제된 브라우저 에러는 무시한다", () => {
     expect(
       shouldIgnoreError({

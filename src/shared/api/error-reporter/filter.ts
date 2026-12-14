@@ -5,6 +5,9 @@ const IGNORED_MESSAGE_PATTERNS = [
   /AbortError/, // 사용자가 탭을 닫거나 요청을 취소한 것
   /View transition was skipped because document visibility state is hidden/, // 탭이 백그라운드라 브라우저가 전환을 건너뜀
   /Transition was aborted because of invalid state/, // 전환 중 탭 숨김·뷰포트 크기 변경(인앱 브라우저 UI 등)으로 브라우저가 중단한 View transition
+  /Skipping view transition because document visibility state has become hidden/, // 위와 같은 상황의 Safari 문구
+  /Can't find variable: EmptyRanges/, // iOS WebKit 내장 미디어 컨트롤(스택이 played/syncControl/handleEvent뿐) 내부 오류 — 우리 코드엔 EmptyRanges가 없다
+  /window\.webkit\.messageHandlers/, // 인스타그램 등 인앱 브라우저가 페이지 URL 프레임으로 주입한 sendDataToNative — 우리 코드엔 messageHandlers 호출이 없다
   /Database deleted by request of the user/, // 우리는 IndexedDB를 안 쓴다 — 브라우저·인앱 웹뷰가 사용자 요청으로 DB를 지운 것
 ]
 
