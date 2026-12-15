@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   ingestErrorReport,
@@ -112,6 +112,30 @@ describe("ingestErrorReport", () => {
 })
 
 describe("ingestServerError", () => {
+  // vitest는 DEV=true라 운영 빌드처럼 꺼 둔다
+  beforeEach(() => {
+    vi.stubEnv("DEV", false)
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("로컬 dev 서버의 500은 기록하지 않는다", async () => {
+    const fetchSpy = vi.fn<typeof fetch>()
+    vi.stubGlobal("fetch", fetchSpy)
+    vi.stubEnv("DEV", true)
+    vi.stubEnv("NOTION_TOKEN", "ntn_x")
+    vi.stubEnv("NOTION_QA_DB_ID", "db")
+
+    await ingestServerError(
+      new Request("http://localhost:3000/pot-join"),
+      new Error("HTTP 500")
+    )
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
   it("노션 env가 없으면 아무 요청 없이 조용히 끝난다", async () => {
     const fetchSpy = vi.fn<typeof fetch>()
     vi.stubGlobal("fetch", fetchSpy)
