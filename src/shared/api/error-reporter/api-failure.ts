@@ -44,9 +44,9 @@ export function reportGraphQLResponse(
 }
 
 const ID_SEGMENT =
-  /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
+  /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,})(\.\w+)?$/i
 
-/** 쿼리스트링을 떼고 숫자·UUID 세그먼트를 :id로 바꾼다. 절대 URL은 origin을 유지한다. */
+/** 쿼리스트링을 떼고 숫자·UUID·긴 hex(업로드 파일명처럼 확장자가 붙은 것 포함) 세그먼트를 :id로 바꾼다. 절대 URL은 origin을 유지한다. */
 export function normalizeRestPath(path: string): string {
   const [withoutQuery] = path.split("?")
   const isAbsolute = /^https?:\/\//.test(withoutQuery)

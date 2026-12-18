@@ -1,6 +1,8 @@
 name: Weekly Triage Merged
 
-# weekly-triage 라벨이 붙은 PR이 머지되면 본문의 노션 QA 행을 "해결"로 바꾸고 행 본문에 해결 내용(문제·해결·검증·PR)을 남긴다. 이슈는 PR 본문 `close #n`으로 GitHub가 닫는다.
+# 노션 QA 행 링크가 본문에 있는 PR이 머지되면 그 행을 Done으로 바꾸고 행 본문에 해결 내용(문제·해결·검증·PR)을 남긴다.
+# 트리아지 PR뿐 아니라 사람이 연 버그 수정 PR도 대상이다 (라벨 불필요). QA DB 밖 페이지·이미 Done인 행은 resolve가 건너뛴다.
+# 이슈는 PR 본문 `close #n`으로 GitHub가 닫는다.
 on:
   pull_request:
     types: [closed]
@@ -10,7 +12,7 @@ permissions:
 
 jobs:
   resolve:
-    if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'weekly-triage')
+    if: github.event.pull_request.merged == true && contains(github.event.pull_request.body, 'notion.')
     runs-on: ubuntu-latest
 
     steps:

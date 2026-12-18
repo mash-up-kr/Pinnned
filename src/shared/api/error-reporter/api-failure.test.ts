@@ -127,4 +127,19 @@ describe("normalizeRestPath", () => {
       normalizeRestPath("/api/x/550e8400-e29b-41d4-a716-446655440000")
     ).toBe("/api/x/:id")
   })
+
+  it("확장자가 붙은 UUID 파일명도 :id로 바꿔 업로드 실패가 한 행으로 모이게 한다", () => {
+    expect(
+      normalizeRestPath(
+        "https://bucket.example.com/b/original/47e2d4bf-8dc6-4cd0-b6d7-6902a2b4f67d.jpg?X-Sig=1"
+      )
+    ).toBe("https://bucket.example.com/b/original/:id")
+  })
+
+  it("16자 이상 hex 토큰(해시 파일명 등)도 :id로 바꾼다", () => {
+    expect(
+      normalizeRestPath("/files/9f86d081884c7d659a2feaa0c55ad015.webp")
+    ).toBe("/files/:id")
+    expect(normalizeRestPath("/api/v2/me")).toBe("/api/v2/me")
+  })
 })
