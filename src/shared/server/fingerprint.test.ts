@@ -69,4 +69,28 @@ describe("computeFingerprint", () => {
     )
     expect(a).toBe(b)
   })
+
+  it("같은 파일이면 줄 번호가 달라도 같은 지문이다 (배포마다 행이 갈라지지 않게)", async () => {
+    const a = await computeFingerprint(base, "src/x.tsx:10")
+    const b = await computeFingerprint(base, "src/x.tsx:42")
+    expect(a).toBe(b)
+  })
+
+  it("REST 실패는 옛 앱 버전이 보낸 정규화 전 경로도 같은 지문으로 모은다", async () => {
+    const rest = (name: string) =>
+      computeFingerprint({
+        kind: "api-failure",
+        message: "Failed to fetch",
+        api: { protocol: "rest", name },
+      })
+    const a = await rest(
+      "PUT https://bucket.example.com/original/47e2d4bf-8dc6-4cd0-b6d7-6902a2b4f67d.jpg"
+    )
+    const b = await rest(
+      "PUT https://bucket.example.com/original/534cf0d3-b663-44f3-9eee-c209b2f7f3cc.png"
+    )
+    const c = await rest("PUT https://bucket.example.com/original/:id")
+    expect(a).toBe(b)
+    expect(a).toBe(c)
+  })
 })
