@@ -1,0 +1,1 @@
+import{p as s}from"./middleware-Djvw55xs.js";import{c as n}from"./index.esm-Djswrz48.js";const c=n()(s(e=>({currentUser:null,isAuthenticated:!1,login:r=>e({currentUser:r,isAuthenticated:!0}),logout:()=>e({currentUser:null,isAuthenticated:!1}),updateUser:r=>e(t=>({currentUser:t.currentUser?{...t.currentUser,...r}:t.currentUser}))}),{name:"photato-session"}));export{c as u};
