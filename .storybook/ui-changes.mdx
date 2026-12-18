@@ -912,24 +912,26 @@ export function scrollToSection(event) {
       <dl className="ui-history-comparison">
         <div>
           <dt>위치</dt>
-          <dd>랜딩 하단·마이페이지 언어 선택 · 지도·앨범·리캡 등</dd>
+          <dd>마이페이지 → 내 정보 첫 행 · 랜딩 하단 · 지도·앨범·리캡</dd>
         </div>
         <div>
           <dt>변경 전</dt>
-          <dd>웹 화면과 안내 문구가 한국어 중심으로 제공됐음.</dd>
+          <dd>마이페이지 ‘내 정보’ 영역에 언어 선택 행 없음. 웹 문구는 한국어 중심.</dd>
         </div>
         <div>
           <dt>변경 후</dt>
           <dd>
-            언어 선택 UI와 영어 화면 추가. 지도·리캡의 일부 도 이름도 영어로
-            표시.
+            마이페이지 ‘내 정보’ 제목 바로 아래, ‘이용 약관’ 위에 ‘언어’ 행 추가.
+            왼쪽에 항목명, 오른쪽에 한국어 / English 선택. 첫 로그인 화면에는 소셜 로그인 버튼 아래 중앙에 ‘English’ 또는 ‘한국어’ 버튼 추가.
           </dd>
         </div>
       </dl>
       <p>
-        영어 상태에서 라벨이 길어지는 버튼, 헤더, 팝업의 줄바꿈을 대조.
+        마이페이지에서 English를 선택해 ‘내 정보 → My account’, ‘언어 → Language’로 전환되는 모습 확인. 영어 화면의 버튼·헤더·팝업 줄바꿈도 대조.
       </p>
       <div className="ui-history-links">
+        <a className="ui-history-story" href="./?path=/story/ui-changes-mobile--my-page-language" target="_top">마이페이지 언어 선택</a>
+        <a className="ui-history-story" href="./?path=/story/ui-changes-mobile--landing-language" target="_top">첫 로그인 화면 언어 선택</a>
         <a className="ui-history-story" href="./?path=/story/ui-changes-mobile--english-landing" target="_top">영어 랜딩</a>
         <a className="ui-history-story" href="./?path=/story/ui-changes-mobile--english-feedback" target="_top">영어 피드백</a>
         <a className="ui-history-story" href="./?path=/story/ui-changes-mobile--english-blocked" target="_top">영어 차단 목록</a>

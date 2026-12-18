@@ -162,6 +162,14 @@ export const EnglishLanding: Story = {
   name: "영어 랜딩",
   args: { story: "ui-changes-landing--english" },
 }
+export const LandingLanguage: Story = {
+  name: "첫 로그인 화면 언어 선택",
+  args: { story: "ui-changes-landing--ios" },
+}
+export const MyPageLanguage: Story = {
+  name: "마이페이지 언어 선택",
+  args: { story: "ui-changes-my-page--default" },
+}
 export const EnglishFeedback: Story = {
   name: "영어 피드백",
   args: { story: "ui-changes-feedback--english" },
