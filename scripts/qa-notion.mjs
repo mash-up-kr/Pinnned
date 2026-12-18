@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 노션 QA DB 조작 (CI·로컬 공용, 의존성 없음). env: NOTION_TOKEN, NOTION_QA_DB_ID
 //   node scripts/qa-notion.mjs create-db --parent <pageId>            DB 생성, ID 출력
-//   node scripts/qa-notion.mjs list --since <ISO> --until <ISO>        주간 대상 행 JSON 배열
+//   node scripts/qa-notion.mjs list --until <ISO>                      until 이전 Todo 행 전부 JSON 배열
 //   node scripts/qa-notion.mjs update <pageId> --json '{"원인 요약":"...","FE 이슈":"<url>"}'
 //   node scripts/qa-notion.mjs resolve --pr-body-file <path> [--pr-url <url>]   본문의 노션 링크 행을 Done으로 + 해결 내용 기록
 import { readFileSync } from "node:fs"
@@ -13,6 +13,7 @@ import {
   createNotionApi,
   extractNotionPageIds,
   flattenPage,
+  isOpenQaRow,
   parseResolutions,
   toNotionProperty,
 } from "./qa-notion/lib.mjs"
@@ -85,10 +86,9 @@ const commands = {
   },
 
   async list() {
-    const since = flags.since ?? fail("--since <ISO>가 필요하다")
     const until = flags.until ?? fail("--until <ISO>가 필요하다")
     const pages = await queryAll(`/databases/${databaseId()}/query`, {
-      filter: buildListFilter(since, until),
+      filter: buildListFilter(until),
       sorts: [{ property: "마지막 발생", direction: "descending" }],
     })
     const rows = []
@@ -119,6 +119,12 @@ const commands = {
     const resolutions = parseResolutions(body)
     for (const id of ids) {
       try {
+        // 라벨 없는 PR도 처리하므로, QA DB의 열린 행만 닫는다 (기획 문서 링크·이미 닫힌 행은 건너뜀)
+        const page = await api.call("GET", `/pages/${id}`)
+        if (!isOpenQaRow(page, databaseId())) {
+          console.log(`건너뜀 ${id}: QA DB의 Todo 행이 아님`)
+          continue
+        }
         await api.call("PATCH", `/pages/${id}`, {
           properties: { 진행: toNotionProperty("진행", "Done") },
         })

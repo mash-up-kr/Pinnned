@@ -52,24 +52,30 @@ export function toNotionProperty(name, value) {
 }
 
 /**
- * 주간 대상: 진행=Todo 이면서 (기간 내 마지막 발생 OR 아직 분석 안 됨=원인 요약 비어 있음).
- * until은 배타(다음 주 월요일 00:00). 노션 필터는 중첩 2단계까지라 and→or→leaf로 둔다.
+ * 주간 대상: until(배타) 이전의 Todo 행 전부. 이번 주 행뿐 아니라 지난 보류·BE 대기·수동 제보 행도 매주 다시 봐야
+ * PR 머지·이슈 종료·재발 없음을 확인해 닫을 수 있다 — 사람이 Done을 누르지 않게. 날짜 없는 수동 제보도 포함.
  */
-export function buildListFilter(since, until) {
+export function buildListFilter(until) {
   return {
     and: [
       { property: "진행", select: { equals: "Todo" } },
       {
         or: [
-          { property: "마지막 발생", date: { on_or_after: since } },
-          { property: "원인 요약", rich_text: { is_empty: true } },
-          // 지난 보류 행 — 이번 주 행과 합쳐야 보이는 패턴이 있다
-          { property: "원인 요약", rich_text: { starts_with: "[보류]" } },
+          { property: "마지막 발생", date: { before: until } },
+          { property: "마지막 발생", date: { is_empty: true } },
         ],
       },
-      { property: "마지막 발생", date: { before: until } },
     ],
   }
+}
+
+/** 이 페이지가 QA DB의 아직 열린(Todo) 행인가. 하이픈 유무가 섞인 DB ID를 맞춰 비교한다. */
+export function isOpenQaRow(page, databaseId) {
+  const parent = page.parent?.database_id?.replaceAll("-", "")
+  return (
+    parent === databaseId.replaceAll("-", "") &&
+    page.properties?.["진행"]?.select?.name !== "Done"
+  )
 }
 
 /** PR 본문에서 노션 링크 안의 페이지 ID만 뽑는다 (커밋 SHA 같은 32자리 hex는 제외). 하이픈 UUID도 정규화. */

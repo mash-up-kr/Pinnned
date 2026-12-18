@@ -6,6 +6,7 @@ import {
   createDbProperties,
   extractNotionPageIds,
   flattenPage,
+  isOpenQaRow,
   parseResolutions,
   toNotionProperty,
 } from "./lib.mjs"
@@ -127,28 +128,40 @@ describe("createDbProperties", () => {
   })
 })
 
+describe("isOpenQaRow", () => {
+  const row = (databaseId, progress) => ({
+    parent: { type: "database_id", database_id: databaseId },
+    properties: { 진행: { select: { name: progress } } },
+  })
+  const db = "414379ef2f0d816fa481cd85ed6d90bc"
+
+  it("QA DB의 Todo 행만 참이다 (하이픈 섞인 ID도 같은 DB)", () => {
+    expect(
+      isOpenQaRow(row("414379ef-2f0d-816f-a481-cd85ed6d90bc", "Todo"), db)
+    ).toBe(true)
+    expect(isOpenQaRow(row(db, "Done"), db)).toBe(false)
+    expect(
+      isOpenQaRow(row("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Todo"), db)
+    ).toBe(false)
+    expect(
+      isOpenQaRow({ parent: { type: "page_id" }, properties: {} }, db)
+    ).toBe(false)
+  })
+})
+
 describe("buildListFilter", () => {
-  it("진행=Todo 이면서 (기간 내 발생 OR 분석 전 OR 지난 보류), until은 배타", () => {
-    const filter = buildListFilter(
-      "2026-11-03T00:00:00+09:00",
-      "2026-11-10T00:00:00+09:00"
-    )
-    expect(filter).toEqual({
+  it("until(배타) 이전 Todo 행 전부 — 지난 보류·BE 대기·날짜 없는 수동 제보까지 매주 다시 본다", () => {
+    expect(buildListFilter("2026-11-10T00:00:00+09:00")).toEqual({
       and: [
         { property: "진행", select: { equals: "Todo" } },
         {
           or: [
             {
               property: "마지막 발생",
-              date: { on_or_after: "2026-11-03T00:00:00+09:00" },
+              date: { before: "2026-11-10T00:00:00+09:00" },
             },
-            { property: "원인 요약", rich_text: { is_empty: true } },
-            { property: "원인 요약", rich_text: { starts_with: "[보류]" } },
+            { property: "마지막 발생", date: { is_empty: true } },
           ],
-        },
-        {
-          property: "마지막 발생",
-          date: { before: "2026-11-10T00:00:00+09:00" },
         },
       ],
     })
