@@ -135,4 +135,11 @@ describe("normalizeRestPath", () => {
       )
     ).toBe("https://bucket.example.com/b/original/:id")
   })
+
+  it("16자 이상 hex 토큰(해시 파일명 등)도 :id로 바꾼다", () => {
+    expect(
+      normalizeRestPath("/files/9f86d081884c7d659a2feaa0c55ad015.webp")
+    ).toBe("/files/:id")
+    expect(normalizeRestPath("/api/v2/me")).toBe("/api/v2/me")
+  })
 })
