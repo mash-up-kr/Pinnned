@@ -4,6 +4,7 @@ import {
   createRootRoute,
   createRouter,
 } from "@tanstack/react-router"
+import { userEvent, within } from "storybook/test"
 
 import { PotSelector } from "./PotSelector"
 import type { Meta, StoryObj } from "@storybook/react-vite"
@@ -39,7 +40,7 @@ function Frame({ potCount = NAMES.length }: { potCount?: number }) {
   const rootRoute = createRootRoute({
     // 트리거는 헤더 우측에 놓이고 드롭다운은 right-0 정렬이라 우측 정렬 컨테이너에 담는다
     component: () => (
-      <div className="flex h-[420px] justify-end bg-bg-neutral-subtle px-4 pt-2">
+      <div className="relative mx-auto flex min-h-[min(812px,var(--app-vh))] w-full max-w-[375px] [transform:translate(0)] items-start justify-end bg-bg-neutral-subtle px-4 pt-2">
         <PotSelector />
       </div>
     ),
@@ -53,7 +54,17 @@ function Frame({ potCount = NAMES.length }: { potCount?: number }) {
 }
 
 /** 참여 중인 팟이 있는 기본 상태 — 여행팟 / 여행팟 추가 두 카드 (시안 3065-16684). */
-export const Default: Story = { render: () => <Frame /> }
+export const Default: Story = {
+  render: () => <Frame />,
+  play: async ({ canvasElement }) => {
+    const trigger = await within(canvasElement).findByRole("button", {
+      name: "우두머리",
+    })
+    if (trigger.getAttribute("aria-expanded") === "false") {
+      await userEvent.click(trigger)
+    }
+  },
+}
 
 /** 신규 유저 — 팟이 없으면 여행팟 카드가 통째로 빠지고 추가 카드만 남는다. */
 export const NoPots: Story = { render: () => <Frame potCount={0} /> }
