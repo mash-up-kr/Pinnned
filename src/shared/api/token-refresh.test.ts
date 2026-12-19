@@ -34,7 +34,11 @@ function rotatingServer(initial: string) {
 function fakeLocks() {
   let tail: Promise<unknown> = Promise.resolve()
   return {
-    request: (_name: string, run: () => Promise<boolean>) => {
+    request: (
+      _name: string,
+      _options: LockOptions,
+      run: () => Promise<boolean>
+    ) => {
       const result = tail.then(run)
       tail = result.catch(() => {})
       return result
@@ -71,6 +75,31 @@ describe("refreshTokens", () => {
     expect(server).toHaveBeenCalledTimes(1)
     expect(getRefreshToken()).toBe("refresh-1")
     expect(reportApiFailure).not.toHaveBeenCalled()
+  })
+
+  it("다른 탭이 잠금을 쥔 채 멈춰도 5초 뒤엔 직접 갱신한다", async () => {
+    Object.defineProperty(navigator, "locks", {
+      value: {
+        request: (_name: string, { signal }: LockOptions) =>
+          new Promise((_resolve, reject) => {
+            signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError"))
+            )
+          }),
+      },
+      configurable: true,
+    })
+    vi.stubGlobal("fetch", rotatingServer("refresh-0"))
+    const refreshTokens = await openTab()
+    vi.useFakeTimers()
+    try {
+      const result = refreshTokens()
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(await result).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(getRefreshToken()).toBe("refresh-1")
   })
 
   it("Web Locks가 없어도 다른 탭이 이미 저장한 새 토큰은 401을 받아도 지우지 않는다", async () => {

@@ -63,6 +63,8 @@ async function doRefresh(staleToken: string | null): Promise<boolean> {
   return true
 }
 
+const LOCK_WAIT_MS = 5_000
+
 /** 탭끼리 localStorage의 토큰을 공유하므로 갱신도 탭을 통틀어 한 번에 하나만 한다. */
 async function refreshAcrossTabs(): Promise<boolean> {
   const staleToken = getRefreshToken()
@@ -70,9 +72,27 @@ async function refreshAcrossTabs(): Promise<boolean> {
   // 이미 저장된 뒤 온 401만 doRefresh가 지킨다 — 두 응답이 거의 동시에 오면 여전히 로그아웃될 수 있다
   const locks = navigator.locks as LockManager | undefined
   if (!locks) return doRefresh(staleToken)
-  return await locks.request("udumeoli:token-refresh", () =>
-    doRefresh(staleToken)
-  )
+
+  // 잠금을 쥔 탭이 멈추면(백그라운드로 얼어붙은 모바일 탭 등) 끝없이 기다리지 않고 잠금 없이 갱신한다
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), LOCK_WAIT_MS)
+  const lock = { acquired: false }
+  try {
+    return await locks.request(
+      "udumeoli:token-refresh",
+      { signal: controller.signal },
+      () => {
+        lock.acquired = true
+        clearTimeout(timer)
+        return doRefresh(staleToken)
+      }
+    )
+  } catch (error) {
+    if (lock.acquired) throw error // 잠금이 아니라 갱신 자체의 실패 — 다시 시도하지 않는다
+    return doRefresh(staleToken)
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 let inflight: Promise<boolean> | null = null
