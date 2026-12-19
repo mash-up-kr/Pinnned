@@ -1,0 +1,41 @@
+name: Error Burst Check
+
+# 매일 09:00 KST(월요일은 주간 실행이 있어 제외) — 사용자 영향이 큰 오류가 급증했으면 월요일까지 기다리지 않고 트리아지를 바로 돌린다.
+# 건수만 세므로 평소엔 AI를 쓰지 않는다. 급증 기준은 scripts/qa-notion/lib.mjs의 findBurstRows.
+on:
+  schedule:
+    - cron: "0 0 * * 0,2-6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Start triage if errors are surging
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_QA_DB_ID: ${{ secrets.NOTION_QA_DB_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rows=$(node scripts/qa-notion.mjs burst)
+          count=$(jq length <<<"$rows")
+          echo "급증 행 ${count}개"
+          if [ "$count" -eq 0 ]; then exit 0; fi
+          jq -r '.[] | "- \(.count)회 \(.url)"' <<<"$rows"
+          # until을 지금으로 줘야 오늘 난 행까지 대상에 들어간다
+          gh workflow run weekly-triage.yml --ref dev -f until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
