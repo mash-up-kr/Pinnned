@@ -103,6 +103,34 @@ describe("severityOf", () => {
     ).toBe("보통")
     expect(severityOf(BASE)).toBe("보통")
   })
+
+  it("사용자가 저장하려던 것이 실패하면 높음 (서버가 이유를 알려준 거절은 보통)", () => {
+    const api = (value: ErrorReport["api"]) =>
+      severityOf({ ...API, api: value })
+    expect(
+      api({ protocol: "rest", name: "PUT https://storage.example.com/:id" })
+    ).toBe("높음")
+    expect(api({ protocol: "graphql", name: "CreateTrip" })).toBe("높음")
+    expect(
+      api({
+        protocol: "graphql",
+        name: "JoinParty",
+        status: 200,
+        code: "PARTY_FULL",
+      })
+    ).toBe("보통")
+    // 조회의 네트워크 끊김은 다시 열면 되는 일시 오류다
+    expect(api({ protocol: "graphql", name: "PartyTrips" })).toBe("보통")
+  })
+
+  it("GraphQL 200인데 code가 없으면 서버 내부 오류라 높음", () => {
+    expect(
+      severityOf({
+        ...API,
+        api: { protocol: "graphql", name: "PartyTrips", status: 200 },
+      })
+    ).toBe("높음")
+  })
 })
 
 describe("KIND_LABELS", () => {

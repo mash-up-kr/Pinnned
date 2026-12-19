@@ -2,6 +2,8 @@
 // 노션 QA DB 조작 (CI·로컬 공용, 의존성 없음). env: NOTION_TOKEN, NOTION_QA_DB_ID
 //   node scripts/qa-notion.mjs create-db --parent <pageId>            DB 생성, ID 출력
 //   node scripts/qa-notion.mjs list --until <ISO>                      until 이전 Todo 행 전부 JSON 배열
+//   node scripts/qa-notion.mjs burst                                   지금 트리아지가 필요한 급증 행 JSON 배열
+//   node scripts/qa-notion.mjs history                                 Done 행을 원인별로 줄인 JSON 배열
 //   node scripts/qa-notion.mjs update <pageId> --json '{"원인 요약":"...","FE 이슈":"<url>"}'
 //   node scripts/qa-notion.mjs resolve --pr-body-file <path> [--pr-url <url>]   본문의 노션 링크 행을 Done으로 + 해결 내용 기록
 import { readFileSync } from "node:fs"
@@ -12,9 +14,11 @@ import {
   createDbProperties,
   createNotionApi,
   extractNotionPageIds,
+  findBurstRows,
   flattenPage,
   isOpenQaRow,
   parseResolutions,
+  summarizeHistory,
   toNotionProperty,
 } from "./qa-notion/lib.mjs"
 
@@ -74,6 +78,15 @@ async function readBody(pageId) {
   return lines.join("\n")
 }
 
+/** 진행 상태로 행을 최신순으로 읽는다 (본문 없이). */
+async function queryByProgress(progress) {
+  const pages = await queryAll(`/databases/${databaseId()}/query`, {
+    filter: { property: "진행", select: { equals: progress } },
+    sorts: [{ property: "마지막 발생", direction: "descending" }],
+  })
+  return pages.map((page) => flattenPage(page))
+}
+
 const commands = {
   async "create-db"() {
     const parent = flags.parent ?? fail("--parent <pageId>가 필요하다")
@@ -94,6 +107,20 @@ const commands = {
     const rows = []
     for (const page of pages)
       rows.push(flattenPage(page, await readBody(page.id)))
+    console.log(JSON.stringify(rows, null, 2))
+  },
+
+  async burst() {
+    const rows = findBurstRows(await queryByProgress("Todo"))
+    console.log(
+      JSON.stringify(
+        rows.map(({ title, count, url }) => ({ title, count, url }))
+      )
+    )
+  },
+
+  async history() {
+    const rows = summarizeHistory(await queryByProgress("Done"))
     console.log(JSON.stringify(rows, null, 2))
   },
 
@@ -145,5 +172,7 @@ const commands = {
 
 const run = commands[command]
 if (!run)
-  fail(`알 수 없는 명령: ${command}. create-db | list | update | resolve`)
+  fail(
+    `알 수 없는 명령: ${command}. create-db | list | burst | history | update | resolve`
+  )
 run().catch((error) => fail(error.message))
