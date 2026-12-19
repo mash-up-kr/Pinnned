@@ -4,7 +4,7 @@ import { gqlClient } from "@/shared/api/client"
 
 const PARTY_TRIP_STATS_QUERY = /* GraphQL */ `
   query PartyTripStats($partyId: ID!) {
-    partyTripStats(partyId: $partyId) {
+    partyTripStats(partyId: $partyId, countryCode: "KR") {
       regionCount
     }
   }

@@ -1,12 +1,23 @@
 import type { Locale } from "@/shared/lib/locale"
 import { REGION_NAME_BY_CODE } from "@/shared/api/region-codes"
+import {
+  COUNTRY_CODE_BY_NAME,
+  COUNTRY_NAME_EN_BY_CODE,
+  isOverseasRegion,
+} from "@/shared/api/country-codes"
 
 /**
  * 지역명 표시용 포맷 — 행정 접미사(시/군/구, 특별시/광역시 등)를 뗀다.
  * 데이터 키(geojson feature name)는 풀네임을 유지하고 표시할 때만 사용.
  * ex. "강릉시" → "강릉", "서울특별시" → "서울", "고성군" → "고성"
  */
-export function formatRegionName(name: string): string {
+export function formatRegionName(name: string, locale: Locale = "ko"): string {
+  // FE 지도에 없는 국가(BQ·VA 등)는 이름표가 없어 BE 코드가 그대로 온다 — 브라우저 내장 국가명으로 보인다
+  if (/^[A-Z]{2}$/.test(name)) {
+    return new Intl.DisplayNames(locale, { type: "region" }).of(name) ?? name
+  }
+  // 국가명은 행정 접미사가 없다 — "방글라데시"·"인도"가 잘리지 않게 그대로 둔다
+  if (isOverseasRegion(name)) return name
   return name.replace(/(특별자치시|특별자치도|특별시|광역시|[시군구])$/, "")
 }
 
@@ -58,6 +69,12 @@ export function formatProvinceBadgeName(
   province: string,
   locale: Locale = "ko"
 ): string {
+  // 해외는 국가가 도 자리를 겸한다(D-014). 영어명은 BE 지역명 API가 국가를 내려주기 전까지 FE 표
+  if (isOverseasRegion(province)) {
+    return locale === "en"
+      ? COUNTRY_NAME_EN_BY_CODE[COUNTRY_CODE_BY_NAME[province]]
+      : province
+  }
   const label = formatRegionName(PROVINCE_BADGE_LABELS[province] ?? province)
   return locale === "en" ? (PROVINCE_BADGE_LABELS_EN[label] ?? label) : label
 }

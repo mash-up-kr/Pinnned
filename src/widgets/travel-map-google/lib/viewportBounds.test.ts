@@ -51,6 +51,32 @@ describe("isInsideBox", () => {
   })
 })
 
+describe("날짜변경선에 걸친 화면", () => {
+  // 피지를 가운데에 둔 화면 — Google은 동쪽 끝을 -173.8로 돌려준다
+  const fiji = expandBox(
+    { south: -25, west: 169.8, north: -10, east: -173.8 },
+    0.25
+  )
+
+  it("선 양쪽의 나라를 모두 포함한다", () => {
+    expect(isInsideBox(fiji, { lat: -17.8, lng: 178 })).toBe(true)
+    expect(isInsideBox(fiji, { lat: -13.6, lng: -172.4 })).toBe(true)
+  })
+
+  it("반대편 나라는 제외한다", () => {
+    expect(isInsideBox(fiji, { lat: -17.8, lng: 0 })).toBe(false)
+    expect(isInsideBox(fiji, { lat: -17.8, lng: 140 })).toBe(false)
+  })
+
+  it("버퍼만 선을 넘어도 건너편 나라를 포함한다", () => {
+    const west = expandBox(
+      { south: -25, west: -179, north: -5, east: -163 },
+      0.25
+    )
+    expect(isInsideBox(west, { lat: -17.8, lng: 178 })).toBe(true)
+  })
+})
+
 describe("isSameBox", () => {
   it("값이 같으면 같은 박스로 본다 — 참조 유지용", () => {
     expect(isSameBox(viewport, { ...viewport })).toBe(true)

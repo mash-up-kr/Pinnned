@@ -143,9 +143,10 @@ export interface PartyMapOverview {
   municipalities: Array<MapCell>
 }
 
+// 국내 집계만 받는다 — countryCode를 생략하면 사용자 기본 국가가 적용된다 (be#50)
 const PARTY_MAP_OVERVIEW_QUERY = /* GraphQL */ `
   query PartyMapOverview($partyId: ID!) {
-    partyMapOverview(partyId: $partyId) {
+    partyMapOverview(partyId: $partyId, countryCode: "KR") {
       memberCount
       country {
         regionCode

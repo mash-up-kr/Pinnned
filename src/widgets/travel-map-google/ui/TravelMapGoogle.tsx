@@ -4,6 +4,7 @@ import type { TravelMapImplProps } from "./TravelMapGoogleImpl"
 import { useTranslation } from "@/shared/lib/locale-context"
 
 import { loadKoreaGeoJson } from "@/shared/lib/loadKoreaGeoJson"
+import { loadWorldGeoJson } from "@/shared/lib/loadWorldGeoJson"
 import { cn } from "@/shared/lib/utils"
 import { Button } from "@/shared/ui/button"
 import pinHeartSrc from "@/shared/assets/icon-pin-heart.svg"
@@ -97,7 +98,9 @@ export function TravelMapGoogle({
     setLayerReady(false)
     setTilesReady(false)
     setTilesTimedOut(false)
-    loadKoreaGeoJson().catch(() => active && setGeoFailed(true))
+    Promise.all([loadKoreaGeoJson(), loadWorldGeoJson()]).catch(
+      () => active && setGeoFailed(true)
+    )
     return () => {
       active = false
     }

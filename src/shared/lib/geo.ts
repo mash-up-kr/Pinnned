@@ -67,6 +67,29 @@ export function computeFeatureBBox(
   ]
 }
 
+// 본토(가장 큰 폴리곤) bbox — 해외 영토가 멀리 있는 나라(프랑스·미국)나 날짜변경선에 걸친 나라
+// (러시아·피지)는 전체 bbox가 세계 전체라, 카메라를 맞추면 지도가 세계로 줌아웃된다
+export function computeMainlandBBox(
+  feature: GeoJSON.Feature
+): [[number, number], [number, number]] | null {
+  const g = feature.geometry
+  if (g.type !== "MultiPolygon") return computeFeatureBBox(feature)
+  let mainland: Array<Array<Array<number>>> | null = null
+  let mainlandArea = -1
+  for (const poly of g.coordinates) {
+    const area = ringCentroid(poly[0])?.area ?? 0
+    if (area > mainlandArea) {
+      mainlandArea = area
+      mainland = poly
+    }
+  }
+  if (!mainland) return null
+  return computeFeatureBBox({
+    ...feature,
+    geometry: { type: "Polygon", coordinates: mainland },
+  })
+}
+
 // 등간격 원형 분포 — N명을 원 위에 균등 배치, 겹치지 않음
 export function getSlotOffset(total: number, index: number): [number, number] {
   if (total === 1) return [0, 0]

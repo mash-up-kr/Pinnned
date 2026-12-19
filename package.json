@@ -13,6 +13,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx}\"",
     "typecheck": "tsc --noEmit",
     "geo:build": "node scripts/build-korea-topo.mjs",
+    "geo:world": "node scripts/build-world-geo.mjs",
     "prepare": "husky",
     "ui:shot": "node scripts/ui-shot.mjs"
   },

@@ -19,6 +19,7 @@ import {
 } from "@vis.gl/react-google-maps"
 import { ArrowRight, UserRound } from "lucide-react"
 import { filterBlockedMapOverview } from "../lib/filterBlockedMapOverview"
+import { withOverseasCells } from "../lib/overseasCells"
 
 import {
   buildCollaborationTrips,
@@ -47,7 +48,10 @@ import {
 } from "../lib/regionDataLayer"
 import { getRecordCameraPadding } from "../lib/cameraPadding"
 import { createImageFillOverlay } from "../lib/ImageFillOverlay"
+import { regionZoomStage } from "../lib/zoomStage"
+import { clusterPins } from "../lib/clusterPins"
 import { RegionRecordsBottomSheet } from "./RegionRecordsBottomSheet"
+import type { ClusterPoint, PinCluster } from "../lib/clusterPins"
 import type { LatLngBox } from "../lib/viewportBounds"
 import type { ZoomStage } from "../lib/zoomStage"
 import type { CollaborationTrip } from "../lib/collaboration"
@@ -83,8 +87,14 @@ import {
 } from "@/features/onboarding"
 import { TravelRecordFlow, useRecordStore } from "@/features/travel-record"
 import iconAddSrc from "@/shared/assets/icon-add.svg"
-import { computeCentroid, computeFeatureBBox } from "@/shared/lib/geo"
+import {
+  computeCentroid,
+  computeFeatureBBox,
+  computeMainlandBBox,
+} from "@/shared/lib/geo"
 import { loadKoreaGeoJson } from "@/shared/lib/loadKoreaGeoJson"
+import { loadWorldGeoJson } from "@/shared/lib/loadWorldGeoJson"
+import { isOverseasRegion } from "@/shared/api/country-codes"
 import { trackEvent } from "@/shared/api/analytics"
 import { REGION_NAME_BY_CODE } from "@/shared/api/region-codes"
 import { cn } from "@/shared/lib/utils"
@@ -108,12 +118,12 @@ const SEOUL_VIEW = { lat: 37.5665, lng: 126.978, zoom: 9.5 }
 // 한국이 너무 작아서, 본토가 화면을 채우는 줌으로 당겨 배경답게 보이게 한다
 const TIPS_BACKDROP_VIEW = { lat: 36.3, lng: 127.9, zoom: 7 }
 
-// 서비스 탐색 범위 — 동아시아·동남아시아 중심의 아시아권
-const ASIA_MAP_BOUNDS = {
-  north: 55,
-  south: 15,
-  west: 95,
-  east: 150,
+// 서비스 탐색 범위 — 해외 국가 단위 확장(D-014)으로 전 세계. 극지방만 막는다
+const WORLD_MAP_BOUNDS = {
+  north: 85,
+  south: -85,
+  west: -180,
+  east: 180,
 }
 
 // 팟 생성 등 다른 라우트로 이동했다가 돌아올 때 지도가 KOREA_VIEW로 리셋되지 않도록,
@@ -128,7 +138,9 @@ const ACCENT = "#6cbcf9" // brand blue (--color-blue-500)
 const DASH_DARK = "#232936"
 const BOUNDARY_ZOOM = 7.5
 // 국가 핀 단계는 유지하되 세계 단위까지 과도하게 축소되지 않도록 제한한다.
-const MIN_MAP_ZOOM = 4.5
+// 세계 전체가 한 화면에 들어오는 줌 — 0단계(국가)가 세계 뷰를 겸한다
+// 1.5 이하에서는 구글이 대륙 이름을 직접 그려 CONTINENT_LABELS와 겹친다 — 그보다 조금 위에서 멈춘다
+const MIN_MAP_ZOOM = 1.6
 const PARTY_ZOOM = 9.5
 // 시 레벨에서 조금 더 줌인하면 + 버튼·단순 스티커 상세 단계로 전환한다.
 // maxZoom(9.5)까지 기다리면 등록 진입점이 너무 늦게 보인다.
@@ -208,6 +220,9 @@ type TripPinMarker = {
   pinLng: number
   rotate: number
   visitCount: number
+  /** 해외 스티커는 centroid에 꽂고 화면 px로 띄운다 — 위경도 오프셋(PARTY_ZOOM 기준)은
+   * 국가 줌(5 안팎)에서 수십 배 작아져 [+]·진행 마커와 겹친다 */
+  pixelOffset?: { x: number; y: number }
 }
 type FeatureBBox = [[number, number], [number, number]]
 type CameraPadding = {
@@ -443,6 +458,107 @@ const CollaborationProgressMarkers = React.memo(
   }
 )
 
+// 0단계(세계) 핀 — 대한민국 전국 핀과 해외 국가 핀을 같은 목록으로 묶어 클러스터링한다
+type WorldPin = ClusterPoint & {
+  key: string
+  keyword: TravelKeyword
+  label: string
+}
+type WorldCluster = PinCluster<WorldPin>
+const KOREA_WORLD_PIN_KEY = "대한민국"
+// 핀(46px)과 아래 이름 배지가 겹치기 시작하는 거리 — 긴 국가명 배지까지 고려해 넉넉히
+const WORLD_CLUSTER_RADIUS_PX = 72
+// 해외 [+] 버튼(34px)끼리 겹쳐 옆 나라를 잘못 누르게 되는 거리
+const OVERSEAS_ADD_MARKER_GAP_PX = 36
+// 묶음을 누르면 소속 나라가 다 보이게 맞추되 헤더·하단 내비 자리를 비운다
+const WORLD_CLUSTER_CAMERA_PADDING: CameraPadding = {
+  top: 140,
+  bottom: 200,
+  left: 60,
+  right: 60,
+}
+
+/** 겹친 나라 묶음 — 대표(먼저 들어온) 나라의 키워드 핀에 "대표 외 N" 배지 */
+const WorldClusterMarkers = React.memo(function WorldClusterMarkerLayer({
+  clusters,
+  onClusterClick,
+}: {
+  clusters: Array<WorldCluster>
+  onClusterClick: (members: Array<WorldPin>) => void
+}) {
+  const t = useTranslation()
+  return (
+    <>
+      {clusters.map(({ lead, members }) => {
+        const others = members.length - 1
+        return (
+          <AdvancedMarker
+            key={`world-cluster-${lead.key}`}
+            position={{ lat: lead.lat, lng: lead.lng }}
+            anchorPoint={PIN_TIP_ANCHOR}
+            clickable
+            title={t(
+              `${lead.label} 외 ${others}개 나라 크게 보기`,
+              `Zoom in to ${lead.label} and ${others} more`
+            )}
+            onClick={() => onClusterClick(members)}
+          >
+            <div className="transition-transform hover:scale-110 active:scale-95">
+              <CategoryMapPin
+                keyword={lead.keyword}
+                imageAlt=""
+                bottomBadge={t(
+                  `${lead.label} 외 ${others}`,
+                  `${lead.label} +${others}`
+                )}
+              />
+            </div>
+          </AdvancedMarker>
+        )
+      })}
+    </>
+  )
+})
+
+// 세계 화면에서 어디쯤인지 알려 주는 배경 글자. 구글 대륙 이름은 줌 1.5 이하에서만 나와 직접 그린다
+const CONTINENT_LABELS = [
+  { ko: "아시아", en: "Asia", lat: 46, lng: 88 },
+  { ko: "유럽", en: "Europe", lat: 52, lng: 20 },
+  { ko: "아프리카", en: "Africa", lat: 10, lng: 19 },
+  { ko: "북아메리카", en: "North America", lat: 48, lng: -102 },
+  { ko: "남아메리카", en: "South America", lat: -12, lng: -57 },
+  { ko: "오세아니아", en: "Oceania", lat: -25, lng: 134 },
+]
+
+type ContinentLabel = (typeof CONTINENT_LABELS)[number]
+// 핀이 글자를 가리기 시작하는 거리
+const CONTINENT_LABEL_GAP_PX = 56
+
+/** 누를 수 없는 배경 글자 */
+const ContinentLabels = React.memo(function ContinentLabelLayer({
+  labels,
+}: {
+  labels: Array<ContinentLabel>
+}) {
+  const t = useTranslation()
+  return (
+    <>
+      {labels.map(({ ko, en, lat, lng }) => (
+        <AdvancedMarker
+          key={en}
+          position={{ lat, lng }}
+          anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
+          zIndex={-1}
+        >
+          <span className="text-h8-1 whitespace-nowrap text-neutral-500 [text-shadow:0_0_6px_white]">
+            {t(ko, en)}
+          </span>
+        </AdvancedMarker>
+      ))}
+    </>
+  )
+})
+
 const ProvinceAggregateMarkers = React.memo(
   function ProvinceAggregateMarkerLayer({
     aggregates,
@@ -467,7 +583,10 @@ const ProvinceAggregateMarkers = React.memo(
                 }`,
                 `${agg.displayName ?? formatProvinceBadgeName(agg.province, locale)}: ${agg.keyword.englishLabel}`
               )}
-              bottomBadge={`${agg.displayName ?? formatProvinceBadgeName(agg.province, locale)}+${agg.regionCount}`}
+              // 해외는 국가 하나가 지역 하나라 +N(등록 지역 수)이 항상 1 — 이름만 보인다
+              bottomBadge={`${agg.displayName ?? formatProvinceBadgeName(agg.province, locale)}${
+                isOverseasRegion(agg.province) ? "" : `+${agg.regionCount}`
+              }`}
             />
           </AdvancedMarker>
         ))}
@@ -508,7 +627,13 @@ const TripStickerMarkers = React.memo(function TripStickerMarkerLayer({
           {stickerOnly ? (
             <div
               className="transition-transform hover:scale-110 active:scale-95"
-              style={{ transform: `rotate(${p.rotate}deg)` }}
+              style={{
+                transform: `${
+                  p.pixelOffset
+                    ? `translate(${p.pixelOffset.x}px, ${p.pixelOffset.y}px) `
+                    : ""
+                }rotate(${p.rotate}deg)`,
+              }}
             >
               <MapStickerGraphic
                 keyword={p.keyword}
@@ -571,6 +696,9 @@ function animateCamera(
   const startCenter = map.getCenter()
   const startLat = startCenter?.lat() ?? target.lat
   const startLng = startCenter?.lng() ?? target.lng
+  // 날짜변경선 너머가 더 가까우면 그쪽으로 — 피지→사모아가 지구를 한 바퀴 돌지 않게 한다
+  const lngDelta = target.lng - startLng
+  const shortLngDelta = lngDelta - 360 * Math.round(lngDelta / 360)
   const startZoom = map.getZoom() ?? target.zoom
   const startTime = performance.now()
 
@@ -580,7 +708,7 @@ function animateCamera(
     map.moveCamera({
       center: {
         lat: startLat + (target.lat - startLat) * e,
-        lng: startLng + (target.lng - startLng) * e,
+        lng: startLng + shortLngDelta * e,
       },
       zoom: startZoom + (target.zoom - startZoom) * e,
     })
@@ -658,15 +786,21 @@ function cameraTargetForBounds(
 /** 뷰포트를 사방 25% 넓혀 마커를 미리 만들어둔다 — 가장자리에서 튀어나오듯 나타나는 것 방지 */
 const VIEWPORT_BUFFER_RATIO = 0.25
 
-function viewportBoxOf(map: google.maps.Map): LatLngBox | null {
+/** 화면(+버퍼) 범위와 그때의 줌 — 세계 핀 클러스터가 화면 px 거리를 계산할 때 쓴다 */
+type ViewportBox = LatLngBox & { zoom: number }
+
+function viewportBoxOf(map: google.maps.Map): ViewportBox | null {
   const bounds = map.getBounds()
   if (!bounds) return null
   const ne = bounds.getNorthEast()
   const sw = bounds.getSouthWest()
-  return expandBox(
-    { south: sw.lat(), west: sw.lng(), north: ne.lat(), east: ne.lng() },
-    VIEWPORT_BUFFER_RATIO
-  )
+  return {
+    ...expandBox(
+      { south: sw.lat(), west: sw.lng(), north: ne.lat(), east: ne.lng() },
+      VIEWPORT_BUFFER_RATIO
+    ),
+    zoom: map.getZoom() ?? KOREA_VIEW.zoom,
+  }
 }
 
 function isSameCentroidList(a: Array<Centroid>, b: Array<Centroid>): boolean {
@@ -680,11 +814,13 @@ function isSameCentroidList(a: Array<Centroid>, b: Array<Centroid>): boolean {
 function syncViewportState(
   map: google.maps.Map,
   centroids: Array<Centroid>,
-  setViewportBox: React.Dispatch<React.SetStateAction<LatLngBox | null>>,
+  setViewportBox: React.Dispatch<React.SetStateAction<ViewportBox | null>>,
   setViewportCentroids: React.Dispatch<React.SetStateAction<Array<Centroid>>>
 ) {
   const box = viewportBoxOf(map)
-  setViewportBox((prev) => (isSameBox(prev, box) ? prev : box))
+  setViewportBox((prev) =>
+    isSameBox(prev, box) && prev?.zoom === box?.zoom ? prev : box
+  )
   const next = box
     ? centroids.filter((centroid) => isInsideBox(box, centroid))
     : EMPTY_CENTROIDS
@@ -789,7 +925,7 @@ function MapController({
   setZoomStage: (stage: ZoomStage) => void
   setCentroids: (c: Array<Centroid>) => void
   setViewportCentroids: React.Dispatch<React.SetStateAction<Array<Centroid>>>
-  setViewportBox: React.Dispatch<React.SetStateAction<LatLngBox | null>>
+  setViewportBox: React.Dispatch<React.SetStateAction<ViewportBox | null>>
   centroidsRef: React.MutableRefObject<Array<Centroid>>
   onFeatureClick: (name: string) => void
   onReady?: () => void
@@ -821,7 +957,7 @@ function MapController({
     map.setOptions({
       isFractionalZoomEnabled: true,
       restriction: {
-        latLngBounds: ASIA_MAP_BOUNDS,
+        latLngBounds: WORLD_MAP_BOUNDS,
         strictBounds: false,
       },
     })
@@ -831,10 +967,15 @@ function MapController({
     let dataLayer: RegionDataLayer | null = null
     let overlay: ImageFillOverlay | null = null
 
-    loadKoreaGeoJson()
-      .then((geo) => {
+    Promise.all([loadKoreaGeoJson(), loadWorldGeoJson()])
+      .then(([geo, world]) => {
         if (cancelled) return
-        const geojson = geo.municipalities
+        // 해외 국가는 시군구와 같은 "지역" feature로 얹는다 — 색칠·[+]·바텀시트가 이름 하나로
+        // 그대로 동작한다. 리캡과 모듈 캐시를 공유하므로 원본 컬렉션은 건드리지 않는다
+        const geojson: GeoJSON.FeatureCollection = {
+          type: "FeatureCollection",
+          features: [...geo.municipalities.features, ...world.features],
+        }
         geojsonRef.current = geojson
 
         dataLayer = createRegionDataLayer(map, geojson, {
@@ -872,7 +1013,9 @@ function MapController({
             !isCanonicalRegionCode(name, f.properties?.code)
           )
             continue
-          const center = computeCentroid(f)
+          const center =
+            (f.properties?.center as [number, number] | undefined) ??
+            computeCentroid(f)
           if (center) {
             computed.push({
               name,
@@ -1023,7 +1166,12 @@ function MapController({
       const feature = geojsonRef.current?.features.find(
         (f) => f.properties?.name === decorating
       )
-      const bbox = feature ? computeFeatureBBox(feature) : null
+      // 해외는 본토만 맞춘다 — 해외 영토·날짜변경선 때문에 전체 bbox가 세계 전체인 나라가 있다
+      const bbox = !feature
+        ? null
+        : isOverseasRegion(decorating)
+          ? computeMainlandBBox(feature)
+          : computeFeatureBBox(feature)
       if (bbox) {
         const target = cameraTargetForBounds(
           map,
@@ -1076,6 +1224,7 @@ const EMPTY_CENTROIDS: Array<Centroid> = []
 const EMPTY_COLLABORATION_PROGRESS_MARKERS: Array<CollaborationProgressMarker> =
   []
 const EMPTY_PROVINCE_AGGREGATES: Array<ProvinceAggregate> = []
+const EMPTY_WORLD_CLUSTERS: Array<WorldCluster> = []
 const EMPTY_TRIP_PIN_MARKERS: Array<TripPinMarker> = []
 
 function cityStagePins(pins: Array<TripPinMarker>): Array<TripPinMarker> {
@@ -1123,13 +1272,16 @@ function TravelMapGoogleInner({
   const { data: allPhotos } = usePhotos(currentPotId)
   const mapOverview = React.useMemo(
     () =>
-      filterBlockedMapOverview({
-        overview: mapOverviewQuery.data,
-        photos: allPhotos,
-        blockedAuthorIds: blocked.map((author) => author.id),
-        potId: currentPotId,
-      }),
-    [mapOverviewQuery.data, allPhotos, blocked, currentPotId]
+      withOverseasCells(
+        filterBlockedMapOverview({
+          overview: mapOverviewQuery.data,
+          photos: allPhotos,
+          blockedAuthorIds: blocked.map((author) => author.id),
+          potId: currentPotId,
+        }),
+        photos
+      ),
+    [mapOverviewQuery.data, allPhotos, blocked, currentPotId, photos]
   )
   const fills = useRegionColorStore(
     (s) => s.fillsByPot[currentPotId] ?? EMPTY_FILLS
@@ -1163,7 +1315,7 @@ function TravelMapGoogleInner({
     Array<Centroid>
   >([])
   // 화면(+버퍼) 범위 — 여행 마커를 이 안쪽만 렌더한다
-  const [viewportBox, setViewportBox] = React.useState<LatLngBox | null>(null)
+  const [viewportBox, setViewportBox] = React.useState<ViewportBox | null>(null)
   const [mapReady, setMapReady] = React.useState(false)
   // 팁 안내의 시작하기 콜백이 렌더 시점과 무관하게 준비 여부를 읽기 위한 ref
   const mapReadyRef = React.useRef(false)
@@ -1293,17 +1445,22 @@ function TravelMapGoogleInner({
     return aggregates
   }, [centroids, mapOverview, visualTrips])
 
-  // 0단계(국가 뷰) 대표 핀 — 내가 기록한 여행 중 제일 많이 뽑힌 키워드 1개
+  // 0단계(국가 뷰) 대한민국 대표 핀 — 내가 기록한 국내 여행 중 제일 많이 뽑힌 키워드 1개.
+  // 해외 국가는 도 단위 집계(provinceAggregates)가 국가마다 따로 핀을 만든다
+  const koreaTrips = React.useMemo(
+    () => visualTrips.filter((trip) => !isOverseasRegion(trip.region)),
+    [visualTrips]
+  )
   const countryKeyword = React.useMemo(
     () =>
       findKeyword(mapOverview?.country?.keyword) ??
-      findKeyword(mostPickedKeyword(visualTrips)),
-    [mapOverview, visualTrips]
+      findKeyword(mostPickedKeyword(koreaTrips)),
+    [mapOverview, koreaTrips]
   )
 
   const countryRegionCount =
     mapOverview?.country?.regionCount ??
-    new Set(visualTrips.map((trip) => trip.region)).size
+    new Set(koreaTrips.map((trip) => trip.region)).size
 
   // 1단계 이하(국가·전국 뷰)에선 기록이 있는 도 전체를 대표 키워드 색으로 칠한다
   // (강릉 하나만 등록해도 강원도 전체 색칠 — Figma 줌인 기준 1단계)
@@ -1622,18 +1779,23 @@ function TravelMapGoogleInner({
   const handleRegionAction = React.useCallback(
     (name: string, applyZoomGate: boolean) => {
       const latestTrip = latestTripsByRegionRef.current.get(name)
+      const stage = regionZoomStage(name, zoomStageRef.current)
       // [+]가 아직 없으면 해당 지역 중심으로 다음 단계까지 줌인한다.
       if (
         applyZoomGate &&
         !canShowAvailableRegionMarker({
-          zoomStage: zoomStageRef.current,
+          zoomStage: stage,
           hasTrip: Boolean(latestTrip),
           hasMine: latestTrip?.hasMine,
           isComplete: latestTrip?.isComplete,
           region: name,
         })
       ) {
-        const nextZoom = NEXT_STAGE_ZOOM[zoomStageRef.current]
+        // 해외는 세계(0단계)에서 국가가 보이는 줌(1단계)까지만 당기면 [+]가 뜬다
+        const nextZoom =
+          isOverseasRegion(name) && stage < 3
+            ? NATION_MIN_ZOOM
+            : NEXT_STAGE_ZOOM[stage]
         const centroid = centroidsRef.current.find((c) => c.name === name)
         if (nextZoom === null || !centroid) return
         runCameraMove(
@@ -1644,7 +1806,7 @@ function TravelMapGoogleInner({
       }
       const action = resolveRegionAction({
         latestTrip,
-        zoomStage: zoomStageRef.current,
+        zoomStage: stage,
         applyZoomGate,
       })
 
@@ -1698,7 +1860,7 @@ function TravelMapGoogleInner({
 
   const availableRegionMarkers = React.useMemo<Array<Centroid>>(() => {
     if (decorating) return EMPTY_CENTROIDS
-    return viewportCentroids.filter(({ name }) => {
+    const markers = viewportCentroids.filter(({ name }) => {
       const latestTrip = latestTripsByRegion.get(name)
       return canShowAvailableRegionMarker({
         zoomStage,
@@ -1708,19 +1870,130 @@ function TravelMapGoogleInner({
         region: name,
       })
     })
-  }, [decorating, latestTripsByRegion, viewportCentroids, zoomStage])
+    const overseas = markers.filter(({ name }) => isOverseasRegion(name))
+    if (!viewportBox || overseas.length < 2) return markers
+    // [+]가 겹치는 나라는 큰 나라만 남긴다(지도 데이터가 면적 순). 작은 나라는 더 확대하면 나오고,
+    // 땅을 직접 눌러도 기록할 수 있다 — 이탈리아를 누르려다 산마리노가 눌리지 않게
+    const shown = new Set(
+      clusterPins(overseas, viewportBox.zoom, OVERSEAS_ADD_MARKER_GAP_PX).map(
+        ({ lead }) => lead
+      )
+    )
+    return markers.filter(
+      (marker) => !isOverseasRegion(marker.name) || shown.has(marker)
+    )
+  }, [
+    decorating,
+    latestTripsByRegion,
+    viewportBox,
+    viewportCentroids,
+    zoomStage,
+  ])
 
   const handleStartRegionMarkerClick = React.useCallback(
     (name: string) => startDecorateRef.current(name),
     []
   )
 
+  // 0단계(세계)는 해외 국가 핀, 1단계는 국내 도 핀. 해외는 1단계부터 상세(스티커·진행 마커)라
+  // 국가 핀을 함께 두면 같은 자리에 겹친다
   const visibleProvinceAggregates = React.useMemo<Array<ProvinceAggregate>>(
     () =>
-      zoomStage === 1 && !decorating
-        ? provinceAggregates
-        : EMPTY_PROVINCE_AGGREGATES,
+      decorating || zoomStage > 1
+        ? EMPTY_PROVINCE_AGGREGATES
+        : provinceAggregates.filter(
+            (agg) => isOverseasRegion(agg.province) === (zoomStage === 0)
+          ),
     [decorating, provinceAggregates, zoomStage]
+  )
+
+  // 0단계(세계)에서 화면상 겹치는 나라 핀을 묶는다. 대한민국을 맨 앞에 넣어 늘 묶음 대표가 된다
+  const worldClusters = React.useMemo<Array<WorldCluster>>(() => {
+    if (zoomStage !== 0 || decorating || !viewportBox) {
+      return EMPTY_WORLD_CLUSTERS
+    }
+    const pins: Array<WorldPin> = visibleProvinceAggregates.map((agg) => ({
+      key: agg.province,
+      lat: agg.lat,
+      lng: agg.lng,
+      keyword: agg.keyword,
+      label: agg.displayName ?? formatProvinceBadgeName(agg.province, locale),
+    }))
+    if (countryKeyword) {
+      pins.unshift({
+        key: KOREA_WORLD_PIN_KEY,
+        ...KOREA_STICKER_ANCHOR,
+        keyword: countryKeyword,
+        label: locale === "en" ? "South Korea" : "대한민국",
+      })
+    }
+    return clusterPins(pins, viewportBox.zoom, WORLD_CLUSTER_RADIUS_PX)
+  }, [
+    countryKeyword,
+    decorating,
+    locale,
+    viewportBox,
+    visibleProvinceAggregates,
+    zoomStage,
+  ])
+  // 핀에 가려질 대륙 이름은 뺀다 — 핀을 먼저 넣어 묶으면 남는 이름만 스스로 대표가 된다
+  const continentLabels = React.useMemo<Array<ContinentLabel>>(() => {
+    if (zoomStage !== 0 || decorating || !viewportBox) return []
+    const leads = new Set(
+      clusterPins<ClusterPoint>(
+        [...worldClusters.map(({ lead }) => lead), ...CONTINENT_LABELS],
+        viewportBox.zoom,
+        CONTINENT_LABEL_GAP_PX
+      ).map(({ lead }) => lead)
+    )
+    return CONTINENT_LABELS.filter((label) => leads.has(label))
+  }, [decorating, viewportBox, worldClusters, zoomStage])
+  const groupedWorldClusters = React.useMemo(
+    () => worldClusters.filter((cluster) => cluster.members.length > 1),
+    [worldClusters]
+  )
+  const clusteredWorldPinKeys = React.useMemo(
+    () =>
+      new Set(
+        groupedWorldClusters.flatMap((cluster) =>
+          cluster.members.map((member) => member.key)
+        )
+      ),
+    [groupedWorldClusters]
+  )
+  const singleProvinceAggregates = React.useMemo(
+    () =>
+      clusteredWorldPinKeys.size === 0
+        ? visibleProvinceAggregates
+        : visibleProvinceAggregates.filter(
+            (agg) => !clusteredWorldPinKeys.has(agg.province)
+          ),
+    [clusteredWorldPinKeys, visibleProvinceAggregates]
+  )
+
+  const handleWorldClusterClick = React.useCallback(
+    (members: Array<WorldPin>) => {
+      const map = mapRef.current
+      if (!map) return
+      const lats = members.map((member) => member.lat)
+      const lngs = members.map((member) => member.lng)
+      const fit = cameraTargetForBounds(
+        map,
+        [
+          [Math.min(...lngs), Math.min(...lats)],
+          [Math.max(...lngs), Math.max(...lats)],
+        ],
+        WORLD_CLUSTER_CAMERA_PADDING
+      )
+      if (!fit) return
+      // 한 번 누르면 최소 한 단계는 들어가야 묶음이 풀린다
+      const zoom = map.getZoom() ?? KOREA_VIEW.zoom
+      runCameraMove(
+        { ...fit, zoom: Math.min(Math.max(fit.zoom, zoom + 1), PARTY_ZOOM) },
+        600
+      )
+    },
+    [runCameraMove]
   )
 
   const visiblePins = React.useMemo<Array<TripPinMarker>>(() => {
@@ -1760,6 +2033,21 @@ function TravelMapGoogleInner({
       const offset = STICKER_OFFSETS[offsetIndex] ?? { x: 0, y: 0, rotate: 0 }
       const baseLat = c?.lat ?? representative.lat
       const baseLng = c?.lng ?? representative.lng
+      if (isOverseasRegion(trip.region)) {
+        return [
+          {
+            trip,
+            keyword,
+            baseLat,
+            baseLng,
+            pinLat: baseLat,
+            pinLng: baseLng,
+            rotate: offset.rotate,
+            visitCount: 1,
+            pixelOffset: { x: offset.x, y: offset.y },
+          },
+        ]
+      }
       return [
         {
           trip,
@@ -1790,7 +2078,7 @@ function TravelMapGoogleInner({
   // 판정은 지역의 최신 여행 기준. 명시적으로 누른 경로라 줌 게이트는 적용하지 않는다
   const handleTripMarkerClick = React.useCallback(
     (trip: CollaborationTrip) => {
-      if (zoomStageRef.current < 3) {
+      if (regionZoomStage(trip.region, zoomStageRef.current) < 3) {
         const centroid = centroidsRef.current.find(
           (item) => item.name === trip.region
         )
@@ -1808,8 +2096,9 @@ function TravelMapGoogleInner({
 
   const visibleTripPins = React.useMemo<Array<TripPinMarker>>(() => {
     if (zoomStage < 2 || decorating) return EMPTY_TRIP_PIN_MARKERS
+    const koreaPins = visiblePins.filter((pin) => !pin.pixelOffset)
     // 2.5단계도 3단계처럼 오프셋 스티커로 — 핀을 centroid에 두면 [+] 마커와 겹친다 (QA)
-    const staged = zoomStage >= 2.5 ? visiblePins : cityStagePins(visiblePins)
+    const staged = zoomStage >= 2.5 ? koreaPins : cityStagePins(koreaPins)
     // 화면(+버퍼) 밖 여행은 AdvancedMarker DOM 자체를 만들지 않는다.
     // 좌표는 지역 centroid, 없으면 대표 사진 좌표(baseLat/baseLng) 기준
     if (!viewportBox) return EMPTY_TRIP_PIN_MARKERS
@@ -1819,11 +2108,24 @@ function TravelMapGoogleInner({
   }, [decorating, viewportBox, visiblePins, zoomStage])
   const showStickerOnlyPins = zoomStage >= 2.5
 
+  // 해외는 1단계부터 상세 — 한국 3단계처럼 스티커만 보인다
+  const visibleOverseasTripPins = React.useMemo<Array<TripPinMarker>>(() => {
+    if (zoomStage < 1 || decorating || !viewportBox) {
+      return EMPTY_TRIP_PIN_MARKERS
+    }
+    return visiblePins.filter(
+      (pin) =>
+        pin.pixelOffset &&
+        isInsideBox(viewportBox, { lat: pin.baseLat, lng: pin.baseLng })
+    )
+  }, [decorating, viewportBox, visiblePins, zoomStage])
+
   const collaborationMarkers = React.useMemo<
     Array<CollaborationProgressMarker>
   >(() => {
-    if (zoomStage < 3 || decorating) return EMPTY_COLLABORATION_PROGRESS_MARKERS
+    if (decorating) return EMPTY_COLLABORATION_PROGRESS_MARKERS
     return viewportCentroids
+      .filter(({ name }) => regionZoomStage(name, zoomStage) >= 3)
       .map((centroid) => {
         const trip = latestTripsByRegion.get(centroid.name)
         // 내 기록이 없는 진행 중 여행은 [+] 마커만 표시해 지역명이 겹치지 않게 한다.
@@ -1894,8 +2196,14 @@ function TravelMapGoogleInner({
           onRegionClick={handleCollaborationMarkerClick}
         />
 
+        {/* 0단계(세계) — 핀이 없는 곳의 대륙 이름 */}
+        <ContinentLabels labels={continentLabels} />
+
         {/* 0단계(국가) — 전국 대표 키워드 핀 + 여행 횟수 뱃지 */}
-        {zoomStage === 0 && !decorating && countryKeyword ? (
+        {zoomStage === 0 &&
+        !decorating &&
+        countryKeyword &&
+        !clusteredWorldPinKeys.has(KOREA_WORLD_PIN_KEY) ? (
           <AdvancedMarker
             position={KOREA_STICKER_ANCHOR}
             anchorPoint={PIN_TIP_ANCHOR}
@@ -1915,10 +2223,17 @@ function TravelMapGoogleInner({
         ) : null}
 
         {/* 1단계(전국) — 기록이 있는 도마다 대표 키워드 핀 + 여행 횟수 뱃지 */}
-        <ProvinceAggregateMarkers aggregates={visibleProvinceAggregates} />
+        <ProvinceAggregateMarkers aggregates={singleProvinceAggregates} />
+
+        {/* 0단계(세계) — 화면에서 겹친 나라 핀 묶음 */}
+        <WorldClusterMarkers
+          clusters={groupedWorldClusters}
+          onClusterClick={handleWorldClusterClick}
+        />
 
         {/* 내가 아직 기록하지 않은 지역은 모든 상세 줌에서 지역명 기록 툴팁으로 안내한다 */}
-        {zoomStage >= 2 && visibleRecordTip?.center ? (
+        {visibleRecordTip?.center &&
+        regionZoomStage(visibleRecordTip.trip.region, zoomStage) >= 2 ? (
           <AdvancedMarker
             position={{
               lat: visibleRecordTip.center.lat,
@@ -1972,6 +2287,11 @@ function TravelMapGoogleInner({
         <TripStickerMarkers
           pins={visibleTripPins}
           stickerOnly={showStickerOnlyPins}
+          onTripClick={handleTripMarkerClick}
+        />
+        <TripStickerMarkers
+          pins={visibleOverseasTripPins}
+          stickerOnly
           onTripClick={handleTripMarkerClick}
         />
       </GoogleMap>
