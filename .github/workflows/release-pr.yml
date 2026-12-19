@@ -35,6 +35,12 @@ jobs:
             exit 0
           fi
 
+          # 틀렸을 때 되돌리기 어려운 영역(로그인·업로드·데이터 저장)을 바꾼 파일은 따로 보여 준다
+          risky=$(git diff --name-only origin/main...origin/dev -- \
+            'src/shared/api/token-*' src/shared/api/auth-fetch.ts src/shared/api/client.ts src/shared/api/image-upload.ts \
+            src/features/auth src/pages/login-callback 'src/entities/*/api/*' 'src/features/*/api/*' \
+            ':!*.test.*' | sed 's/.*/  - `&`/')
+
           today=$(TZ=Asia/Seoul date +%F)
           {
             echo "## 📝 작업 내용"
@@ -52,6 +58,10 @@ jobs:
             echo
             echo "## 💬 추가 설명"
             echo
+            if [ -n "$risky" ]; then
+              echo "- **주의해서 볼 파일** (로그인·업로드·데이터 저장 관련):"
+              echo "$risky"
+            fi
             echo "- 병합 즉시 www.pinnned.co.kr와 앱(WebView)에 반영된다. dev.pinnned.co.kr에서 확인 후 병합"
             echo
             echo "<br/>"
