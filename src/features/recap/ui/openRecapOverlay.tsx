@@ -30,6 +30,7 @@ import { Tooltip } from "@/shared/ui/tooltip"
 import { cn } from "@/shared/lib/utils"
 import { useBackClose } from "@/shared/lib/use-back-close"
 import { USE_MOCK } from "@/shared/api/client"
+import { isOverseasRegion } from "@/shared/api/country-codes"
 import iconArrowLeftSrc from "@/shared/assets/icon-arrow-left.svg"
 import recapLocationIconSrc from "@/shared/assets/icon-recap-location.svg"
 import photoMapSrc from "@/shared/assets/photo-map.jpg"
@@ -87,7 +88,13 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
   const members = usePotStore(selectCurrentPotMembers)
   const currentUserId = useSessionStore((s) => s.currentUser?.id ?? null)
   const blocked = useBlockedAuthors(currentUserId)
-  const photos = useAllPhotos(currentPotId, currentUserId)
+  const allPhotos = useAllPhotos(currentPotId, currentUserId)
+  // 리캡은 당분간 국내 기록만 집계·표시한다(meeting:2026-12-10). 해외 기록이 있으면 화면에 알린다
+  const photos = React.useMemo(
+    () => allPhotos.filter((photo) => !isOverseasRegion(photo.region)),
+    [allPhotos]
+  )
+  const hasOverseasPhotos = photos.length < allPhotos.length
   const recapCardRef = React.useRef<HTMLDivElement>(null)
   const [mapReady, setMapReady] = React.useState(false)
   const [mapRetryKey, setMapRetryKey] = React.useState(0)
@@ -334,6 +341,14 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
         </div>
 
         <div className="shrink-0 px-4">
+          {hasOverseasPhotos ? (
+            <p className="pb-3 text-center text-b6 text-fg-neutral-subtle">
+              {t(
+                "리캡은 지금 국내 여행 기록만 보여줘요",
+                "Recaps show trips in South Korea only for now"
+              )}
+            </p>
+          ) : null}
           <ButtonCta
             disabled={!mapReady || isPreparing}
             onClick={() =>
