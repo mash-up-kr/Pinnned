@@ -104,6 +104,25 @@ describe("shouldIgnoreError", () => {
     }
   })
 
+  it("브라우저가 건너뛰거나 중단한 View transition은 문구가 달라도 무시한다", () => {
+    for (const message of [
+      "Transition was skipped",
+      "Old view transition aborted by new view transition.",
+      "View transition was skipped because of a reason we have not seen yet.",
+      "Transition was aborted because of invalid state",
+    ])
+      expect(shouldIgnoreError({ message })).toBe(true)
+  })
+
+  it("우리 쪽 원인일 수 있는 View transition 오류는 보낸다", () => {
+    for (const message of [
+      "Transition was aborted because of timeout in DOM update",
+      "View transition update callback timed out",
+      "document.startViewTransition is not a function",
+    ])
+      expect(shouldIgnoreError({ name: "TimeoutError", message })).toBe(false)
+  })
+
   it("Safari view transition 건너뜀·WebKit 미디어 컨트롤·인앱 주입 스크립트 에러는 무시한다", () => {
     for (const message of [
       "InvalidStateError: Skipping view transition because document visibility state has become hidden.",

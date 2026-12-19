@@ -3,9 +3,9 @@ const IGNORED_MESSAGE_PATTERNS = [
   /^Script error\.?$/, // 크로스오리진 스크립트: 내용을 알 수 없는 빈 에러
   /^ResizeObserver loop/, // 브라우저가 내는 무해한 경고
   /AbortError/, // 사용자가 탭을 닫거나 요청을 취소한 것
-  /View transition was skipped because document visibility state is hidden/, // 탭이 백그라운드라 브라우저가 전환을 건너뜀
-  /Transition was aborted because of invalid state/, // 전환 중 탭 숨김·뷰포트 크기 변경(인앱 브라우저 UI 등)으로 브라우저가 중단한 View transition
-  /Skipping view transition because document visibility state has become hidden/, // 위와 같은 상황의 Safari 문구
+  // 탭 숨김·화면 크기 변경·새 전환 시작으로 브라우저가 화면 전환 효과를 건너뛰거나 중단한 것. 이동 자체는 된다.
+  // 문구가 브라우저마다 달라 한꺼번에 거른다. 우리 화면 갱신이 느려서 나는 시간 초과(timeout)는 남긴다
+  /^(?!.*time(d )?out).*(\bview transition\b.*(skipped|aborted)|skipping view transition|\btransition was (skipped|aborted))/i,
   /Can't find variable: EmptyRanges/, // iOS WebKit 내장 미디어 컨트롤(스택이 played/syncControl/handleEvent뿐) 내부 오류 — 우리 코드엔 EmptyRanges가 없다
   /window\.webkit\.messageHandlers/, // 인스타그램 등 인앱 브라우저가 페이지 URL 프레임으로 주입한 sendDataToNative — 우리 코드엔 messageHandlers 호출이 없다
   /Database deleted by request of the user/, // 우리는 IndexedDB를 안 쓴다 — 브라우저·인앱 웹뷰가 사용자 요청으로 DB를 지운 것
