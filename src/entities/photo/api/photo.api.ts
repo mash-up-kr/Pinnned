@@ -42,14 +42,34 @@ const TRIP_FIELDS = /* GraphQL */ `
   }
 `
 
+// countryCode를 생략하면 사용자 기본 국가만 오므로 항상 명시한다 (be#50)
 const PARTY_TRIPS_QUERY = /* GraphQL */ `
   ${TRIP_FIELDS}
   query PartyTrips($partyId: ID!) {
-    partyTrips(partyId: $partyId) {
+    partyVisitedCountries(partyId: $partyId) {
+      countryCode
+    }
+    partyTrips(partyId: $partyId, countryCode: "KR") {
       ...TripFields
     }
   }
 `
+
+/** 해외 방문 국가들의 기록을 요청 한 번으로 — partyTrips가 국가 하나씩만 받아 별칭(c0, c1…)으로 묶는다 */
+function overseasTripsQuery(countryCount: number): string {
+  const indexes = Array.from({ length: countryCount }, (_, i) => i)
+  return /* GraphQL */ `
+    ${TRIP_FIELDS}
+    query OverseasTrips($partyId: ID!, ${indexes.map((i) => `$c${i}: String!`).join(", ")}) {
+      ${indexes
+        .map(
+          (i) =>
+            `c${i}: partyTrips(partyId: $partyId, countryCode: $c${i}) { ...TripFields }`
+        )
+        .join("\n")}
+    }
+  `
+}
 
 const CREATE_TRIP_MUTATION = /* GraphQL */ `
   ${TRIP_FIELDS}
@@ -95,6 +115,7 @@ interface TripDto {
 }
 
 interface PartyTripsResponse {
+  partyVisitedCountries: Array<{ countryCode: string }>
   partyTrips: Array<TripDto>
 }
 
@@ -172,6 +193,27 @@ export function removeSeedPhotosByUploader(uploaderId: string) {
   removedSeedUploaderIds.add(uploaderId)
 }
 
+async function fetchAllTrips(partyId: string): Promise<Array<TripDto>> {
+  const { partyVisitedCountries, partyTrips } =
+    await gqlClient.request<PartyTripsResponse>(PARTY_TRIPS_QUERY, { partyId })
+  const overseas = partyVisitedCountries
+    .map(({ countryCode }) => countryCode)
+    .filter((code) => code !== "KR")
+  if (overseas.length === 0) return partyTrips
+
+  const tripsByAlias = await gqlClient.request<Record<string, Array<TripDto>>>(
+    overseasTripsQuery(overseas.length),
+    {
+      partyId,
+      ...Object.fromEntries(overseas.map((code, i) => [`c${i}`, code])),
+    }
+  )
+  // 국가별로 나눠 받아도 기존 서버 정렬(핀 등록 최신순)을 유지한다
+  return [...partyTrips, ...Object.values(tripsByAlias).flat()].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  )
+}
+
 export function fetchPhotos(potId: string): Promise<Array<Photo>> {
   if (USE_MOCK) {
     const photos = [
@@ -182,11 +224,9 @@ export function fetchPhotos(potId: string): Promise<Array<Photo>> {
     return mockResponse<Array<Photo>>(photos)
   }
   if (!potId) return Promise.resolve([])
-  return gqlClient
-    .request<PartyTripsResponse>(PARTY_TRIPS_QUERY, { partyId: potId })
-    .then((data) =>
-      data.partyTrips.flatMap((trip) => tripToPhotos(trip, potId))
-    )
+  return fetchAllTrips(potId).then((trips) =>
+    trips.flatMap((trip) => tripToPhotos(trip, potId))
+  )
 }
 
 /**

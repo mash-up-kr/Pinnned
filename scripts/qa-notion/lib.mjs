@@ -52,24 +52,76 @@ export function toNotionProperty(name, value) {
 }
 
 /**
- * 주간 대상: 진행=Todo 이면서 (기간 내 마지막 발생 OR 아직 분석 안 됨=원인 요약 비어 있음).
- * until은 배타(다음 주 월요일 00:00). 노션 필터는 중첩 2단계까지라 and→or→leaf로 둔다.
+ * 주간 대상: until(배타) 이전의 Todo 행 전부. 이번 주 행뿐 아니라 지난 보류·BE 대기·수동 제보 행도 매주 다시 봐야
+ * PR 머지·이슈 종료·재발 없음을 확인해 닫을 수 있다 — 사람이 Done을 누르지 않게. 날짜 없는 수동 제보도 포함.
  */
-export function buildListFilter(since, until) {
+export function buildListFilter(until) {
   return {
     and: [
       { property: "진행", select: { equals: "Todo" } },
       {
         or: [
-          { property: "마지막 발생", date: { on_or_after: since } },
-          { property: "원인 요약", rich_text: { is_empty: true } },
-          // 지난 보류 행 — 이번 주 행과 합쳐야 보이는 패턴이 있다
-          { property: "원인 요약", rich_text: { starts_with: "[보류]" } },
+          { property: "마지막 발생", date: { before: until } },
+          { property: "마지막 발생", date: { is_empty: true } },
         ],
       },
-      { property: "마지막 발생", date: { before: until } },
     ],
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * 월요일까지 기다리지 않고 트리아지를 바로 돌릴 행: 최근 24시간 안에 났고 누적 횟수가 높음 3회·그 외 20회 이상.
+ * 이미 판정한 행(원인 요약·이슈·PR이 있음)은 뺀다 — 같은 행으로 매일 다시 돌지 않게. 그 뒤는 주간 실행이 본다.
+ */
+export function findBurstRows(rows, now = Date.now()) {
+  return rows.filter((row) => {
+    const judged =
+      row.feIssue ||
+      row.beIssue ||
+      row.pr ||
+      (row.causeSummary && !row.causeSummary.startsWith("[재발]"))
+    return (
+      !judged &&
+      now - Date.parse(row.lastSeen) <= DAY_MS &&
+      row.count >= (row.severity === "높음" ? 3 : 20)
+    )
+  })
+}
+
+/** 닫힌 행을 원인별 한 줄로 줄인다. 고치기 전에 같은 종류를 이미 고친 적이 있는지 찾는 용도. */
+export function summarizeHistory(rows) {
+  const groups = new Map()
+  for (const row of rows) {
+    if (row.causeSummary.startsWith("[테스트]")) continue
+    const key = row.causeSummary || row.title
+    const group = groups.get(key)
+    if (group) {
+      group.rows += 1
+      group.count += row.count
+      continue
+    }
+    groups.set(key, {
+      title: row.title,
+      cause: row.causeSummary,
+      rows: 1,
+      count: row.count,
+      lastSeen: row.lastSeen,
+      url: row.url,
+      links: [row.feIssue, row.beIssue, row.pr].filter(Boolean),
+    })
+  }
+  return [...groups.values()]
+}
+
+/** 이 페이지가 QA DB의 아직 열린(Todo) 행인가. 하이픈 유무가 섞인 DB ID를 맞춰 비교한다. */
+export function isOpenQaRow(page, databaseId) {
+  const parent = page.parent?.database_id?.replaceAll("-", "")
+  return (
+    parent === databaseId.replaceAll("-", "") &&
+    page.properties?.["진행"]?.select?.name !== "Done"
+  )
 }
 
 /** PR 본문에서 노션 링크 안의 페이지 ID만 뽑는다 (커밋 SHA 같은 32자리 hex는 제외). 하이픈 UUID도 정규화. */

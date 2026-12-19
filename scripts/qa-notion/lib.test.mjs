@@ -5,10 +5,100 @@ import {
   buildResolutionBlocks,
   createDbProperties,
   extractNotionPageIds,
+  findBurstRows,
   flattenPage,
+  isOpenQaRow,
   parseResolutions,
+  summarizeHistory,
   toNotionProperty,
 } from "./lib.mjs"
+
+describe("findBurstRows", () => {
+  const now = Date.parse("2026-12-10T09:00:00+09:00")
+  const row = (over) => ({
+    severity: "높음",
+    count: 3,
+    lastSeen: "2026-12-10T01:00:00.000+09:00",
+    causeSummary: "",
+    feIssue: "",
+    beIssue: "",
+    pr: "",
+    ...over,
+  })
+
+  it("하루 안에 난 높음 3회·그 외 20회부터 급증으로 본다", () => {
+    expect(findBurstRows([row()], now)).toHaveLength(1)
+    expect(findBurstRows([row({ count: 2 })], now)).toHaveLength(0)
+    expect(
+      findBurstRows([row({ severity: "보통", count: 19 })], now)
+    ).toHaveLength(0)
+    expect(
+      findBurstRows([row({ severity: "보통", count: 20 })], now)
+    ).toHaveLength(1)
+  })
+
+  it("하루 넘게 잠잠하거나 날짜가 없으면 뺀다", () => {
+    const old = row({ lastSeen: "2026-12-09T08:59:00.000+09:00" })
+    expect(findBurstRows([old, row({ lastSeen: "" })], now)).toHaveLength(0)
+  })
+
+  it("이미 판정한 행은 빼서 매일 다시 돌지 않는다. 재발 행은 새로 본다", () => {
+    const judged = [
+      row({ causeSummary: "[보류] 단서 부족" }),
+      row({ beIssue: "https://github.com/x/y/issues/1" }),
+      row({ feIssue: "https://github.com/x/y/issues/2" }),
+      row({ pr: "https://github.com/x/y/pull/3" }),
+    ]
+    expect(findBurstRows(judged, now)).toHaveLength(0)
+    expect(
+      findBurstRows([row({ causeSummary: "[재발] 이전 해결 행: x" })], now)
+    ).toHaveLength(1)
+  })
+})
+
+describe("summarizeHistory", () => {
+  it("같은 원인으로 닫힌 행은 하나로 합치고 횟수를 더한다", () => {
+    const row = (over) => ({
+      title: "[지도] 업로드 실패 a.jpg",
+      causeSummary: "본문을 못 읽음",
+      count: 1,
+      lastSeen: "2026-12-10",
+      url: "https://n/1",
+      feIssue: "",
+      beIssue: "",
+      pr: "",
+      bodyText: "길다",
+      ...over,
+    })
+    expect(
+      summarizeHistory([
+        row({ lastSeen: "2026-12-11" }),
+        row({ title: "[지도] 업로드 실패 b.jpg", count: 4 }),
+        row({ causeSummary: "", title: "원인 없음" }),
+        row({ causeSummary: "[테스트] 예시" }),
+      ])
+    ).toEqual([
+      {
+        title: "[지도] 업로드 실패 a.jpg",
+        cause: "본문을 못 읽음",
+        rows: 2,
+        count: 5,
+        lastSeen: "2026-12-11",
+        url: "https://n/1",
+        links: [],
+      },
+      {
+        title: "원인 없음",
+        cause: "",
+        rows: 1,
+        count: 1,
+        lastSeen: "2026-12-10",
+        url: "https://n/1",
+        links: [],
+      },
+    ])
+  })
+})
 
 describe("extractNotionPageIds", () => {
   it("notion.so 링크 안의 32자리 ID만 뽑는다 (커밋 SHA 등은 제외)", () => {
@@ -127,28 +217,40 @@ describe("createDbProperties", () => {
   })
 })
 
+describe("isOpenQaRow", () => {
+  const row = (databaseId, progress) => ({
+    parent: { type: "database_id", database_id: databaseId },
+    properties: { 진행: { select: { name: progress } } },
+  })
+  const db = "414379ef2f0d816fa481cd85ed6d90bc"
+
+  it("QA DB의 Todo 행만 참이다 (하이픈 섞인 ID도 같은 DB)", () => {
+    expect(
+      isOpenQaRow(row("414379ef-2f0d-816f-a481-cd85ed6d90bc", "Todo"), db)
+    ).toBe(true)
+    expect(isOpenQaRow(row(db, "Done"), db)).toBe(false)
+    expect(
+      isOpenQaRow(row("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Todo"), db)
+    ).toBe(false)
+    expect(
+      isOpenQaRow({ parent: { type: "page_id" }, properties: {} }, db)
+    ).toBe(false)
+  })
+})
+
 describe("buildListFilter", () => {
-  it("진행=Todo 이면서 (기간 내 발생 OR 분석 전 OR 지난 보류), until은 배타", () => {
-    const filter = buildListFilter(
-      "2026-11-03T00:00:00+09:00",
-      "2026-11-10T00:00:00+09:00"
-    )
-    expect(filter).toEqual({
+  it("until(배타) 이전 Todo 행 전부 — 지난 보류·BE 대기·날짜 없는 수동 제보까지 매주 다시 본다", () => {
+    expect(buildListFilter("2026-11-10T00:00:00+09:00")).toEqual({
       and: [
         { property: "진행", select: { equals: "Todo" } },
         {
           or: [
             {
               property: "마지막 발생",
-              date: { on_or_after: "2026-11-03T00:00:00+09:00" },
+              date: { before: "2026-11-10T00:00:00+09:00" },
             },
-            { property: "원인 요약", rich_text: { is_empty: true } },
-            { property: "원인 요약", rich_text: { starts_with: "[보류]" } },
+            { property: "마지막 발생", date: { is_empty: true } },
           ],
-        },
-        {
-          property: "마지막 발생",
-          date: { before: "2026-11-10T00:00:00+09:00" },
         },
       ],
     })

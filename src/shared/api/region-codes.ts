@@ -6,11 +6,17 @@
 //   - 구가 있는 일반시: 첫 구 코드의 끝자리를 0으로 (예: 37011 포항시남구 → "37010" 포항시)
 //   - 군·단일 시: kostat 5자리 코드 그대로 (예: "32030" 강릉시)
 // 전체 168개 코드를 실서버 updateTrip으로 전수 검증함 (2026-08-01, 실패 0).
+//
+// 해외 국가(country-codes.ts, 별도 생성 데이터)를 앞에 펼쳐 합친다. 해외는 국가 하나가
+// 지역 하나다(D-014). 국내 지역명과 겹치지 않는 것은 region-codes.test.ts가 지킨다.
+
+import { COUNTRY_CODE_BY_NAME, COUNTRY_NAME_BY_CODE } from "./country-codes"
 
 /** 지역명 → 서버 regionCode.
  * ponytail: 고성군은 강원(32400)·경남(38340) 두 곳 — 지도가 지역을 이름으로만
  * 식별해서 강원 고성군으로 고정된다. 지역 식별자를 코드로 바꿀 때 함께 해소. */
 export const REGION_CODE_BY_NAME: Record<string, string> = {
+  ...COUNTRY_CODE_BY_NAME,
   서울특별시: "11",
   부산광역시: "21",
   대구광역시: "22",
@@ -181,6 +187,7 @@ export const REGION_CODE_BY_NAME: Record<string, string> = {
 
 /** 서버 regionCode → 지역명 (고성군은 두 코드 모두 "고성군", 세종은 29·29010 모두 "세종특별자치시") */
 export const REGION_NAME_BY_CODE: Record<string, string> = {
+  ...COUNTRY_NAME_BY_CODE,
   "11": "서울특별시",
   "21": "부산광역시",
   "22": "대구광역시",

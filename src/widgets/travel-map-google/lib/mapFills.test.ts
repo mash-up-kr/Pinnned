@@ -218,6 +218,24 @@ describe("buildDisplayFills", () => {
 
     expect(fills).toBe(mapFills)
   })
+
+  it("0단계(세계)는 대한민국을 전국 키워드로, 해외는 국가별 키워드로 칠한다", () => {
+    const fills = buildDisplayFills({
+      zoomStage: 0,
+      mapFills: {},
+      provinceAggregates: [
+        { keyword: food, regions: ["일본"] },
+        { keyword: nature, regions: ["강릉시", "속초시"] },
+      ],
+      countryKeyword: healing,
+      centroids: [{ name: "강릉시" }, { name: "일본" }, { name: "태국" }],
+    })
+
+    expect(fills).toEqual({
+      강릉시: { type: "color", value: healing.mapColor },
+      일본: { type: "color", value: food.mapColor },
+    })
+  })
 })
 
 describe("buildPartyMapFills", () => {

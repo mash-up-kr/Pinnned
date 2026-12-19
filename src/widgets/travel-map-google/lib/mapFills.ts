@@ -4,6 +4,7 @@ import type { PartyMapOverview } from "@/entities/travel-pot"
 import type { TravelKeyword, TravelKeywordId } from "@/entities/photo"
 import { findKeyword } from "@/entities/photo"
 import { REGION_NAME_BY_CODE } from "@/shared/api/region-codes"
+import { isOverseasRegion } from "@/shared/api/country-codes"
 
 export type MapFillTrip = {
   region: string
@@ -91,12 +92,22 @@ export function buildDisplayFills({
   countryKeyword: TravelKeyword | undefined
   centroids: Array<DisplayFillCentroid>
 }): Record<string, RegionFill> {
-  if (zoomStage === 0 && countryKeyword && centroids.length > 0) {
+  // 0단계(세계): 대한민국은 전국 대표 키워드 하나로, 해외는 국가마다 자기 대표 키워드로 칠한다
+  if (zoomStage === 0) {
     const next: Record<string, RegionFill> = {}
-    for (const { name } of centroids) {
-      next[name] = { type: "color", value: countryKeyword.mapColor }
+    if (countryKeyword) {
+      for (const { name } of centroids) {
+        if (isOverseasRegion(name)) continue
+        next[name] = { type: "color", value: countryKeyword.mapColor }
+      }
     }
-    return next
+    for (const aggregate of provinceAggregates) {
+      for (const region of aggregate.regions) {
+        if (!isOverseasRegion(region)) continue
+        next[region] = { type: "color", value: aggregate.keyword.mapColor }
+      }
+    }
+    if (Object.keys(next).length > 0) return next
   }
 
   if (zoomStage >= 2 || provinceAggregates.length === 0) return mapFills

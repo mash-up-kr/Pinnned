@@ -10,7 +10,7 @@ interface RegionName {
 
 const REGION_NAMES_QUERY = /* GraphQL */ `
   query RegionNames {
-    regions {
+    regions(countryCode: "KR") {
       regionCode
       name
       nameKo
