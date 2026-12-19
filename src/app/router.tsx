@@ -21,6 +21,8 @@ export function getRouter() {
     parseSearch: parseSearchWith(parseSearchValue),
     stringifySearch: stringifySearchWith(JSON.stringify, parseSearchValue),
     scrollRestoration: true,
+    // 데스크탑 폰 프레임에서는 문서가 아니라 이 요소가 스크롤된다 — 새 화면이 맨 위에서 열리게 한다
+    scrollToTopSelectors: ["[data-app-screen]"],
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     // 렌더·로더 에러를 사용자에게 보여주고 에러 수집기로 보낸다
