@@ -60,6 +60,22 @@ describe("reportGraphQLResponse", () => {
     expect(reportApiFailureMock).not.toHaveBeenCalled()
   })
 
+  it.each(["ALREADY_JOINED_PARTY", "PARTY_FULL"])(
+    "초대코드 미리보기의 %s는 화면이 안내하는 정상 응답이라 보고하지 않는다",
+    (code) => {
+      reportGraphQLResponse(clientError(200, code), {
+        operationName: "PartyPreview",
+      })
+      expect(reportApiFailureMock).not.toHaveBeenCalled()
+
+      // 같은 코드라도 다른 요청이면 남긴다
+      reportGraphQLResponse(clientError(200, code), {
+        operationName: "JoinParty",
+      })
+      expect(reportApiFailureMock).toHaveBeenCalledTimes(1)
+    }
+  )
+
   it("네트워크 실패(fetch throw)는 status 없이 보고한다", () => {
     reportGraphQLResponse(new TypeError("Failed to fetch"), {
       operationName: "MyPots",
