@@ -1,6 +1,7 @@
 import type { Photo, TravelKeywordId } from "@/entities/photo"
 import type { MapCell, PartyMapOverview } from "@/entities/travel-pot"
 import { compareKeywordEntries } from "@/entities/photo"
+import { isOverseasRegion } from "@/shared/api/country-codes"
 import { REGION_CODE_BY_NAME } from "@/shared/api/region-codes"
 
 /** 작성자별 원본 기록이 있는 셀만 재집계하고, 나머지 서버 집계는 그대로 유지한다. */
@@ -26,7 +27,9 @@ export function filterBlockedMapOverview({
 
   const filterCell = (cell: MapCell): MapCell | null => {
     const inCell = (record: (typeof records)[number]) =>
-      cell.regionCode === "KR" || record.code.startsWith(cell.regionCode)
+      cell.regionCode === "KR"
+        ? !isOverseasRegion(record.photo.region)
+        : record.code.startsWith(cell.regionCode)
     if (!hidden.some(inCell)) return cell
     const visible = records.filter(
       (record) => inCell(record) && !blocked.has(record.photo.uploaderId)
