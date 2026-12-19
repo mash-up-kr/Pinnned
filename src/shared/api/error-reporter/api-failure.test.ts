@@ -60,6 +60,22 @@ describe("reportGraphQLResponse", () => {
     expect(reportApiFailureMock).not.toHaveBeenCalled()
   })
 
+  it.each(["ALREADY_JOINED_PARTY", "PARTY_FULL"])(
+    "초대코드 미리보기의 %s는 화면이 안내하는 정상 응답이라 보고하지 않는다",
+    (code) => {
+      reportGraphQLResponse(clientError(200, code), {
+        operationName: "PartyPreview",
+      })
+      expect(reportApiFailureMock).not.toHaveBeenCalled()
+
+      // 같은 코드라도 다른 요청이면 남긴다
+      reportGraphQLResponse(clientError(200, code), {
+        operationName: "JoinParty",
+      })
+      expect(reportApiFailureMock).toHaveBeenCalledTimes(1)
+    }
+  )
+
   it("네트워크 실패(fetch throw)는 status 없이 보고한다", () => {
     reportGraphQLResponse(new TypeError("Failed to fetch"), {
       operationName: "MyPots",
@@ -126,5 +142,20 @@ describe("normalizeRestPath", () => {
     expect(
       normalizeRestPath("/api/x/550e8400-e29b-41d4-a716-446655440000")
     ).toBe("/api/x/:id")
+  })
+
+  it("확장자가 붙은 UUID 파일명도 :id로 바꿔 업로드 실패가 한 행으로 모이게 한다", () => {
+    expect(
+      normalizeRestPath(
+        "https://bucket.example.com/b/original/47e2d4bf-8dc6-4cd0-b6d7-6902a2b4f67d.jpg?X-Sig=1"
+      )
+    ).toBe("https://bucket.example.com/b/original/:id")
+  })
+
+  it("16자 이상 hex 토큰(해시 파일명 등)도 :id로 바꾼다", () => {
+    expect(
+      normalizeRestPath("/files/9f86d081884c7d659a2feaa0c55ad015.webp")
+    ).toBe("/files/:id")
+    expect(normalizeRestPath("/api/v2/me")).toBe("/api/v2/me")
   })
 })
