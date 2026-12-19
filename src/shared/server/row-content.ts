@@ -61,11 +61,24 @@ export function humanizeMessage(message: string): string {
 const isServerError = (report: ErrorReport) =>
   report.kind === "api-failure" && (report.api?.status ?? 0) >= 500
 
+/** 사진 업로드(PUT)와 데이터를 바꾸는 GraphQL 요청. 실패하면 사용자가 남기려던 것이 사라진다. */
+const WRITE_REQUEST =
+  /^(PUT |(Create|Record|Update|Rename|Delete|Join|Leave|Withdraw|Submit))/
+
+/** BE가 이유(code)를 준 거절은 정상 흐름일 수 있다. code 없이 실패한 저장 요청·GraphQL 응답만 본다. */
+function isUnexplainedFailure({ kind, api }: ErrorReport): boolean {
+  if (kind !== "api-failure" || !api || api.code) return false
+  // GraphQL 내부 오류는 HTTP 200에 code 없이 온다
+  const isGraphqlInternal =
+    api.protocol === "graphql" && api.status !== undefined
+  return isGraphqlInternal || WRITE_REQUEST.test(api.name)
+}
+
 /** 자동 부여 초기값. 사람·주간 분석이 조정한다. 치명·낮음은 자동으로 주지 않는다. */
 export function severityOf(report: ErrorReport): Severity {
   if (report.kind === "ssr-error" || report.kind === "render-error")
     return "높음"
-  if (isServerError(report)) return "높음"
+  if (isServerError(report) || isUnexplainedFailure(report)) return "높음"
   return "보통"
 }
 
