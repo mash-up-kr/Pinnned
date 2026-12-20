@@ -12,16 +12,43 @@ export interface ToastOptions {
   /** 좌측 아이콘 — alert(빨간 !, 에러) / alert-neutral(검정 !, 안내) / check(파란 ✓, 완료) / check-neutral(검정 ✓, 완료 안내). 기본 없음. */
   icon?: ToastIcon
   duration?: number
-  /**
-   * 위치 오버라이드. 위치 규칙(2차 UT 정리):
-   * - Case 1(하단 고정 요소 없음): 기본값 그대로 — 화면 최하단에서 34px 위
-   * - Case 2(하단 고정 버튼·탭바 등): 해당 요소 상단에서 16px 위 —
-   *   `bottom-[요소 bottom + 요소 높이 + 16px]`로 지정 (예: CTA 위 `bottom-[106px]`)
-   */
-  className?: string
 }
 
 const DEFAULT_DURATION_MS = 3000
+
+/** 하단 고정 요소와 토스트 사이 간격 (2차 UT 정책) */
+const ANCHOR_GAP_PX = 16
+
+/**
+ * 토스트의 bottom(px). 하단 고정 요소(버튼 영역·탭바)가 있으면 그 상단에서 16px 위, 없으면 기본 위치.
+ * 높이를 호출부가 적으면 화면에 버튼이 하나 늘 때마다 토스트가 버튼을 가린다 — 그래서 실제 요소를 잰다.
+ * 하단 고정 요소에는 `data-toast-anchor`를 붙인다.
+ */
+export function toastBottom({
+  edge,
+  fallback,
+}: {
+  /** bottom: 0에 해당하는 뷰포트 y — 데스크톱 폰 프레임에선 프레임 바닥 */
+  edge: number
+  fallback: number
+}): number {
+  let bottom = fallback
+  for (const el of document.querySelectorAll("[data-toast-anchor]")) {
+    const rect = el.getBoundingClientRect()
+    if (rect.height === 0) continue
+    const style = getComputedStyle(el)
+    const top = rect.top + (parseFloat(style.paddingTop) || 0)
+    // visibility: hidden은 곧 나타날 자리(랜딩 로그인 버튼)라 덮였는지 따지지 않고 비워 둔다
+    if (style.visibility !== "hidden") {
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, top + 1)
+      // 다른 화면(오버레이·시트)에 덮인 요소는 보이지 않으니 무시한다. 조상이 잡히는 건
+      // pointer-events: none이나 화면 전환 중이라 덮인 게 아니다
+      if (!hit || !(el.contains(hit) || hit.contains(el))) continue
+    }
+    bottom = Math.max(bottom, edge - top + ANCHOR_GAP_PX)
+  }
+  return bottom
+}
 
 /** icon-alert (24×24) — Figma 원본 path. 색은 호출부에서 지정 (danger/neutral). */
 function AlertIcon({ className }: { className: string }) {
@@ -62,11 +89,11 @@ interface ToastProps {
   message: string
   icon?: ToastIcon
   duration: number
-  className?: string
   onDismiss: () => void
 }
 
-function Toast({ message, icon, duration, className, onDismiss }: ToastProps) {
+function Toast({ message, icon, duration, onDismiss }: ToastProps) {
+  const ref = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     const timer = setTimeout(onDismiss, duration)
     return () => clearTimeout(timer)
@@ -75,16 +102,38 @@ function Toast({ message, icon, duration, className, onDismiss }: ToastProps) {
   // z-[60]이어도 화면 밖 형제인 하단 내비(z-10)에 가려진다 — 시트·모달처럼 포털로 밖에 붙인다
   const container = usePortalContainer()
 
+  // 떠 있는 동안 화면이 바뀌거나 버튼이 나타나도 맞춰 움직이도록 매 프레임 잰다 (3초 남짓, 대상 1~2개)
+  React.useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fallback = parseFloat(getComputedStyle(el).bottom) || 0
+    let bottom = fallback
+    let frame = 0
+    const place = () => {
+      const next = toastBottom({
+        edge: el.getBoundingClientRect().bottom + bottom,
+        fallback,
+      })
+      if (Math.abs(next - bottom) > 0.5) {
+        bottom = next
+        el.style.bottom = `${next}px`
+      }
+      frame = requestAnimationFrame(place)
+    }
+    place()
+    return () => cancelAnimationFrame(frame)
+  }, [container])
+
   return createPortal(
     <div
+      ref={ref}
       className={cn(
         // z-[60]: 모달/시트(z-50, body 끝 portal)가 열려 있어도 토스트가 항상 위에 보이도록
         // — 앱 내 최고 z는 50이라 토스트가 어떤 컴포넌트에도 가려지지 않는다.
-        // 하단 고정 요소가 없으면 safe-area 이상 띄운다. CTA 위 위치는 className으로 지정.
+        // 하단 고정 요소가 없으면 safe-area 이상 띄운다. 있으면 toastBottom이 그 위로 올린다.
         // inset-x-0 + flex 중앙 정렬: left-1/2 방식은 abspos shrink-to-fit 폭이 뷰포트
         // 절반으로 잡혀 긴 메시지가 절반 폭에서 잘린다. 클릭은 아래로 통과(pill은 표시 전용).
-        "pointer-events-none fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),34px)] z-[60] flex justify-center px-4",
-        className
+        "pointer-events-none fixed inset-x-0 bottom-[max(env(safe-area-inset-bottom),34px)] z-[60] flex justify-center px-4"
       )}
     >
       <div
@@ -130,7 +179,6 @@ function showNextToast() {
       message={next.message}
       icon={next.icon}
       duration={next.duration ?? DEFAULT_DURATION_MS}
-      className={next.className}
       onDismiss={() => {
         unmount()
         if (activeToast !== next) return

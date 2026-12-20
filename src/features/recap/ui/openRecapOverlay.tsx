@@ -53,7 +53,6 @@ async function exportRecapImage(
       message: translateInBrowser("이미지가 저장되었어요.", "Image saved."),
       icon: "check",
       // CTA(bottom 33 + 높이 56) 위 16px — 토스트 위치 규칙(2차 UT)
-      className: "bottom-[106px]",
     })
   } catch (error) {
     console.error("리캡 이미지 저장 실패", error)
@@ -63,7 +62,6 @@ async function exportRecapImage(
         "Couldn’t save the image. Please try again."
       ),
       icon: "alert",
-      className: "bottom-[106px]",
     })
   }
 }
@@ -340,7 +338,7 @@ function RecapOverlay({ unmount }: { unmount: () => void }) {
           </div>
         </div>
 
-        <div className="shrink-0 px-4">
+        <div data-toast-anchor className="shrink-0 px-4">
           {hasOverseasPhotos ? (
             <p className="pb-3 text-center text-b6 text-fg-neutral-subtle">
               {t(

@@ -13,7 +13,6 @@ import { showToast } from "@/shared/ui/toast"
 import { trackEvent } from "@/shared/api/analytics"
 import { USE_MOCK } from "@/shared/api/client"
 import { setTokens } from "@/shared/api/token-storage"
-import { landingToastClassName } from "@/shared/lib/landing-toast"
 import { MOCK_USER, fetchMe, useSessionStore } from "@/entities/user"
 import {
   AuthApiError,
@@ -309,7 +308,6 @@ export function SignupPage() {
                     "Your sign-up session expired. Please sign in again."
                   ),
             icon: "alert",
-            className: landingToastClassName(),
           })
           void router.navigate({ to: "/", replace: true })
           return
@@ -320,8 +318,6 @@ export function SignupPage() {
             "Couldn't create your account. Please try again."
           ),
           icon: "alert",
-          // 가입 CTA(bottom 34 + 높이 56) 위 16px
-          className: "bottom-[106px]",
         })
         return
       } finally {
@@ -438,7 +434,10 @@ export function SignupPage() {
         />
       </main>
 
-      <div className="px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="px-4 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         <ButtonCta
           disabled={!nickname.trim() || nicknameTooLong || submitting}
           aria-busy={submitting}

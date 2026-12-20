@@ -78,8 +78,6 @@ function MyProfileEditContent() {
           "Couldn't update your profile. Please try again."
         ),
         icon: "alert",
-        // 저장 CTA(bottom 34 + 높이 56) 위 16px — 토스트 위치 규칙(2차 UT)
-        className: "bottom-[106px]",
       })
       return
     } finally {
@@ -178,7 +176,10 @@ function MyProfileEditContent() {
         />
       </main>
 
-      <div className="w-full px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="w-full px-4 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         <ButtonCta
           disabled={!canSave || saving}
           aria-busy={saving}

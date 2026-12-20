@@ -8,8 +8,7 @@ import { translateInBrowser as t } from "@/shared/lib/locale-context"
 /** 복사가 거절되거나 미지원이면 수동으로 복사할 수 있게 원문을 제공한다. */
 export async function copyText(
   text: string,
-  successMessage: string,
-  toastClassName?: string
+  successMessage: string
 ): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
@@ -40,6 +39,5 @@ export async function copyText(
   showToast({
     message: successMessage,
     icon: "check",
-    className: toastClassName,
   })
 }
