@@ -12,7 +12,6 @@ import { openConfirm, openModal } from "@/shared/ui/modal"
 import { showToast } from "@/shared/ui/toast"
 import { USE_MOCK } from "@/shared/api/client"
 import { clearTokens, getRefreshToken } from "@/shared/api/token-storage"
-import { landingToastClassName } from "@/shared/lib/landing-toast"
 import {
   changeLocale,
   useLocale,
@@ -225,7 +224,6 @@ function MyPageContent() {
       message: t("로그아웃이 완료됐어요.", "You’re logged out."),
       // 검정 ✓ — 완료 안내 (Figma 3065-20961)
       icon: "check-neutral",
-      className: landingToastClassName(),
     })
   }
 
@@ -274,7 +272,6 @@ function MyPageContent() {
               ),
               // 검정 ✓ — 에러가 아닌 종료 안내 (Figma 3065-20990)
               icon: "check-neutral",
-              className: landingToastClassName(),
             })
           }}
         />

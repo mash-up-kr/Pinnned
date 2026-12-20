@@ -138,6 +138,13 @@
     --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* 앱(WebView)은 상태바 높이만큼 화면을 이미 내려 준다(pinnned-app App.tsx의 paddingTop).
+   최신 Android WebView는 그 안에서도 env(safe-area-inset-top)을 상태바 높이로 알려 줘서
+   그대로 쓰면 여백이 두 번 생긴다. data-in-app은 __root의 인라인 스크립트가 붙인다. */
+:root[data-in-app] {
+    --safe-top: 0px;
+}
+
 /* 프레임이 꺼진 구간에서는 프레임이 display:contents라 박스가 없는데 변수는 상속된다.
    조건 없이 덮어쓰면 실제 휴대폰 화면이 32px씩 줄어들므로 frame 변형 안에 가둔다.
    조건을 다시 적지 않고 변형을 재사용해야 게이트가 한 곳에서만 정의된다. */

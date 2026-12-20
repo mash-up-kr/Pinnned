@@ -13,7 +13,7 @@ import { showToast } from "@/shared/ui/toast"
 import { USE_MOCK, getGraphQLErrorCode } from "@/shared/api/client"
 import { RequireAuth } from "@/features/auth"
 import { InviteAppPrompt } from "@/features/invite-app-prompt"
-import { hasSeenMapTips, showToastWithMapTips } from "@/features/onboarding"
+import { showToastWithMapTips } from "@/features/onboarding"
 import {
   POT_CAPACITY,
   TicketCard,
@@ -45,16 +45,6 @@ const JOIN_CODE_MESSAGES: Partial<Record<string, readonly [string, string]>> = {
   PARTY_FULL: JOIN_ERROR_MESSAGES.full,
   RATE_LIMITED: ["잠시 후 다시 시도해 주세요", "Please try again in a moment"],
 }
-
-// 토스트 위치 규칙(2차 UT): 하단 고정 요소 상단에서 16px 위.
-// 코드 입력 화면 CTA(참여하기) 위 — CTA bottom 34 + 높이 56 + 16
-const CODE_TOAST_POSITION = "bottom-[106px]"
-
-// 지도 진입 후 뜨는 토스트 — 하단 내비 위 16px (내비 bottom 33 + 바 높이 77 + 16).
-// 첫 진입(지도 안내 오버레이가 내비를 덮음)은 Case 1이라 기본 위치(하단 34) (Figma 3065-19291 #10)
-const MAP_TOAST_POSITION = "bottom-[126px]"
-const mapToastClassName = (potId: string) =>
-  hasSeenMapTips(potId) ? MAP_TOAST_POSITION : undefined
 
 interface JoinPreview {
   name: string
@@ -152,7 +142,10 @@ function ConfirmStep({
           </ul>
         </TicketCard>
       </TicketPrintStage>
-      <div className="flex w-full gap-[10px] px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="flex w-full gap-[10px] px-4 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         <ButtonCta
           variant="secondary"
           className="w-[116px] shrink-0"
@@ -231,14 +224,12 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
 
   const showJoinedToast = (pot: TravelPot, memberCount: number) => {
     // [정책 #10] "OOO에 참여했어요 (n/6)" — 지도 진입 화면 위 3초 노출
-    const className = mapToastClassName(pot.id)
     showToastWithMapTips(pot.id, {
       message: t(
         `${pot.name}에 참여했어요 (${memberCount}/${POT_CAPACITY})`,
         `You joined ${pot.name} (${memberCount}/${POT_CAPACITY})`
       ),
       icon: "check",
-      ...(className ? { className } : {}),
     })
   }
 
@@ -251,7 +242,6 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
         ? t(message[0], message[1])
         : t("초대코드를 확인해 주세요", "Check your invite code"),
       icon: "alert",
-      className: CODE_TOAST_POSITION,
     })
   }
 
@@ -269,15 +259,8 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
       ),
       icon: "alert-neutral",
     } as const
-    if (myPot) {
-      const className = mapToastClassName(myPot.id)
-      showToastWithMapTips(myPot.id, {
-        ...options,
-        ...(className ? { className } : {}),
-      })
-    } else {
-      showToast({ ...options, className: MAP_TOAST_POSITION })
-    }
+    if (myPot) showToastWithMapTips(myPot.id, options)
+    else showToast(options)
   }
 
   // [정책 #3] 참여하기 — 코드 유효성 검사 후 확인 스텝으로 전환.
@@ -295,7 +278,6 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
         showToast({
           message: t(korean, english),
           icon: "alert",
-          className: CODE_TOAST_POSITION,
         })
         previewSubmitPendingRef.current = false
         setPreviewSubmitPending(false)
@@ -427,7 +409,10 @@ function PotJoinPageContent({ initialCode }: { initialCode?: string }) {
           className="mx-auto"
         />
       </main>
-      <div className="w-full px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="w-full px-4 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         {/* [정책 #3] 6자리 모두 입력 시 활성화, 에러 케이스 발견 시 비활성화 */}
         <ButtonCta
           disabled={

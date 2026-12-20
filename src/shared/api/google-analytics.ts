@@ -11,7 +11,7 @@ import { isProductionHost } from "@/shared/lib/production-host"
 const MEASUREMENT_ID = "G-0D3HZ92ZME"
 const SCRIPT_ID = "google-analytics"
 // udumeoli-app WebView가 User-Agent 끝에 붙이는 표시 (applicationNameForUserAgent)
-const APP_USER_AGENT_MARKER = "PinnnedApp"
+export const APP_USER_AGENT_MARKER = "PinnnedApp"
 
 type EventParams = Record<string, string | number | boolean | null>
 

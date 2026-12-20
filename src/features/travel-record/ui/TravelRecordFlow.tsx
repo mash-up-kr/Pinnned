@@ -157,7 +157,6 @@ export function TravelRecordFlow({
           `Only ${ALLOWED_PHOTO_LABEL} photos can be uploaded.`
         ),
         icon: "alert",
-        className: "bottom-[106px]",
       })
       return
     }
@@ -169,7 +168,6 @@ export function TravelRecordFlow({
           `Photos must be ${MAX_PHOTO_UPLOAD_MB} MB or smaller.`
         ),
         icon: "alert",
-        className: "bottom-[106px]",
       })
       return
     }
@@ -209,14 +207,12 @@ export function TravelRecordFlow({
       showToast({
         message: uploadErrorMessage(error, locale),
         icon: "alert",
-        className: "bottom-[106px]",
       })
       return
     }
     setColor(currentPotId, region, keyword.fill)
     closeFlow()
     onComplete?.()
-    // 플로우가 걷히고 지도 위에 뜬다 — 하단 내비 위 16px (내비 bottom 33 + 바 높이 77 + 16)
     showToast({
       message: isCollaboration
         ? t("업로드가 완료됐어요", "Upload complete")
@@ -225,7 +221,6 @@ export function TravelRecordFlow({
             `Trip to ${regionName} pinned!`
           ),
       icon: "check",
-      className: "bottom-[126px]",
     })
   }
 
@@ -364,7 +359,10 @@ export function TravelRecordFlow({
         onChange={handlePhotoUpload}
       />
 
-      <div className="pointer-events-auto relative shrink-0 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="pointer-events-auto relative shrink-0 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         <ButtonCta disabled={nextDisabled} onClick={handleNext}>
           {step === "keyword" ? t("다음", "Next") : t("확인", "OK")}
         </ButtonCta>

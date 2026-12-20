@@ -120,17 +120,14 @@ function MyFeedbackContent() {
           "Couldn't send your feedback. Please try again."
         ),
         icon: "alert",
-        // CTA(bottom 42 + 높이 56) 위 16px (Figma 4200-19512)
-        className: "bottom-[114px]",
       })
       return
     }
     await goMyPage()
-    // 파란 ✓ — 완료 (Figma 4200-19156). 마이페이지 하단 내비(바닥 34 + 바 75) 위 16px = 125
+    // 파란 ✓ — 완료 (Figma 4200-19156)
     showToast({
       message: t("소중한 의견 감사드립니다!", "Thanks for your feedback!"),
       icon: "check",
-      className: "bottom-[calc(max(env(safe-area-inset-bottom),34px)+91px)]",
     })
   }
 
@@ -219,7 +216,10 @@ function MyFeedbackContent() {
         </main>
 
         {/* CTA pt-12 · pb-8 + 홈 인디케이터 34 (Figma 4203-6486) */}
-        <div className="w-full px-4 pt-3 pb-[calc(max(env(safe-area-inset-bottom),34px)+8px)]">
+        <div
+          data-toast-anchor
+          className="w-full px-4 pt-3 pb-[calc(max(env(safe-area-inset-bottom),34px)+8px)]"
+        >
           <ButtonCta
             type="submit"
             disabled={!canSubmit(rating, content) || sending}

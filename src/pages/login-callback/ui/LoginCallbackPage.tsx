@@ -8,7 +8,6 @@ import { getPendingInviteCode } from "@/entities/travel-pot"
 import { fetchMe, useSessionStore } from "@/entities/user"
 import { exchangeLoginCode, setSignupToken } from "@/features/auth"
 import { trackEvent } from "@/shared/api/analytics"
-import { landingToastClassName } from "@/shared/lib/landing-toast"
 import {
   APP_LOGIN_MARKER,
   APP_LOGIN_SCHEME,
@@ -59,7 +58,7 @@ export function LoginCallbackPage() {
     ran.current = true
 
     const fail = (message: string) => {
-      showToast({ message, icon: "alert", className: landingToastClassName() })
+      showToast({ message, icon: "alert" })
       void router.navigate({ to: "/", replace: true })
     }
 
