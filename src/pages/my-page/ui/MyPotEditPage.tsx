@@ -464,7 +464,7 @@ function MyPotEditContent({ potId }: { potId: string }) {
           </div>
         </section>
 
-        <div className="mt-auto flex w-full flex-col pt-4">
+        <div data-toast-anchor className="mt-auto flex w-full flex-col pt-4">
           <ButtonCta onClick={handleShareInvite}>
             {t("초대 링크 공유하기", "Share invite link")}
           </ButtonCta>

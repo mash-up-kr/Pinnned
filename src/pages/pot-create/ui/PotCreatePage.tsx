@@ -52,17 +52,12 @@ function CreatedStep({
               "Couldn't share the invite. Please try again."
             ),
             icon: "alert",
-            className: "bottom-[106px]",
           })
         }
       }
       return
     }
-    await copyText(
-      link,
-      t("초대 링크가 복사됐어요", "Invite link copied"),
-      "bottom-[106px]"
-    )
+    await copyText(link, t("초대 링크가 복사됐어요", "Invite link copied"))
     trackInviteShared("copy_link", "pot_created")
   }
 
@@ -115,7 +110,10 @@ function CreatedStep({
           </p>
         </TicketCard>
       </TicketPrintStage>
-      <div className="flex w-full flex-col items-center gap-[25px] px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="flex w-full flex-col items-center gap-[25px] px-4 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         {/* 최대 인원 안내 — 첫 생성 후 상시 노출, 자동 사라짐 없음 (Figma 1374-173 #7-2) */}
         <Tooltip direction="bottom">
           {t(
@@ -211,8 +209,7 @@ export function PotCreatePage() {
         leaderName={currentUser?.nickname ?? t("나", "Me")}
         onClose={() => {
           goToMap()
-          // 새 팟은 지도 안내 오버레이가 먼저 뜨는 첫 진입이라 기본 위치(하단 34) (Figma 3065-19291 #10).
-          // 오버레이 등장에 맞춰 띄운다 — 먼저 뜨면 어색하다
+          // 새 팟은 지도 안내 오버레이가 먼저 뜬다 — 그 등장에 맞춰 띄운다 (먼저 뜨면 어색하다)
           showToastWithMapTips(created.id, {
             message: t(
               `${created.name}에 참여했어요 (1/${POT_CAPACITY})`,
@@ -256,7 +253,10 @@ export function PotCreatePage() {
             onChange={(e) => setName(e.target.value)}
           />
         </main>
-        <div className="w-full px-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+        <div
+          data-toast-anchor
+          className="w-full px-4 pb-[max(env(safe-area-inset-bottom),34px)]"
+        >
           <ButtonCta
             type="button"
             disabled={!name.trim() || isCreating}

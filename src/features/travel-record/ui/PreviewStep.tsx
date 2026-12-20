@@ -297,7 +297,10 @@ export function PreviewStep({
         ) : null}
       </div>
 
-      <div className="relative z-20 shrink-0 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),34px)]">
+      <div
+        data-toast-anchor
+        className="relative z-20 shrink-0 px-4 pt-6 pb-[max(env(safe-area-inset-bottom),34px)]"
+      >
         <ButtonCta disabled={pending} aria-busy={pending} onClick={onConfirm}>
           {pending
             ? t("기록 중...", "Saving…")

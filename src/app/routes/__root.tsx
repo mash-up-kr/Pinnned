@@ -8,6 +8,7 @@ import { DesktopGuide } from "@/widgets/desktop-guide"
 
 import { QueryProvider } from "@/shared/api/QueryProvider"
 import { AnalyticsRuntime } from "@/shared/api/analytics-runtime"
+import { APP_USER_AGENT_MARKER } from "@/shared/api/google-analytics"
 import { ErrorReporterRuntime } from "@/shared/api/error-reporter"
 import { PwaRuntime } from "@/shared/ui/pwa-runtime"
 import { AppBottomNavProvider } from "@/shared/ui/app-bottom-nav-context"
@@ -24,6 +25,9 @@ const CLARITY_SNIPPET = `(function(c,l,a,r,i,t,y){
     t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
     y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
 })(window, document, "clarity", "script", "xl5xvglqsb");`
+
+// 앱 안에서는 상단 안전 여백을 끈다(styles.css) — 첫 화면부터 적용되도록 그리기 전에 표시한다
+const IN_APP_SNIPPET = `if(navigator.userAgent.includes("${APP_USER_AGENT_MARKER}"))document.documentElement.dataset.inApp=""`
 
 export const Route = createRootRoute({
   loader: () => getLocale(),
@@ -99,7 +103,7 @@ export const Route = createRootRoute({
           href: "/apple-touch-icon.png",
         },
       ],
-      scripts: [{ children: CLARITY_SNIPPET }],
+      scripts: [{ children: IN_APP_SNIPPET }, { children: CLARITY_SNIPPET }],
     }
   },
   notFoundComponent: NotFoundPage,
@@ -124,7 +128,8 @@ function NotFoundPage() {
 function RootDocument({ children }: { children: React.ReactNode }) {
   const locale = Route.useLoaderData()
   return (
-    <html lang={locale}>
+    // data-in-app은 하이드레이션 전에 붙으므로 서버 HTML과 다를 수 있다
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

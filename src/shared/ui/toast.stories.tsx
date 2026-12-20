@@ -1,6 +1,7 @@
 import { OverlayProvider } from "overlay-kit"
 
 import { Button } from "./button"
+import { ButtonCta } from "./button-cta"
 import { showToast } from "./toast"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 
@@ -121,6 +122,20 @@ export const LongError: Story = {
     >
       긴 오류 안내
     </Button>
+  ),
+}
+
+/** 하단 고정 버튼(`data-toast-anchor`)이 있으면 그 상단에서 18px 위에 뜬다. */
+export const AboveBottomActions: Story = {
+  render: () => (
+    <div
+      data-toast-anchor
+      className="fixed inset-x-0 bottom-0 flex flex-col gap-3 px-4 pb-[34px]"
+    >
+      <ButtonCta onClick={() => showToast({ message: "버튼 위에 떠요" })}>
+        토스트 표시
+      </ButtonCta>
+    </div>
   ),
 }
 

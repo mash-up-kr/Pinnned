@@ -30,6 +30,7 @@ function BottomNav({
   const t = useTranslation()
   return (
     <nav
+      data-toast-anchor
       aria-label={t("주요 메뉴", "Main navigation")}
       className={cn(
         "relative mx-auto w-[310px] [view-transition-name:app-bottom-nav]",
