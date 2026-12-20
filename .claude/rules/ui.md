@@ -12,7 +12,7 @@ paths:
 - 가로: 컨테이너는 `w-full` + 시안의 좌우 패딩. 고정 px는 아이콘·버튼 높이 같은 내재 크기만. 비율이 중요한 이미지·지도·카드는 `aspect-[w/h]` + `w-full`. 나열은 `justify-between`/`flex-1`로 분배한다. `gap` + 고정폭 나열 금지.
 - 세로: 시안의 y 좌표를 `top-[Npx]`로 옮기지 않는다. 시안에서 "상단 블록 / 가변 영역 / 하단 고정"을 읽어 `flex-col` + `flex-1`/`justify-between`으로 배분한다. 높이에 따라 줄어야 하는 여백은 `clamp(min, calc(var(--app-vh) - Kpx), max)` (K = 812 − 시안값. 예: `features/recap/ui/openRecapOverlay.tsx`). 절대 위치는 오버레이·배지처럼 흐름 밖 요소에만.
 - 하단 고정 요소는 `pb-[max(env(safe-area-inset-bottom),Npx)]`, 상단은 `pt-[calc(var(--safe-top)+Npx)]` (`--safe-top` = `env(safe-area-inset-top)`, 데스크톱 프레임에선 가상 상태바 54px, 앱 WebView에선 0. `env(safe-area-inset-top)` 직접 사용 금지).
-- 화면 하단에 고정되는 버튼 영역·탭바에는 `data-toast-anchor`를 붙인다. 토스트가 그 요소를 재서 16px 위에 뜬다. 토스트 위치를 숫자로 적지 않는다 (D-009).
+- 화면 하단에 고정되는 버튼 영역·탭바에는 `data-toast-anchor`를 붙인다. 토스트가 그 요소를 재서 18px 위에 뜬다. 토스트 위치를 숫자로 적지 않는다 (D-009).
 - 타이포는 토큰(`text-h3`, `text-b7` 등)으로 px 고정. vw 스케일 금지. 색상은 토큰, 임의 hex 금지.
 - 상세 패턴과 체크리스트: [good-responsive](../skills/good-responsive/SKILL.md).
 

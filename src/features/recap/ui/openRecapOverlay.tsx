@@ -52,7 +52,6 @@ async function exportRecapImage(
     showToast({
       message: translateInBrowser("이미지가 저장되었어요.", "Image saved."),
       icon: "check",
-      // CTA(bottom 33 + 높이 56) 위 16px — 토스트 위치 규칙(2차 UT)
     })
   } catch (error) {
     console.error("리캡 이미지 저장 실패", error)

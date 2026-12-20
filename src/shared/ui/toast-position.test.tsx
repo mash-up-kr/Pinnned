@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
 import { toastBottom } from "./toast"
 
@@ -15,7 +15,7 @@ function addAnchor(top: number, style = "") {
   return el
 }
 
-const place = () => toastBottom({ edge: 800, fallback: 34 })
+const place = () => toastBottom({ edge: 800, fallback: 36 })
 
 describe("toastBottom", () => {
   afterEach(() => {
@@ -23,41 +23,49 @@ describe("toastBottom", () => {
   })
 
   it("하단 고정 요소가 없으면 기본 위치", () => {
-    expect(place()).toBe(34)
+    expect(place()).toBe(36)
   })
 
-  it("하단 고정 요소가 커지면 따라 올라가 항상 16px 위에 선다", () => {
+  it("하단 고정 요소가 커지면 따라 올라가 항상 18px 위에 선다", () => {
     const el = addAnchor(626)
-    document.elementFromPoint = () => el
-    expect(place()).toBe(800 - 626 + 16)
+    document.elementsFromPoint = () => [el]
+    expect(place()).toBe(800 - 626 + 18)
     el.getBoundingClientRect = () => new DOMRect(0, 580, 375, 220)
-    expect(place()).toBe(800 - 580 + 16)
+    expect(place()).toBe(800 - 580 + 18)
   })
 
   it("영역의 위쪽 여백은 빼고 보이는 내용 기준으로 잰다", () => {
     const el = addAnchor(600, "padding-top: 24px")
-    document.elementFromPoint = () => el
-    expect(place()).toBe(800 - 624 + 16)
+    document.elementsFromPoint = () => [el]
+    expect(place()).toBe(800 - 624 + 18)
   })
 
   it("다른 화면에 덮인 요소는 무시한다", () => {
-    addAnchor(600)
+    const el = addAnchor(600)
     const cover = document.createElement("div")
     document.body.append(cover)
-    document.elementFromPoint = () => cover
-    expect(place()).toBe(34)
+    document.elementsFromPoint = () => [cover, el]
+    expect(place()).toBe(36)
+  })
+
+  it("팝업의 딤에 덮인 버튼은 그대로 피한다", () => {
+    const el = addAnchor(600)
+    const dim = document.createElement("div")
+    dim.dataset.slot = "dialog-overlay"
+    document.elementsFromPoint = () => [dim, el]
+    expect(place()).toBe(800 - 600 + 18)
   })
 
   it("곧 나타날(visibility: hidden) 요소의 자리는 미리 비워 둔다", () => {
     addAnchor(600, "visibility: hidden")
-    document.elementFromPoint = vi.fn(() => null)
-    expect(place()).toBe(216)
+    document.elementsFromPoint = () => []
+    expect(place()).toBe(218)
   })
 
   it("화면 밖으로 밀려난 요소 때문에 기본 위치보다 내려가지 않는다", () => {
     const el = addAnchor(900)
-    document.elementFromPoint = () => el
-    expect(place()).toBe(34)
+    document.elementsFromPoint = () => [el]
+    expect(place()).toBe(36)
   })
 })
 

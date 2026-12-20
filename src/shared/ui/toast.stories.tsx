@@ -125,7 +125,7 @@ export const LongError: Story = {
   ),
 }
 
-/** 하단 고정 버튼(`data-toast-anchor`)이 있으면 그 상단에서 16px 위에 뜬다. */
+/** 하단 고정 버튼(`data-toast-anchor`)이 있으면 그 상단에서 18px 위에 뜬다. */
 export const AboveBottomActions: Story = {
   render: () => (
     <div
