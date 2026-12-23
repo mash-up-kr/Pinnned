@@ -9,6 +9,8 @@ Pinnned는 친구·연인·가족과 함께 다녀온 여행을 스티커와 사
 
 🔗 **https://www.pinnned.co.kr** (모바일 웹 · PWA)
 
+디자이너가 화면을 직접 고치는 방법은 [디자이너 안내](.claude/skills/design-fix/SETUP.md)에 있습니다.
+
 <br/>
 
 ## 왜 만들었나

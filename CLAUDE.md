@@ -19,6 +19,7 @@ TanStack Start(SSR) · React 19 · TS strict · Tailwind 4 · shadcn/ui · pnpm.
 
 ## Skills (`.claude/skills`)
 
+- `design/*` 브랜치이거나 디자이너의 화면 수정 요청이면 `/design-fix` 절차를 따른다.
 - 커밋·PR 요청은 자연어여도 반드시 `/commit` · `/pr` 절차를 따른다 (자동 트리거 불신).
 - TanStack Start/Router API가 불확실하면 `/tanstack-docs`.
 
