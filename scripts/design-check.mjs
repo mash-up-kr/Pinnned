@@ -13,7 +13,11 @@ const opt = (name, def) => {
   return i === -1 ? def : process.argv[i + 1]
 }
 const git = (...args) =>
-  execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 26 })
+  execFileSync("git", args, {
+    encoding: "utf8",
+    maxBuffer: 1 << 26,
+    stdio: ["ignore", "pipe", "pipe"], // 줄바꿈 경고가 판정 결과에 섞이지 않게
+  })
 
 try {
   const head = opt("head", null)
