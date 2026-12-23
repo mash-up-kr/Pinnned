@@ -1,0 +1,111 @@
+// 디자인 편집기(/design)가 화면 요소와 코드 위치를 잇도록 tsx에 data-ds 속성을 심는다.
+// `vite --mode design`에서만 쓰인다. 운영 빌드에는 들어가지 않는다.
+//
+// data-ds = "<src 기준 경로>:<클래스 문자열의 시작 위치>|<종류>|<클래스 문자열>"
+//   s  이 문자열이 요소의 스타일 전부
+//   c  cn("...", 조건)처럼 뒤에 다른 스타일이 더 붙음
+//   p  컴포넌트에 넘기는 className. 컴포넌트가 props를 펼치면 안쪽 요소의 data-ds를 덮어쓴다
+// 같은 상수를 쓰는 요소들은 위치가 같으므로 편집기에서 함께 바뀌는 한 묶음이 된다.
+import { relative } from "node:path"
+import ts from "typescript"
+
+// 편집기 자신과, 앱 화면을 감싸는 데스크톱 틀은 고칠 대상이 아니다
+const SKIP = /^(?:pages\/design-editor|widgets\/desktop-guide)\//
+
+const isText = (n) => n && ts.isStringLiteralLike(n)
+
+/** 파일 안의 `const xxxCls = "..."` 목록. 같은 이름이 둘이면 어느 쪽인지 모르므로 뺀다. */
+function classConstants(sf) {
+  const found = new Map()
+  const visit = (n) => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
+      const isConst = n.parent.flags & ts.NodeFlags.Const
+      const known = found.has(n.name.text)
+      found.set(
+        n.name.text,
+        isConst && !known && isText(n.initializer) ? n.initializer : null
+      )
+    }
+    // 함수 인자가 상수와 이름이 같을 수 있다
+    if (ts.isBindingElement(n) || ts.isParameter(n))
+      if (ts.isIdentifier(n.name)) found.set(n.name.text, null)
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return found
+}
+
+/** className 값에서 고칠 문자열을 찾는다. 확실하지 않으면 null (편집기에서 고를 수 없다). */
+function editable(initializer, constants) {
+  const literalOf = (e) =>
+    isText(e) ? e : e && ts.isIdentifier(e) ? constants.get(e.text) : null
+  if (isText(initializer)) return { literal: initializer, mixed: false }
+  const e =
+    initializer && ts.isJsxExpression(initializer) && initializer.expression
+  if (!e) return null
+  const isCn = ts.isCallExpression(e) && e.expression.getText() === "cn"
+  const literal = literalOf(isCn ? e.arguments[0] : e)
+  return literal ? { literal, mixed: isCn && e.arguments.length > 1 } : null
+}
+
+/** @param {string} source @param {string} path src 기준 경로 */
+export function annotate(source, path) {
+  // GitHub의 파일은 LF다. 위치를 그 기준으로 맞춘다.
+  const code = source.replace(/\r\n/g, "\n")
+  const sf = ts.createSourceFile(
+    path,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  )
+  const constants = classConstants(sf)
+  /** @type {Array<{ at: number, text: string }>} */
+  const inserts = []
+  const visit = (node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const attr = node.attributes.properties.find(
+        (a) => ts.isJsxAttribute(a) && a.name.getText() === "className"
+      )
+      const target = attr && editable(attr.initializer, constants)
+      if (target) {
+        const isHost = /^[a-z]/.test(node.tagName.getText())
+        const kind = !isHost ? "p" : target.mixed ? "c" : "s"
+        const id = `${path}:${target.literal.getStart()}`
+        // 태그 이름 바로 뒤에 넣어야 뒤따르는 {...props}가 덮어쓸 수 있다
+        inserts.push({
+          at: node.typeArguments
+            ? node.typeArguments.end + 1
+            : node.tagName.end,
+          text: ` data-ds={${JSON.stringify(`${id}|${kind}|${target.literal.text}`)}}`,
+        })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+
+  let out = code
+  for (const { at, text } of inserts.sort((a, b) => b.at - a.at))
+    out = out.slice(0, at) + text + out.slice(at)
+  return out
+}
+
+/** @returns {import("vite").Plugin} */
+export function designSource() {
+  let src = ""
+  return {
+    name: "pinnned-design-source",
+    enforce: "pre",
+    configResolved(config) {
+      src = `${config.root}/src`
+    },
+    transform(code, id) {
+      const [file, query = ""] = id.split("?")
+      if (!file.endsWith(".tsx") || /\b(?:raw|url)\b/.test(query)) return null
+      const path = relative(src, file).replaceAll("\\", "/")
+      if (path.startsWith("..") || SKIP.test(path)) return null
+      return { code: annotate(code, path), map: null }
+    },
+  }
+}

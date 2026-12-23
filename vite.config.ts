@@ -5,6 +5,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import viteTsConfigPaths from "vite-tsconfig-paths"
 import tailwindcss from "@tailwindcss/vite"
+import { designSource } from "./scripts/design-source.mjs"
 
 // vitest에서 tanstackStart가 React를 이중 로드해 컴포넌트 테스트가 깨진다(useEffect of null). 테스트는 라우터·서버 번들이 필요 없다.
 const isVitest = Boolean(process.env.VITEST)
@@ -45,6 +46,7 @@ const config = defineConfig(({ mode }) => {
       ),
     },
     plugins: [
+      ...(mode === "design" ? [designSource()] : []),
       devtools(),
       viteTsConfigPaths({
         projects: ["./tsconfig.json"],
