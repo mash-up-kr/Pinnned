@@ -29,6 +29,13 @@ const A = ({ on }) => (
     ).toEqual(["c:px-1", "p:w-full", "s:gap-2", "s:p-4", "s:p-4"])
   })
 
+  it("cva로 만든 버튼은 공통 스타일을 찾는다", () => {
+    expect(
+      marks(`const v = cva("p-4", { variants: {} })
+const A = (p) => <><button className={cn(v(p), p.className)} /><i className={v(p)} /><b className={other(p)} /></>`)
+    ).toEqual(["c:p-4", "c:p-4"])
+  })
+
   it("확실하지 않은 스타일은 건너뛴다", () => {
     expect(
       marks(`const cls = "p-4"

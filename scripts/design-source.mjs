@@ -3,7 +3,7 @@
 //
 // data-ds = "<src 기준 경로>:<클래스 문자열의 시작 위치>|<종류>|<클래스 문자열>"
 //   s  이 문자열이 요소의 스타일 전부
-//   c  cn("...", 조건)처럼 뒤에 다른 스타일이 더 붙음
+//   c  cn("...", 조건)이나 cva("...")처럼 뒤에 다른 스타일이 더 붙음
 //   p  컴포넌트에 넘기는 className. 컴포넌트가 props를 펼치면 안쪽 요소의 data-ds를 덮어쓴다
 // 같은 상수를 쓰는 요소들은 위치가 같으므로 편집기에서 함께 바뀌는 한 묶음이 된다.
 import { relative } from "node:path"
@@ -16,7 +16,10 @@ const SKIP = /^(?:pages\/design-editor|widgets\/desktop-guide)\//
 
 const isText = (n) => n && ts.isStringLiteralLike(n)
 
-/** 파일 안의 `const xxxCls = "..."` 목록. 같은 이름이 둘이면 어느 쪽인지 모르므로 뺀다. */
+const isCva = (n) =>
+  n && ts.isCallExpression(n) && n.expression.getText() === "cva"
+
+/** 파일 안의 `const xxxCls = "..."`와 `const xxxVariants = cva("...")` 목록. 같은 이름이 둘이면 어느 쪽인지 모르므로 뺀다. */
 function classConstants(sf) {
   const found = new Map()
   const visit = (n) => {
@@ -25,7 +28,9 @@ function classConstants(sf) {
       const known = found.has(n.name.text)
       found.set(
         n.name.text,
-        isConst && !known && isText(n.initializer) ? n.initializer : null
+        isConst && !known && (isText(n.initializer) || isCva(n.initializer))
+          ? n.initializer
+          : null
       )
     }
     // 함수 인자가 상수와 이름이 같을 수 있다
@@ -39,14 +44,26 @@ function classConstants(sf) {
 
 /** className 값에서 고칠 문자열을 찾는다. 확실하지 않으면 null (편집기에서 고를 수 없다). */
 function editable(initializer, constants) {
-  const literalOf = (e) =>
-    isText(e) ? e : e && ts.isIdentifier(e) ? constants.get(e.text) : null
+  const literalOf = (e) => {
+    const found = e && ts.isIdentifier(e) ? constants.get(e.text) : e
+    return isText(found) ? found : null
+  }
+  /** cva로 만든 버튼은 모든 종류가 함께 쓰는 첫 문자열만 고칠 수 있다 */
+  const baseOf = (e) => {
+    if (!e || !ts.isCallExpression(e) || !ts.isIdentifier(e.expression))
+      return null
+    const made = constants.get(e.expression.text)
+    return isCva(made) && isText(made.arguments[0]) ? made.arguments[0] : null
+  }
   if (isText(initializer)) return { literal: initializer, mixed: false }
   const e =
     initializer && ts.isJsxExpression(initializer) && initializer.expression
   if (!e) return null
   const isCn = ts.isCallExpression(e) && e.expression.getText() === "cn"
-  const literal = literalOf(isCn ? e.arguments[0] : e)
+  const first = isCn ? e.arguments[0] : e
+  const base = baseOf(first)
+  if (base) return { literal: base, mixed: true }
+  const literal = literalOf(first)
   return literal ? { literal, mixed: isCn && e.arguments.length > 1 } : null
 }
 
