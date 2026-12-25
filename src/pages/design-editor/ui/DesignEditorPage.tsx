@@ -2,37 +2,40 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
-import {
-  applyToClass,
-  isLength,
-  parseTarget,
-  previewCss,
-  selectorOf,
-} from "../model/edits"
+import { isLength, parseTarget, previewCss, selectorOf } from "../model/edits"
+import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
 import { record, redo, startHistory, undo } from "../model/history"
 import { parseTokens } from "../model/tokens"
-import { labelOf } from "../model/pr"
+import { describe, readLayers } from "../model/layers"
 import { takeSnapshot } from "./Comparison"
+import { ChangeList } from "./ChangeList"
 import { EditPanel } from "./EditPanel"
+import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
 import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
+import type { Layer } from "../model/layers"
+import type { PrForm } from "../model/pr"
 import { cn } from "@/shared/lib/utils"
 
 // 로그인한 사용자가 처음 만나는 화면. 여기서부터는 앱 안에서 직접 눌러 이동한다
 const START = "/map-google"
 
 const STORAGE_KEY = "design-editor-edits"
+const SCREEN_KEY = "design-editor-screen"
+/** 창보다 크면 줄여서 맞춘다. 숫자는 고른 배율 */
+const ZOOMS = ["fit", 0.5, 0.75, 1, 1.5, 2] as const
+const PICKING = "data-ds-picking"
 const HOVER = "data-ds-hover"
 const SELECTED = "data-ds-selected"
 const SAME = "data-ds-same"
 const HIDE_DEVTOOLS = `[data-testid="tanstack_devtools"]{display:none !important}`
-// 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다. 꺼진 버튼도 고를 수 있어야 한다
+// 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다. Edit에서는 꺼진 버튼과 지도 핀도 고를 수 있어야 한다
 const EDITOR_CSS = `${HIDE_DEVTOOLS}
 *{transition:none !important}
 html{scrollbar-width:none}
-:disabled{pointer-events:auto !important}
+[${PICKING}] :is(:disabled,gmp-advanced-marker,gmp-advanced-marker *){pointer-events:auto !important}
 [${HOVER}]{outline:1px solid #0d99ff !important;outline-offset:-1px}
 [${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
 [${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
@@ -73,24 +76,13 @@ function loadEdits(): Array<Edit> {
   }
 }
 
-function describe(el: Element): string {
-  const text = el.textContent.trim().replace(/\s+/g, " ")
-  const name = text.length > 14 ? `${text.slice(0, 14)}…` : text
-  if (/^(?:img|svg)$/i.test(el.tagName)) return "Image"
-  const type =
-    el.tagName === "BUTTON"
-      ? "Button"
-      : [...el.childNodes].some((n) => n.nodeType === 3)
-        ? "Text"
-        : "Frame"
-  return name ? `${type} · ${name}` : type
-}
-
 export function DesignEditorPage({ css }: { css: string }) {
   const tokens = React.useMemo(() => parseTokens(css), [css])
   const [startUrl] = React.useState(() => {
     seedSampleData()
-    return START
+    // 새로고침해도 보던 화면에서 이어간다
+    const last = sessionStorage.getItem(SCREEN_KEY)
+    return last?.startsWith("/") ? last : START
   })
   const [picking, setPicking] = React.useState(false)
   const [showBefore, setShowBefore] = React.useState(false)
@@ -104,12 +96,53 @@ export function DesignEditorPage({ css }: { css: string }) {
     const at = Date.now()
     setHistory((h) => record(h, update(h.now), at, key))
   }
+  const [form, setForm] = React.useState<PrForm>({
+    summary: "",
+    reason: "",
+    figma: false,
+  })
+  const [layers, setLayers] = React.useState<Array<Layer>>([])
+  /** Changes에서 눌러 찾아가는 레이어. 화면이 열리면 고른다 */
+  const wanted = React.useRef<Target | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
   /** 고친 요소마다 그때의 화면. 올리기 전 비교에 쓴다 */
   const [snapshots, setSnapshots] = React.useState<Record<string, Snapshot>>({})
   const [selected, setSelected] = React.useState<Element | null>(null)
 
   const frameRef = React.useRef<HTMLIFrameElement>(null)
+  const mainRef = React.useRef<HTMLElement>(null)
+  const [zoom, setZoom] = React.useState<(typeof ZOOMS)[number]>("fit")
+  const [fit, setFit] = React.useState(1)
+  const scale = zoom === "fit" ? fit : zoom
+  React.useEffect(() => {
+    const main = mainRef.current
+    if (!main) return
+    const observer = new ResizeObserver(([{ contentRect }]) =>
+      setFit(
+        Math.max(
+          0.3,
+          Math.min(
+            1,
+            contentRect.width / FRAME.width,
+            // 화면 위에 크기와 배율을 적는 줄
+            (contentRect.height - 28) / FRAME.height
+          )
+        )
+      )
+    )
+    observer.observe(main)
+    return () => observer.disconnect()
+  }, [])
+
+  React.useEffect(() => {
+    const save = () => {
+      const at = frameRef.current?.contentWindow?.location
+      if (at) sessionStorage.setItem(SCREEN_KEY, at.pathname + at.search)
+    }
+    window.addEventListener("pagehide", save)
+    return () => window.removeEventListener("pagehide", save)
+  }, [])
+
   const [sheets, setSheets] = React.useState<{
     editor: CSSStyleSheet
     preview: CSSStyleSheet
@@ -190,6 +223,54 @@ export function DesignEditorPage({ css }: { css: string }) {
     setSubmitting(true)
   }
 
+  const openEdit = (edit: Edit) => {
+    wanted.current = edit.target
+    setPicking(true)
+    const doc = frameRef.current?.contentDocument
+    const el = doc?.querySelector(selectorOf(edit.target))
+    // 이미 Edit이면 바로, 아니면 레이어를 읽은 뒤 고른다
+    if (el && picking) showWanted(doc)
+    else if (!el && edit.screen) openScreen(edit.screen)
+  }
+
+  const showWanted = React.useCallback(
+    (doc: Document | null | undefined) => {
+      const el =
+        wanted.current && doc?.querySelector(selectorOf(wanted.current))
+      if (!el) return
+      wanted.current = null
+      select(el)
+      el.scrollIntoView({ block: "center" })
+    },
+    [select]
+  )
+
+  // Edit에서만 레이어를 읽는다. 지도처럼 계속 바뀌는 화면은 잠잠해질 때 읽는다
+  React.useEffect(() => {
+    const doc = frameRef.current?.contentDocument
+    if (!sheets || !picking || !doc) return
+    let timer = 0
+    const read = () => {
+      timer = 0
+      setLayers(readLayers(doc))
+      showWanted(doc)
+    }
+    const observer = new MutationObserver(() => {
+      if (!timer) timer = window.setTimeout(read, 300)
+    })
+    observer.observe(doc.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["class", "style"],
+    })
+    timer = window.setTimeout(read)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+      setLayers([])
+    }
+  }, [sheets, picking, showWanted])
+
   const restart = () => {
     select(null)
     setSheets(null)
@@ -256,6 +337,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       clearHover()
       markOf(e)?.setAttribute(HOVER, "")
     }
+    doc.documentElement.setAttribute(PICKING, "")
     const blocked = ["pointerup", "mousedown", "mouseup", "click"]
     for (const type of blocked) win.addEventListener(type, block, true)
     win.addEventListener("pointerdown", onDown, true)
@@ -266,6 +348,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       win.removeEventListener("pointerdown", onDown, true)
       win.removeEventListener("pointerover", onOver, true)
       doc.documentElement.removeEventListener("mouseleave", clearHover)
+      doc.documentElement.removeAttribute(PICKING)
       clearHover()
       select(null)
     }
@@ -298,6 +381,7 @@ export function DesignEditorPage({ css }: { css: string }) {
           old?.label ?? describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : ""),
         values,
         before,
+        screen: old?.screen ?? el.ownerDocument.location.pathname,
       }
       const rest = prev.filter((e) => e !== old)
       if (Object.keys(values).length === 0) return rest
@@ -317,12 +401,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     }
   }
 
-  const textOf = (value: string | undefined) =>
-    value === undefined || value === "" ? "없음" : value
-  const changeCount = edits.reduce(
-    (n, e) => n + Object.keys(e.values).length,
-    0
-  )
+  const changeCount = edits.reduce((n, e) => n + groupChanges(e).length, 0)
   const segment = "h-6 flex-1 rounded-[5px] disabled:opacity-40"
 
   return createPortal(
@@ -371,7 +450,32 @@ export function DesignEditorPage({ css }: { css: string }) {
             Restart
           </button>
         </div>
-        <section className="min-h-0 flex-1 overflow-y-auto">
+        {picking && (
+          <section className="min-h-0 flex-1 overflow-y-auto border-b border-stroke-neutral-weak">
+            <h2 className="flex h-10 items-center px-4 font-semibold">
+              Layers
+            </h2>
+            <LayerList
+              layers={layers}
+              selected={selected}
+              onSelect={(el) => {
+                select(el)
+                el.scrollIntoView({ block: "nearest" })
+              }}
+              onHover={(el) => {
+                const doc = frameRef.current?.contentDocument
+                doc?.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
+                el?.setAttribute(HOVER, "")
+              }}
+            />
+          </section>
+        )}
+        <section
+          className={cn(
+            "overflow-y-auto",
+            picking ? "max-h-[40%] shrink-0" : "min-h-0 flex-1"
+          )}
+        >
           <div className="flex h-12 items-center justify-between px-4">
             <h2 className="font-semibold">Changes {changeCount}</h2>
             {changeCount > 0 && (
@@ -387,47 +491,22 @@ export function DesignEditorPage({ css }: { css: string }) {
               </button>
             )}
           </div>
-          <ul className="flex flex-col gap-3 px-4 pb-3">
-            {edits.map((edit) => (
-              <li
-                key={edit.target.id}
-                title={applyToClass(edit.target.cls, edit.values)}
-              >
-                <p className="truncate font-semibold">{edit.label}</p>
-                {(Object.keys(edit.values) as Array<Prop>).map((prop) => (
-                  <p
-                    key={prop}
-                    className="flex items-center gap-2 text-fg-neutral-solid"
-                  >
-                    <span className="min-w-0 flex-1">
-                      {labelOf(prop)} {textOf(edit.before[prop])} →{" "}
-                      <b className="font-semibold text-[#0d99ff]">
-                        {textOf(edit.values[prop])}
-                      </b>
-                    </span>
-                    <button
-                      type="button"
-                      className="shrink-0 hover:text-fg-neutral-bold"
-                      onClick={() =>
-                        setEdits((prev) =>
-                          prev.flatMap((e) => {
-                            if (e !== edit) return [e]
-                            const values = { ...e.values }
-                            delete values[prop]
-                            return Object.keys(values).length > 0
-                              ? [{ ...e, values }]
-                              : []
-                          })
-                        )
-                      }
-                    >
-                      Reset
-                    </button>
-                  </p>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <ChangeList
+            edits={edits}
+            onOpen={openEdit}
+            onReset={(edit, props) =>
+              setEdits((prev) =>
+                prev.flatMap((e) => {
+                  if (e !== edit) return [e]
+                  const values = { ...e.values }
+                  for (const prop of props) delete values[prop]
+                  return Object.keys(values).length > 0
+                    ? [{ ...e, values }]
+                    : []
+                })
+              )
+            }
+          />
         </section>
         <div className="border-t border-stroke-neutral-weak p-3">
           <button
@@ -441,19 +520,44 @@ export function DesignEditorPage({ css }: { css: string }) {
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 overflow-auto p-5">
+      <main ref={mainRef} className="flex min-w-0 flex-1 overflow-auto p-5">
         <div className="m-auto shrink-0">
-          <p className="pb-1 text-fg-neutral-solid">
-            {FRAME.width} × {FRAME.height}
-          </p>
-          <iframe
-            ref={frameRef}
-            src={startUrl}
-            title="고칠 화면"
-            style={FRAME}
-            className="block bg-bg-neutral-weak"
-            onLoad={handleLoad}
-          />
+          <div className="flex h-7 items-center justify-between text-fg-neutral-solid">
+            <span>
+              {FRAME.width} × {FRAME.height}
+            </span>
+            <select
+              aria-label="Zoom"
+              className="h-6 rounded-[5px] bg-transparent hover:bg-bg-neutral-weak"
+              value={zoom}
+              onChange={(e) =>
+                setZoom(
+                  ZOOMS.find((z) => String(z) === e.target.value) ?? "fit"
+                )
+              }
+            >
+              {ZOOMS.map((z) => (
+                <option key={z} value={z}>
+                  {z === "fit"
+                    ? `Fit · ${Math.round(fit * 100)}%`
+                    : `${z * 100}%`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div
+            className="overflow-hidden"
+            style={{ width: FRAME.width * scale, height: FRAME.height * scale }}
+          >
+            <iframe
+              ref={frameRef}
+              src={startUrl}
+              title="고칠 화면"
+              style={{ ...FRAME, transform: `scale(${scale})` }}
+              className="block max-w-none origin-top-left bg-bg-neutral-weak"
+              onLoad={handleLoad}
+            />
+          </div>
         </div>
       </main>
 
@@ -518,6 +622,8 @@ export function DesignEditorPage({ css }: { css: string }) {
           edits={edits}
           tokens={tokens}
           snapshots={snapshots}
+          form={form}
+          onFormChange={setForm}
           onOpenScreen={openScreen}
           onClose={() => setSubmitting(false)}
         />

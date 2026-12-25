@@ -53,6 +53,8 @@ export interface Edit {
   label: string
   values: Values
   before: Values
+  /** 고친 화면의 주소. 목록에서 눌러 돌아갈 때 쓴다 */
+  screen?: string
 }
 
 export function parseTarget(mark: string): Target {

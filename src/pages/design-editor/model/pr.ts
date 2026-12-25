@@ -1,5 +1,6 @@
-import { LENGTHS, TOKENS, applyToClass, isLength } from "./edits"
-import type { Edit, Prop } from "./edits"
+import { groupChanges } from "./changes"
+import { applyToClass } from "./edits"
+import type { Edit } from "./edits"
 
 export interface AppScreen {
   name: string
@@ -28,18 +29,11 @@ export interface PrForm {
   figma: boolean
 }
 
-export const labelOf = (prop: Prop): string =>
-  isLength(prop) ? LENGTHS[prop].label : TOKENS[prop].label
-
 export const pathOf = (edit: Pick<Edit, "target">): string =>
   edit.target.id.slice(0, edit.target.id.lastIndexOf(":"))
 
-export function changesOf({ values, before }: Edit): Array<string> {
-  return (Object.keys(values) as Array<Prop>).map(
-    (prop) =>
-      `${labelOf(prop)} ${before[prop] || "없음"} → ${values[prop] ?? ""}`
-  )
-}
+export const changesOf = (edit: Edit): Array<string> =>
+  groupChanges(edit).map(({ label, from, to }) => `${label} ${from} → ${to}`)
 
 async function read<T>(res: Response): Promise<T> {
   const data = await res.json()

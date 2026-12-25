@@ -133,21 +133,21 @@ export function PrDialog({
   edits,
   tokens,
   snapshots,
+  form,
+  onFormChange: setForm,
   onOpenScreen,
   onClose,
 }: {
   edits: Array<Edit>
   tokens: DesignTokens
   snapshots: Record<string, Snapshot>
+  /** 창을 닫았다 열어도 쓰던 설명이 남도록 바깥에서 들고 있다 */
+  form: PrForm
+  onFormChange: (form: PrForm) => void
   onOpenScreen: (path: string) => void
   onClose: () => void
 }) {
   const [step, setStep] = React.useState(0)
-  const [form, setForm] = React.useState<PrForm>({
-    summary: "",
-    reason: "",
-    figma: false,
-  })
   const [preview, setPreview] = React.useState<PrPreview | null>(null)
   const [error, setError] = React.useState("")
   /** 고친 뒤 깨진 곳. 다 재기 전에는 null */
