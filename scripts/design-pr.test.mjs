@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest"
+
+import { applyEdits, screensUsing } from "./design-pr.mjs"
+
+describe("applyEdits", () => {
+  const code = `<div className="p-4 flex"><b className="p-4 flex" /></div>`
+  const [first, second] = [...code.matchAll(/"p-4/g)].map((m) => m.index)
+
+  it("가리킨 위치의 스타일만 바꾼다", () => {
+    expect(
+      applyEdits(code, [{ at: second, from: "p-4 flex", to: "flex p-[5px]" }])
+    ).toBe(`<div className="p-4 flex"><b className="flex p-[5px]" /></div>`)
+  })
+  it("한 파일의 여러 곳을 함께 바꾼다", () => {
+    expect(
+      applyEdits(code, [
+        { at: first, from: "p-4 flex", to: "flex p-10" },
+        { at: second, from: "p-4 flex", to: "flex -mt-2" },
+      ])
+    ).toBe(`<div className="flex p-10"><b className="flex -mt-2" /></div>`)
+  })
+  it("코드가 바뀌어 위치가 어긋나면 멈춘다", () => {
+    expect(() =>
+      applyEdits(code, [{ at: first + 1, from: "p-4 flex", to: "flex" }])
+    ).toThrow()
+  })
+  it("코드를 끼워 넣을 수 없다", () => {
+    expect(() =>
+      applyEdits(code, [
+        { at: first, from: "p-4 flex", to: 'p-4" onClick={x}' },
+      ])
+    ).toThrow()
+  })
+})
+
+it("부품을 쓰는 화면을 거슬러 찾는다", () => {
+  const sources = {
+    "shared/ui/button.tsx": "",
+    "features/a/ui/A.tsx": `import { Button } from "@/shared/ui/button"`,
+    "pages/my-page/ui/MyPage.tsx": `import { A } from "../../../features/a/ui/A"`,
+    "app/routes/my-page.tsx": `import { MyPage } from "@/pages/my-page/ui/MyPage"`,
+    "app/routes/pot-join.tsx": `const P = lazy(() => import("@/shared/ui/button"))`,
+    "app/routes/signup.tsx": `import x from "react"`,
+  }
+  const names = screensUsing("shared/ui/button.tsx", sources).map((s) => s.name)
+  expect(names.sort()).toEqual(["마이페이지", "여행팟 참여"])
+})

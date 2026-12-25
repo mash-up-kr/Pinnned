@@ -9,6 +9,8 @@
 import { relative } from "node:path"
 import ts from "typescript"
 
+import { previewPr, screensFor } from "./design-pr.mjs"
+
 // 편집기 자신과, 앱 화면을 감싸는 데스크톱 틀은 고칠 대상이 아니다
 const SKIP = /^(?:pages\/design-editor|widgets\/desktop-guide)\//
 
@@ -99,6 +101,28 @@ export function designSource() {
     enforce: "pre",
     configResolved(config) {
       src = `${config.root}/src`
+    },
+    // 편집기가 쓰는 주소. 읽고 계산만 하며 코드나 GitHub를 바꾸지 않는다
+    configureServer(server) {
+      server.middlewares.use("/__design", async (req, res) => {
+        const reply = (status, data) => {
+          res.statusCode = status
+          res.setHeader("Content-Type", "application/json; charset=utf-8")
+          res.end(JSON.stringify(data))
+        }
+        try {
+          const url = new URL(req.url ?? "/", "http://localhost")
+          if (url.pathname === "/screens")
+            return reply(200, screensFor(src, url.searchParams.get("path")))
+          if (url.pathname !== "/pr" || req.method !== "POST")
+            return reply(404, { message: "없는 주소" })
+          let body = ""
+          for await (const chunk of req) body += chunk
+          reply(200, await previewPr(src, JSON.parse(body)))
+        } catch (e) {
+          reply(400, { message: e instanceof Error ? e.message : String(e) })
+        }
+      })
     },
     transform(code, id) {
       const [file, query = ""] = id.split("?")
