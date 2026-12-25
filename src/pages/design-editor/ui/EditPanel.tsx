@@ -2,7 +2,10 @@ import * as React from "react"
 import { Component, Plus } from "lucide-react"
 
 import { LENGTHS, TOKENS, classFor, isOverridden } from "../model/edits"
+import { fetchScreens, pathOf } from "../model/pr"
 import { NumberField } from "./NumberField"
+import { ScreenList } from "./PrDialog"
+import type { AppScreen } from "../model/pr"
 import type {
   LengthProp,
   Prop,
@@ -156,6 +159,7 @@ export function EditPanel({
   values,
   readOriginal,
   onSelectParent,
+  onOpenScreen,
   onChange,
 }: {
   element: Element
@@ -166,6 +170,7 @@ export function EditPanel({
   values: Values
   readOriginal: <T>(read: () => T) => T
   onSelectParent: () => void
+  onOpenScreen: (path: string) => void
   onChange: (next: Values, original: Values) => void
 }) {
   const [original] = React.useState(() =>
@@ -181,6 +186,18 @@ export function EditPanel({
   })
   const [openPicker, setOpenPicker] = React.useState<ColorProp | null>(null)
   const { w, h } = useSize(element)
+  const path = pathOf({ target })
+  const [screens, setScreens] = React.useState<Array<AppScreen>>([])
+  React.useEffect(() => {
+    let stale = false
+    fetchScreens(path)
+      .then((found) => !stale && setScreens(found))
+      // 목록을 못 받아도 고치는 데는 지장이 없다. 올리기 단계에서 다시 확인한다
+      .catch(() => undefined)
+    return () => {
+      stale = true
+    }
+  }, [path])
 
   const now = { ...original, ...values }
   const classList = [...element.classList]
@@ -200,7 +217,7 @@ export function EditPanel({
     )
   const isFlex = /flex|grid/.test(display)
   const isShared = target.id.startsWith("shared/")
-  const isPage = target.id.startsWith("pages/")
+  const isWide = screens.length > 1
   const textStyle = tokens.texts.find((t) => t.name === now.text)
 
   const number = (
@@ -375,19 +392,22 @@ export function EditPanel({
           Select parent
         </button>
       </div>
-      {(sameCount > 1 || !isPage) && (
+      {(sameCount > 1 || isWide || isShared) && (
         <div className="mx-4 mb-3 flex gap-2 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
           <Component className="mt-0.5 size-3.5 shrink-0" />
           <div>
             {sameCount > 1 && (
               <p>같은 스타일을 쓰는 레이어 {sameCount}개가 함께 바뀌어요.</p>
             )}
-            {!isPage && (
-              <p>
-                Component라서 다른 화면에서도 함께 바뀌어요.
-                {isShared && " FE 확인이 필요해요."}
-              </p>
+            {isWide && (
+              <>
+                <p className="py-1">
+                  화면 {screens.length}개에서 쓰는 스타일이에요.
+                </p>
+                <ScreenList screens={screens} onOpen={onOpenScreen} />
+              </>
             )}
+            {isShared && <p className="pt-1">FE 확인이 필요해요.</p>}
           </div>
         </div>
       )}

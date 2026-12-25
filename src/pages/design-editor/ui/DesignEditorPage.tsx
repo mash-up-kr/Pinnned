@@ -3,16 +3,17 @@ import { createPortal } from "react-dom"
 import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
 import {
-  LENGTHS,
-  TOKENS,
   applyToClass,
-  isLength,
   parseTarget,
   previewCss,
   selectorOf,
 } from "../model/edits"
 import { parseTokens } from "../model/tokens"
+import { labelOf } from "../model/pr"
+import { takeSnapshot } from "./Comparison"
 import { EditPanel } from "./EditPanel"
+import { PrDialog } from "./PrDialog"
+import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
 import { cn } from "@/shared/lib/utils"
 
@@ -92,6 +93,9 @@ export function DesignEditorPage({ css }: { css: string }) {
   const [picking, setPicking] = React.useState(false)
   const [showBefore, setShowBefore] = React.useState(false)
   const [edits, setEdits] = React.useState(loadEdits)
+  const [submitting, setSubmitting] = React.useState(false)
+  /** 고친 요소마다 그때의 화면. 올리기 전 비교에 쓴다 */
+  const [snapshots, setSnapshots] = React.useState<Record<string, Snapshot>>({})
   const [selected, setSelected] = React.useState<Element | null>(null)
 
   const frameRef = React.useRef<HTMLIFrameElement>(null)
@@ -149,6 +153,31 @@ export function DesignEditorPage({ css }: { css: string }) {
     })
     return () => observer.disconnect()
   }, [selected, select])
+
+  const openScreen = (path: string) => {
+    select(null)
+    setSheets(null)
+    setSubmitting(false)
+    setShowBefore(false)
+    frameRef.current?.contentWindow?.location.assign(path)
+  }
+
+  /** 새로고침으로 사라진 비교 화면은 지금 보이는 화면에서 다시 뜬다. */
+  const submit = () => {
+    const doc = frameRef.current?.contentDocument
+    const found = edits.filter(
+      ({ target: t }) =>
+        !(t.id in snapshots) && doc?.querySelector(selectorOf(t))
+    )
+    if (doc && found.length > 0) {
+      const now = takeSnapshot(doc)
+      setSnapshots({
+        ...snapshots,
+        ...Object.fromEntries(found.map((e) => [e.target.id, now])),
+      })
+    }
+    setSubmitting(true)
+  }
 
   const restart = () => {
     select(null)
@@ -222,7 +251,10 @@ export function DesignEditorPage({ css }: { css: string }) {
   )
   const isSame = (a: Target, b: Target) => a.id === b.id && a.cls === b.cls
 
-  const change = (el: Element, on: Target, next: Values, original: Values) =>
+  const change = (el: Element, on: Target, next: Values, original: Values) => {
+    const same = el.ownerDocument.querySelectorAll(selectorOf(on)).length
+    if (!(on.id in snapshots))
+      setSnapshots({ ...snapshots, [on.id]: takeSnapshot(el.ownerDocument) })
     setEdits((prev) => {
       const old = prev.find((e) => isSame(e.target, on))
       const before = { ...original, ...old?.before }
@@ -232,7 +264,8 @@ export function DesignEditorPage({ css }: { css: string }) {
         if (values[prop] === before[prop]) delete values[prop]
       const edit = {
         target: on,
-        label: old?.label ?? describe(el),
+        label:
+          old?.label ?? describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : ""),
         values,
         before,
       }
@@ -240,6 +273,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       if (Object.keys(values).length === 0) return rest
       return old ? prev.map((e) => (e === old ? edit : e)) : [...prev, edit]
     })
+  }
 
   /** 미리보기를 잠깐 끄고 원래 값을 읽는다. */
   const readOriginal = <T,>(read: () => T): T => {
@@ -274,7 +308,7 @@ export function DesignEditorPage({ css }: { css: string }) {
               [false, "Preview", Play, "앱을 실제처럼 눌러 이동하기 (P)"],
               [
                 true,
-                "Move",
+                "Edit",
                 MousePointer2,
                 "지금 화면에서 고칠 레이어 선택 (V)",
               ],
@@ -335,10 +369,7 @@ export function DesignEditorPage({ css }: { css: string }) {
                     className="flex items-center gap-2 text-fg-neutral-solid"
                   >
                     <span className="min-w-0 flex-1">
-                      {isLength(prop)
-                        ? LENGTHS[prop].label
-                        : TOKENS[prop].label}{" "}
-                      {textOf(edit.before[prop])} →{" "}
+                      {labelOf(prop)} {textOf(edit.before[prop])} →{" "}
                       <b className="font-semibold text-[#0d99ff]">
                         {textOf(edit.values[prop])}
                       </b>
@@ -367,6 +398,16 @@ export function DesignEditorPage({ css }: { css: string }) {
             ))}
           </ul>
         </section>
+        <div className="border-t border-stroke-neutral-weak p-3">
+          <button
+            type="button"
+            disabled={changeCount === 0}
+            className="h-8 w-full rounded-lg bg-[#0d99ff] font-semibold text-white disabled:opacity-40"
+            onClick={submit}
+          >
+            올리기
+          </button>
+        </div>
       </aside>
 
       <main className="flex min-w-0 flex-1 overflow-auto p-5">
@@ -422,6 +463,7 @@ export function DesignEditorPage({ css }: { css: string }) {
               tokens={tokens}
               values={edits.find((e) => isSame(e.target, target))?.values ?? {}}
               readOriginal={readOriginal}
+              onOpenScreen={openScreen}
               onSelectParent={() => {
                 const parent = selected.parentElement?.closest("[data-ds]")
                 if (parent) select(parent)
@@ -435,11 +477,20 @@ export function DesignEditorPage({ css }: { css: string }) {
             <p className="p-4 text-fg-neutral-solid">
               {picking
                 ? "고칠 레이어를 화면에서 선택해 주세요."
-                : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Move(V)를 눌러 레이어를 선택해 주세요."}
+                : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
             </p>
           )}
         </div>
       </aside>
+      {submitting && (
+        <PrDialog
+          edits={edits}
+          tokens={tokens}
+          snapshots={snapshots}
+          onOpenScreen={openScreen}
+          onClose={() => setSubmitting(false)}
+        />
+      )}
     </div>,
     document.body
   )
