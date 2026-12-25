@@ -37,7 +37,7 @@ const SCREENS = {
   "i.$code": { name: "초대 링크" },
   "login.callback": { name: "로그인 처리" },
   "login.app-start": { name: "앱 로그인" },
-  __root: { name: "모든 화면 (앱 공통 틀)" },
+  __root: { name: "앱 공통 (보이는 모든 화면)", everywhere: true },
 }
 
 const lf = (text) => text.replace(/\r\n/g, "\n")
@@ -118,7 +118,7 @@ function diffOf(before, after) {
   }
 }
 
-function bodyOf({ edits, screens, verdict, summary, reason, figma }) {
+function bodyOf({ edits, screens, reasons, summary, reason, figma }) {
   return [
     "## 📝 작업 내용",
     "",
@@ -142,7 +142,8 @@ function bodyOf({ edits, screens, verdict, summary, reason, figma }) {
     "## 💬 추가 설명",
     "",
     ...(reason ? [`- 이유: ${reason}`] : []),
-    `- 자동 검사: ${verdict === "pass" ? "스타일 값만 바뀜" : "FE 확인 필요"}`,
+    `- 자동 검사: ${reasons.length === 0 ? "스타일 값만 바뀜" : "FE 확인 필요"}`,
+    ...reasons.map((r) => `  - ${r}`),
     `- Figma: ${figma ? "반영됨" : "아직 반영 안 됨"}`,
     "- 디자인 편집기로 만든 PR",
     "",
@@ -167,8 +168,32 @@ function readSources(src) {
 
 export const screensFor = (src, path) => screensUsing(path, readSources(src))
 
-/** @param {string} src src 폴더의 절대 경로 */
-export async function previewPr(src, { edits, summary, reason, figma }) {
+/** 코드 검사에 화면 검사를 더한다. 깨지거나 앱 전체에 퍼지면 안전하다고 하지 않는다. */
+export function verdictOf({ verdict, findings }, screens, warnings) {
+  const everywhere = Object.values(screens)
+    .flat()
+    .some((s) => s.everywhere)
+  const reasons = [
+    ...new Set([
+      ...warnings,
+      ...(everywhere ? ["앱 여러 화면에 함께 나오는 공통 요소"] : []),
+      ...findings.map((f) => f.reason),
+    ]),
+  ]
+  return {
+    verdict: verdict === "pass" && reasons.length > 0 ? "review" : verdict,
+    reasons,
+  }
+}
+
+/**
+ * @param {string} src src 폴더의 절대 경로
+ * @param request warnings: 편집기가 화면을 재서 찾은 깨진 곳
+ */
+export async function previewPr(
+  src,
+  { edits, summary, reason, figma, warnings = [] }
+) {
   const sources = readSources(src)
   const paths = [...new Set(edits.map((e) => e.path))]
   const files = []
@@ -195,7 +220,7 @@ export async function previewPr(src, { edits, summary, reason, figma }) {
   const lines = files
     .flatMap((f) => f.diff)
     .filter((l) => l.startsWith("+")).length
-  const { verdict, findings } = judge({
+  const checked = judge({
     files,
     lines,
     css: readFileSync(`${src}/app/styles.css`, "utf8"),
@@ -203,15 +228,16 @@ export async function previewPr(src, { edits, summary, reason, figma }) {
   const screens = Object.fromEntries(
     paths.map((p) => [p, screensUsing(p, sources)])
   )
+  const { verdict, reasons } = verdictOf(checked, screens, warnings)
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "")
   const area = paths[0].split("/")[1] ?? "ui"
   return {
     title: `style: ${summary}`,
     branch: `design/${date}-${area}`,
     base: "dev",
-    body: bodyOf({ edits, screens, verdict, summary, reason, figma }),
+    body: bodyOf({ edits, screens, reasons, summary, reason, figma }),
     verdict,
-    reasons: [...new Set(findings.map((f) => f.reason))],
+    reasons,
     screens,
     files: files.map(({ path, diff }) => ({ path, diff })),
   }

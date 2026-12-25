@@ -5,6 +5,8 @@ export interface AppScreen {
   name: string
   /** 편집기에서 바로 열 수 있는 주소. 없으면 앱에서 직접 들어가야 한다 */
   open?: string
+  /** 앱 공통 틀에 있어 화면을 하나씩 꼽을 수 없다 */
+  everywhere?: boolean
 }
 
 /** scripts/design-pr.mjs의 previewPr 결과 */
@@ -52,13 +54,15 @@ export const fetchScreens = (path: string): Promise<Array<AppScreen>> =>
 
 export const fetchPreview = (
   edits: Array<Edit>,
-  form: PrForm
+  form: PrForm,
+  warnings: Array<string>
 ): Promise<PrPreview> =>
   fetch("/__design/pr", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       ...form,
+      warnings,
       summary: form.summary.trim(),
       reason: form.reason.trim(),
       edits: edits.map((edit) => ({

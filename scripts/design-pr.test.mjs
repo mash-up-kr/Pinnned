@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { applyEdits, screensUsing } from "./design-pr.mjs"
+import { applyEdits, screensUsing, verdictOf } from "./design-pr.mjs"
 
 describe("applyEdits", () => {
   const code = `<div className="p-4 flex"><b className="p-4 flex" /></div>`
@@ -44,4 +44,18 @@ it("부품을 쓰는 화면을 거슬러 찾는다", () => {
   }
   const names = screensUsing("shared/ui/button.tsx", sources).map((s) => s.name)
   expect(names.sort()).toEqual(["마이페이지", "여행팟 참여"])
+})
+
+it("화면이 깨지거나 앱 전체에 퍼지면 안전하다고 하지 않는다", () => {
+  const safe = { verdict: "pass", findings: [] }
+  const page = { "pages/a.tsx": [{ name: "마이페이지" }] }
+  const nav = { "widgets/nav.tsx": screensUsing("app/routes/__root.tsx", {}) }
+  expect(verdictOf(safe, page, []).verdict).toBe("pass")
+  expect(verdictOf(safe, nav, []).verdict).toBe("review")
+  expect(verdictOf(safe, page, ["글자가 잘려요"])).toEqual({
+    verdict: "review",
+    reasons: ["글자가 잘려요"],
+  })
+  const over = { verdict: "blocked", findings: [{ reason: "범위 초과" }] }
+  expect(verdictOf(over, page, ["글자가 잘려요"]).verdict).toBe("blocked")
 })

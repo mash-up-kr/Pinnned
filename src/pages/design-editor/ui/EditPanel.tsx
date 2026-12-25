@@ -217,7 +217,9 @@ export function EditPanel({
     )
   const isFlex = /flex|grid/.test(display)
   const isShared = target.id.startsWith("shared/")
-  const isWide = screens.length > 1
+  const everywhere = screens.some((s) => s.everywhere)
+  const named = screens.filter((s) => !s.everywhere)
+  const isWide = screens.length > 1 && named.length > 0
   const textStyle = tokens.texts.find((t) => t.name === now.text)
 
   const number = (
@@ -392,7 +394,7 @@ export function EditPanel({
           Select parent
         </button>
       </div>
-      {(sameCount > 1 || isWide || isShared) && (
+      {(sameCount > 1 || everywhere || isWide || isShared) && (
         <div className="mx-4 mb-3 flex gap-2 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
           <Component className="mt-0.5 size-3.5 shrink-0" />
           <div>
@@ -402,12 +404,19 @@ export function EditPanel({
             {isWide && (
               <>
                 <p className="py-1">
-                  화면 {screens.length}개에서 쓰는 스타일이에요.
+                  화면 {named.length}개에서 쓰는 스타일이에요.
                 </p>
-                <ScreenList screens={screens} onOpen={onOpenScreen} />
+                <ScreenList screens={named} onOpen={onOpenScreen} />
               </>
             )}
-            {isShared && <p className="pt-1">FE 확인이 필요해요.</p>}
+            {everywhere && (
+              <p>
+                앱 공통 요소예요. 이 요소가 보이는 모든 화면에서 함께 바뀌어요.
+              </p>
+            )}
+            {(isShared || everywhere) && (
+              <p className="pt-1">FE 확인이 필요해요.</p>
+            )}
           </div>
         </div>
       )}

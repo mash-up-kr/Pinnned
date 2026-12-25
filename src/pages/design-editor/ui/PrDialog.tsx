@@ -2,7 +2,7 @@ import * as React from "react"
 import { Check, GitPullRequest, TriangleAlert, X } from "lucide-react"
 
 import { changesOf, fetchPreview, pathOf } from "../model/pr"
-import { Comparison } from "./Comparison"
+import { Comparison, checkLayout } from "./Comparison"
 import type { Edit } from "../model/edits"
 import type { AppScreen, PrForm, PrPreview } from "../model/pr"
 import type { DesignTokens } from "../model/tokens"
@@ -150,13 +150,26 @@ export function PrDialog({
   })
   const [preview, setPreview] = React.useState<PrPreview | null>(null)
   const [error, setError] = React.useState("")
+  /** 고친 뒤 깨진 곳. 다 재기 전에는 null */
+  const [warnings, setWarnings] = React.useState<Array<string> | null>(null)
   const dialogRef = React.useRef<HTMLDialogElement>(null)
 
   React.useEffect(() => dialogRef.current?.showModal(), [])
 
   React.useEffect(() => {
     let stale = false
-    fetchPreview(edits, form)
+    checkLayout(edits, tokens, snapshots)
+      .catch(() => ["화면이 깨지는지 확인하지 못했어요"])
+      .then((found) => !stale && setWarnings(found))
+    return () => {
+      stale = true
+    }
+  }, [edits, tokens, snapshots])
+
+  React.useEffect(() => {
+    if (!warnings) return
+    let stale = false
+    fetchPreview(edits, form, warnings)
       .then((data) => {
         if (stale) return
         setPreview(data)
@@ -168,7 +181,7 @@ export function PrDialog({
     return () => {
       stale = true
     }
-  }, [edits, form])
+  }, [edits, form, warnings])
 
   const comparison = (
     <Comparison edits={edits} tokens={tokens} snapshots={snapshots} />
@@ -192,6 +205,7 @@ export function PrDialog({
         <ul className="flex flex-col gap-3">
           {edits.map((edit) => {
             const screens = preview?.screens[pathOf(edit)] ?? []
+            const named = screens.filter((s) => !s.everywhere)
             return (
               <li
                 key={edit.target.id}
@@ -203,8 +217,18 @@ export function PrDialog({
                 </p>
                 {screens.length > 0 && (
                   <div className="mt-2 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
-                    <p className="pb-1.5">쓰는 화면 {screens.length}개</p>
-                    <ScreenList screens={screens} onOpen={onOpenScreen} />
+                    {named.length < screens.length && (
+                      <p>
+                        앱 공통 요소예요. 이 요소가 보이는 모든 화면에서 함께
+                        바뀌어요.
+                      </p>
+                    )}
+                    {named.length > 0 && (
+                      <>
+                        <p className="pb-1.5">쓰는 화면 {named.length}개</p>
+                        <ScreenList screens={named} onOpen={onOpenScreen} />
+                      </>
+                    )}
                   </div>
                 )}
               </li>
@@ -379,6 +403,17 @@ export function PrDialog({
         key={step}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5"
       >
+        {warnings && warnings.length > 0 && step === 0 && (
+          <div
+            role="alert"
+            className={cn("rounded-lg p-3", VERDICT.review.tone)}
+          >
+            <p className="font-semibold">화면을 다시 확인해 주세요.</p>
+            {warnings.map((warning) => (
+              <p key={warning}>• {warning}</p>
+            ))}
+          </div>
+        )}
         {error && (
           <p
             role="alert"
