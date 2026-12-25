@@ -61,7 +61,37 @@ const COLOR_GROUPS: Record<ColorProp, string> = {
 
 const LOCKED = "상태에 따라 달라지는 값이라 FE에게 요청해 주세요"
 
-/** 요소의 지금 값을 읽는다. 토큰은 코드에 적힌 이름만 믿는다. */
+/** 화면에 나온 색을 #rrggbb로. 투명하면 빈 값 */
+function hexOf(color = ""): string {
+  const parts = color.match(/^rgba?\(([^)]+)\)/)?.[1].match(/[\d.]+/g)
+  if (!parts) return color
+  if (parts[3] === "0") return ""
+  return `#${parts
+    .slice(0, 3)
+    .map((n) => Math.round(Number(n)).toString(16).padStart(2, "0"))
+    .join("")}`
+}
+
+/** 화면에 나온 글자 모양. 숫자가 아닌 줄 높이(normal)는 피그마처럼 Auto */
+function readType(el: Element) {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el)
+  const px = (value = "") => {
+    const n = parseFloat(value)
+    return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : "Auto"
+  }
+  const weight = style?.fontWeight ?? ""
+  return {
+    weight: WEIGHTS[weight] ?? weight,
+    size: px(style?.fontSize),
+    lineHeight: px(style?.lineHeight),
+    letterSpacing: `${parseFloat(style?.letterSpacing ?? "") || 0}px`,
+  }
+}
+
+/**
+ * 요소의 지금 값을 읽는다. 코드에 토큰이 적혀 있으면 그 이름을, 없으면(직접
+ * 적었거나 바깥에서 물려받았으면) 화면에 나온 값을 쓴다.
+ */
 function readValues(
   el: Element,
   { cls }: Target,
@@ -76,10 +106,13 @@ function readValues(
   const list = cls.split(/\s+/)
   const named = (prop: TokenProp, names: Array<{ name: string }>) =>
     names.find((t) => list.includes(classFor(prop, t.name)))?.name ?? ""
-  values.text = named("text", texts)
-  values.color = named("color", colors)
-  values.bg = named("bg", colors)
-  values.borderColor = named("borderColor", colors)
+  const type = readType(el)
+  values.text =
+    named("text", texts) || `${type.weight} · ${type.size}/${type.lineHeight}`
+  values.color = named("color", colors) || hexOf(style?.color)
+  values.bg = named("bg", colors) || hexOf(style?.backgroundColor)
+  values.borderColor =
+    named("borderColor", colors) || hexOf(style?.borderTopColor)
   return values
 }
 
@@ -176,6 +209,7 @@ export function EditPanel({
   const [original] = React.useState(() =>
     readOriginal(() => readValues(element, target, tokens))
   )
+  const [type] = React.useState(() => readOriginal(() => readType(element)))
   const [display] = React.useState(
     () =>
       element.ownerDocument.defaultView?.getComputedStyle(element).display ?? ""
@@ -221,6 +255,14 @@ export function EditPanel({
   const named = screens.filter((s) => !s.everywhere)
   const isWide = screens.length > 1 && named.length > 0
   const textStyle = tokens.texts.find((t) => t.name === now.text)
+  const shown = textStyle
+    ? {
+        weight: WEIGHTS[textStyle.weight] ?? textStyle.weight,
+        size: String(parseFloat(textStyle.size)),
+        lineHeight: String(parseFloat(textStyle.lineHeight)),
+        letterSpacing: textStyle.letterSpacing,
+      }
+    : type
 
   const number = (
     prop: LengthProp,
@@ -291,11 +333,13 @@ export function EditPanel({
 
   const colorRow = (prop: ColorProp) => {
     const token = tokens.colors.find((c) => c.name === now[prop])
+    // 토큰을 쓰지 않은 색은 화면에 나온 값으로 보여준다
+    const color = token?.value ?? now[prop]
     const open = openPicker === prop
     if (locked(prop)) return <p className="text-fg-neutral-solid">{LOCKED}</p>
     return (
       <>
-        {(token || open) && (
+        {(color || open) && (
           <button
             type="button"
             aria-expanded={open}
@@ -308,13 +352,13 @@ export function EditPanel({
           >
             <span
               className="size-4 shrink-0 rounded-[3px] border border-stroke-neutral-weak"
-              style={{ backgroundColor: token?.value }}
+              style={{ backgroundColor: color }}
             />
             <span className="min-w-0 flex-1 truncate">
-              {token?.name ?? "Color style 선택"}
+              {token?.name ?? (color ? "스타일 없음" : "Color style 선택")}
             </span>
             <span className="text-fg-neutral-solid uppercase">
-              {token?.value.replace("#", "")}
+              {color?.replace("#", "")}
             </span>
           </button>
         )}
@@ -476,7 +520,11 @@ export function EditPanel({
               value={now.text}
               onChange={(e) => onChange({ text: e.target.value }, original)}
             >
-              {!original.text && <option value="">Text style 없음</option>}
+              {!tokens.texts.some((t) => t.name === original.text) && (
+                <option value={original.text}>
+                  스타일 없음 · {original.text}
+                </option>
+              )}
               {tokens.texts.map((t) => (
                 <option key={t.name} value={t.name}>
                   {`${t.name} · ${WEIGHTS[t.weight] ?? t.weight} · ${parseFloat(t.size)}/${parseFloat(t.lineHeight)}`}
@@ -484,24 +532,20 @@ export function EditPanel({
               ))}
             </select>
           )}
-          {textStyle && (
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Weight">
-                <ReadOnly
-                  value={WEIGHTS[textStyle.weight] ?? textStyle.weight}
-                />
-              </Field>
-              <Field label="Size">
-                <ReadOnly value={String(parseFloat(textStyle.size))} />
-              </Field>
-              <Field label="Line height">
-                <ReadOnly value={String(parseFloat(textStyle.lineHeight))} />
-              </Field>
-              <Field label="Letter spacing">
-                <ReadOnly value={textStyle.letterSpacing} />
-              </Field>
-            </div>
-          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Weight">
+              <ReadOnly value={shown.weight} />
+            </Field>
+            <Field label="Size">
+              <ReadOnly value={shown.size} />
+            </Field>
+            <Field label="Line height">
+              <ReadOnly value={shown.lineHeight} />
+            </Field>
+            <Field label="Letter spacing">
+              <ReadOnly value={shown.letterSpacing} />
+            </Field>
+          </div>
         </Section>
       )}
 
