@@ -3,25 +3,25 @@ import { cn } from "@/shared/lib/utils"
 
 /** px로 조절하는 값. css: 미리보기에 쓸 속성, cls: Tailwind 클래스 앞부분 */
 export const LENGTHS = {
-  pt: { label: "안쪽 여백 위", css: "padding-top", cls: "pt", min: 0 },
-  pr: { label: "안쪽 여백 오른쪽", css: "padding-right", cls: "pr", min: 0 },
-  pb: { label: "안쪽 여백 아래", css: "padding-bottom", cls: "pb", min: 0 },
-  pl: { label: "안쪽 여백 왼쪽", css: "padding-left", cls: "pl", min: 0 },
-  mt: { label: "바깥 여백 위", css: "margin-top", cls: "mt", min: -200 },
-  mr: { label: "바깥 여백 오른쪽", css: "margin-right", cls: "mr", min: -200 },
-  mb: { label: "바깥 여백 아래", css: "margin-bottom", cls: "mb", min: -200 },
-  ml: { label: "바깥 여백 왼쪽", css: "margin-left", cls: "ml", min: -200 },
-  gap: { label: "안쪽 요소 사이 간격", css: "gap", cls: "gap", min: 0 },
-  minh: { label: "최소 높이", css: "min-height", cls: "min-h", min: 0 },
-  size: { label: "크기", css: "width", cls: "size", min: 1 },
+  pt: { label: "Padding top", css: "padding-top", cls: "pt", min: 0 },
+  pr: { label: "Padding right", css: "padding-right", cls: "pr", min: 0 },
+  pb: { label: "Padding bottom", css: "padding-bottom", cls: "pb", min: 0 },
+  pl: { label: "Padding left", css: "padding-left", cls: "pl", min: 0 },
+  mt: { label: "Margin top", css: "margin-top", cls: "mt", min: -200 },
+  mr: { label: "Margin right", css: "margin-right", cls: "mr", min: -200 },
+  mb: { label: "Margin bottom", css: "margin-bottom", cls: "mb", min: -200 },
+  ml: { label: "Margin left", css: "margin-left", cls: "ml", min: -200 },
+  gap: { label: "Gap", css: "gap", cls: "gap", min: 0 },
+  minh: { label: "Min height", css: "min-height", cls: "min-h", min: 0 },
+  size: { label: "Dimensions", css: "width", cls: "size", min: 1 },
   radius: {
-    label: "모서리 둥글기",
+    label: "Corner radius",
     css: "border-top-left-radius",
     cls: "rounded",
     min: 0,
   },
   border: {
-    label: "테두리 굵기",
+    label: "Stroke weight",
     css: "border-top-width",
     cls: "border",
     min: 0,
@@ -29,10 +29,10 @@ export const LENGTHS = {
 } as const
 
 export const TOKENS = {
-  text: { label: "글자 스타일" },
-  color: { label: "글자 색", css: "color", cls: "text" },
-  bg: { label: "배경 색", css: "background-color", cls: "bg" },
-  borderColor: { label: "테두리 색", css: "border-color", cls: "border" },
+  text: { label: "Text style" },
+  color: { label: "Text fill", css: "color", cls: "text" },
+  bg: { label: "Fill", css: "background-color", cls: "bg" },
+  borderColor: { label: "Stroke", css: "border-color", cls: "border" },
 } as const
 
 export type LengthProp = keyof typeof LENGTHS
