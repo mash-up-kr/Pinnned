@@ -1,5 +1,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
+import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
 import {
   LENGTHS,
@@ -15,15 +16,10 @@ import { EditPanel } from "./EditPanel"
 import type { Edit, Prop, Target, Values } from "../model/edits"
 import { cn } from "@/shared/lib/utils"
 
-const SCREENS = [
-  ["/my-page", "마이페이지"],
-  ["/my-page/profile-edit", "프로필 수정"],
-  ["/my-page/feedback", "서비스 피드백"],
-  ["/my-page/blocked-users", "차단한 사용자"],
-  ["/travel-album", "여행 앨범"],
-  ["/pot-create", "여행팟 만들기"],
-  ["/pot-join", "여행팟 참여"],
-] as const
+// 로그인한 사용자가 처음 만나는 화면. 여기서부터는 앱 안에서 직접 눌러 이동한다
+const START = "/map-google"
+/** 기준 기기 크기 (iPhone 375 × 812) */
+const FRAME = { width: 375, height: 812 }
 
 const STORAGE_KEY = "design-editor-edits"
 const HOVER = "data-ds-hover"
@@ -34,9 +30,9 @@ const HIDE_DEVTOOLS = `[data-testid="tanstack_devtools"]{display:none !important
 const EDITOR_CSS = `${HIDE_DEVTOOLS}
 *{transition:none !important}
 html{scrollbar-width:none}
-[${HOVER}]{outline:1px solid #6cbcf9 !important;outline-offset:-1px}
-[${SAME}]{outline:1px dashed #e8453a !important;outline-offset:-1px}
-[${SELECTED}]{outline:2px solid #e8453a !important;outline-offset:-2px}`
+[${HOVER}]{outline:1px solid #0d99ff !important;outline-offset:-1px}
+[${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
+[${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
 
 /** 앱 화면이 읽는 가짜 로그인·여행팟. 실제 계정이나 서버와 관련 없다. */
 function seedSampleData() {
@@ -77,23 +73,23 @@ function loadEdits(): Array<Edit> {
 function describe(el: Element): string {
   const text = el.textContent.trim().replace(/\s+/g, " ")
   const name = text.length > 14 ? `${text.slice(0, 14)}…` : text
-  if (/^(?:img|svg)$/i.test(el.tagName)) return "아이콘·이미지"
+  if (/^(?:img|svg)$/i.test(el.tagName)) return "Image"
   const type =
     el.tagName === "BUTTON"
-      ? "버튼"
+      ? "Button"
       : [...el.childNodes].some((n) => n.nodeType === 3)
-        ? "글자"
-        : "영역"
-  return name ? `${type} “${name}”` : type
+        ? "Text"
+        : "Frame"
+  return name ? `${type} · ${name}` : type
 }
 
 export function DesignEditorPage({ css }: { css: string }) {
   const tokens = React.useMemo(() => parseTokens(css), [css])
-  const [screen, setScreen] = React.useState<string>(() => {
+  const [startUrl] = React.useState(() => {
     seedSampleData()
-    return SCREENS[0][0]
+    return START
   })
-  const [picking, setPicking] = React.useState(true)
+  const [picking, setPicking] = React.useState(false)
   const [showBefore, setShowBefore] = React.useState(false)
   const [edits, setEdits] = React.useState(loadEdits)
   const [selected, setSelected] = React.useState<Element | null>(null)
@@ -140,6 +136,49 @@ export function DesignEditorPage({ css }: { css: string }) {
   React.useEffect(() => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(edits))
   }, [edits])
+
+  // 화면을 옮기거나 창이 닫혀 사라진 레이어는 선택을 푼다
+  React.useEffect(() => {
+    if (!selected) return
+    const observer = new MutationObserver(() => {
+      if (!selected.isConnected) select(null)
+    })
+    observer.observe(selected.ownerDocument.body, {
+      childList: true,
+      subtree: true,
+    })
+    return () => observer.disconnect()
+  }, [selected, select])
+
+  const restart = () => {
+    select(null)
+    setSheets(null)
+    seedSampleData()
+    setPicking(false)
+    frameRef.current?.contentWindow?.location.assign(START)
+  }
+
+  // 피그마 단축키: V 고르기, P 앱 눌러보기, Shift+Enter 바깥 레이어, Esc 선택 해제
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as Element).closest("input,select,textarea")) return
+      if (e.key === "Escape") select(null)
+      else if (e.key === "Enter" && e.shiftKey) {
+        const parent = selected?.parentElement?.closest("[data-ds]")
+        if (!parent) return
+        e.preventDefault()
+        select(parent)
+      } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey) setPicking(true)
+      else if (e.code === "KeyP" && !e.ctrlKey && !e.metaKey) setPicking(false)
+    }
+    const win = frameRef.current?.contentWindow
+    window.addEventListener("keydown", onKey)
+    win?.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      win?.removeEventListener("keydown", onKey)
+    }
+  }, [sheets, selected, select])
 
   // 고르기 모드에서는 앱이 클릭을 받지 못하게 먼저 가로챈다
   React.useEffect(() => {
@@ -214,190 +253,193 @@ export function DesignEditorPage({ css }: { css: string }) {
     }
   }
 
-  const textOf = (prop: Prop, value: string | undefined) =>
-    value === undefined || value === ""
-      ? "기본값"
-      : isLength(prop)
-        ? `${value}px`
-        : value
+  const textOf = (value: string | undefined) =>
+    value === undefined || value === "" ? "없음" : value
   const changeCount = edits.reduce(
     (n, e) => n + Object.keys(e.values).length,
     0
   )
-  const modeButton = "h-9 rounded-lg px-3 text-h8-1 transition-colors"
+  const segment = "h-6 flex-1 rounded-[5px] disabled:opacity-40"
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex flex-col bg-bg-neutral-solid text-b6 text-fg-neutral-bold">
+    <div className="fixed inset-0 z-[9999] flex bg-bg-neutral-solid text-[11px] leading-4 text-fg-neutral-bold">
       <style>{HIDE_DEVTOOLS}</style>
-      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-stroke-neutral-weak bg-bg-neutral-weak px-5 py-3">
-        <h1 className="text-h6">화면 고치기</h1>
-        <select
-          aria-label="화면 고르기"
-          className="h-9 rounded-lg border border-stroke-neutral-weak bg-bg-neutral-weak px-2"
-          value={screen}
-          onChange={(e) => {
-            select(null)
-            setSheets(null)
-            setScreen(e.target.value)
-          }}
-        >
-          {SCREENS.map(([path, name]) => (
-            <option key={path} value={path}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <div className="flex rounded-xl bg-bg-neutral-solid p-1">
-          {[
-            [true, "고르기"],
-            [false, "눌러보기"],
-          ].map(([value, name]) => (
+      <aside className="flex w-52 shrink-0 flex-col border-r border-stroke-neutral-weak bg-bg-neutral-weak">
+        <h1 className="border-b border-stroke-neutral-weak px-4 py-3 text-[13px] font-semibold">
+          Pinnned
+        </h1>
+        <div className="flex flex-col gap-1 border-b border-stroke-neutral-weak p-2">
+          {(
+            [
+              [false, "Preview", Play, "앱을 실제처럼 눌러 이동하기 (P)"],
+              [
+                true,
+                "Move",
+                MousePointer2,
+                "지금 화면에서 고칠 레이어 선택 (V)",
+              ],
+            ] as const
+          ).map(([value, name, Icon, title]) => (
             <button
-              key={String(name)}
+              key={name}
               type="button"
+              title={title}
               aria-pressed={picking === value}
               className={cn(
-                modeButton,
+                "flex h-8 items-center gap-1.5 rounded-lg px-3",
                 picking === value
-                  ? "bg-bg-neutral-weak"
-                  : "text-fg-neutral-solid"
+                  ? "bg-[#0d99ff] text-white"
+                  : "hover:bg-bg-neutral-solid"
               )}
-              onClick={() => setPicking(Boolean(value))}
+              onClick={() => setPicking(value)}
             >
+              <Icon className="size-4" />
               {name}
             </button>
           ))}
+          <button
+            type="button"
+            title="처음 화면부터 다시 (고친 내용은 그대로 남아요)"
+            className="flex h-8 items-center gap-1.5 rounded-lg px-3 hover:bg-bg-neutral-solid"
+            onClick={restart}
+          >
+            <RotateCcw className="size-4" />
+            Restart
+          </button>
         </div>
-        <div className="ml-auto flex rounded-xl bg-bg-neutral-solid p-1">
-          {[
-            [true, "수정 전"],
-            [false, "수정 후"],
-          ].map(([value, name]) => (
-            <button
-              key={String(name)}
-              type="button"
-              aria-pressed={showBefore === value}
-              disabled={changeCount === 0}
-              className={cn(
-                modeButton,
-                "disabled:opacity-40",
-                showBefore === value
-                  ? "bg-bg-neutral-weak"
-                  : "text-fg-neutral-solid"
-              )}
-              onClick={() => setShowBefore(Boolean(value))}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </header>
+        <section className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex h-12 items-center justify-between px-4">
+            <h2 className="font-semibold">Changes {changeCount}</h2>
+            {changeCount > 0 && (
+              <button
+                type="button"
+                className="text-fg-neutral-solid hover:text-fg-neutral-bold"
+                onClick={() => {
+                  if (window.confirm("바꾼 것을 모두 되돌릴까요?")) setEdits([])
+                }}
+              >
+                Reset all changes
+              </button>
+            )}
+          </div>
+          <ul className="flex flex-col gap-3 px-4 pb-3">
+            {edits.map((edit) => (
+              <li
+                key={edit.target.id}
+                title={applyToClass(edit.target.cls, edit.values)}
+              >
+                <p className="truncate font-semibold">{edit.label}</p>
+                {(Object.keys(edit.values) as Array<Prop>).map((prop) => (
+                  <p
+                    key={prop}
+                    className="flex items-center gap-2 text-fg-neutral-solid"
+                  >
+                    <span className="min-w-0 flex-1">
+                      {isLength(prop)
+                        ? LENGTHS[prop].label
+                        : TOKENS[prop].label}{" "}
+                      {textOf(edit.before[prop])} →{" "}
+                      <b className="font-semibold text-[#0d99ff]">
+                        {textOf(edit.values[prop])}
+                      </b>
+                    </span>
+                    <button
+                      type="button"
+                      className="shrink-0 hover:text-fg-neutral-bold"
+                      onClick={() =>
+                        setEdits((prev) =>
+                          prev.flatMap((e) => {
+                            if (e !== edit) return [e]
+                            const values = { ...e.values }
+                            delete values[prop]
+                            return Object.keys(values).length > 0
+                              ? [{ ...e, values }]
+                              : []
+                          })
+                        )
+                      }
+                    >
+                      Reset
+                    </button>
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </aside>
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 items-center justify-center p-5">
+      <main className="flex min-w-0 flex-1 overflow-auto p-5">
+        <div className="m-auto shrink-0">
+          <p className="pb-1 text-fg-neutral-solid">
+            {FRAME.width} × {FRAME.height}
+          </p>
           <iframe
-            key={screen}
             ref={frameRef}
-            src={screen}
+            src={startUrl}
             title="고칠 화면"
-            className="h-full max-h-[812px] w-[375px] shrink-0 rounded-[24px] bg-bg-neutral-weak"
+            style={FRAME}
+            className="block bg-bg-neutral-weak"
             onLoad={handleLoad}
           />
         </div>
+      </main>
 
-        <aside className="flex w-[340px] shrink-0 flex-col border-l border-stroke-neutral-weak bg-bg-neutral-weak">
-          <div className="min-h-0 flex-1 overflow-y-auto p-5">
-            {selected && target ? (
-              <EditPanel
-                key={target.id}
-                element={selected}
-                target={target}
-                label={describe(selected)}
-                sameCount={
-                  selected.ownerDocument.querySelectorAll(selectorOf(target))
-                    .length
-                }
-                tokens={tokens}
-                values={
-                  edits.find((e) => isSame(e.target, target))?.values ?? {}
-                }
-                readOriginal={readOriginal}
-                onSelectParent={() => {
-                  const parent = selected.parentElement?.closest("[data-ds]")
-                  if (parent) select(parent)
-                }}
-                onChange={(next, original) => {
-                  setShowBefore(false)
-                  change(selected, target, next, original)
-                }}
-              />
-            ) : (
-              <p className="py-10 text-center text-fg-neutral-solid">
-                {picking
-                  ? "화면에서 고칠 곳을 눌러 주세요."
-                  : "실제 앱처럼 눌러볼 수 있어요. 고치려면 위에서 ‘고르기’를 눌러 주세요."}
-              </p>
-            )}
+      <aside className="flex w-[272px] shrink-0 flex-col border-l border-stroke-neutral-weak bg-bg-neutral-weak">
+        <div className="flex shrink-0 items-center justify-between border-b border-stroke-neutral-weak px-4 py-2">
+          <h2 className="font-semibold">Design</h2>
+          <div className="flex w-32 rounded-[7px] bg-bg-neutral-solid p-0.5">
+            {([true, false] as const).map((value) => (
+              <button
+                key={String(value)}
+                type="button"
+                aria-pressed={showBefore === value}
+                disabled={changeCount === 0}
+                className={cn(
+                  segment,
+                  showBefore === value
+                    ? "bg-bg-neutral-weak font-semibold"
+                    : "text-fg-neutral-solid"
+                )}
+                onClick={() => setShowBefore(value)}
+              >
+                {value ? "Before" : "After"}
+              </button>
+            ))}
           </div>
-
-          <section className="max-h-[40%] shrink-0 overflow-y-auto border-t border-stroke-neutral-weak p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-h8">바꾼 것 {changeCount}개</h2>
-              {changeCount > 0 && (
-                <button
-                  type="button"
-                  className="text-b7 text-fg-neutral-solid underline"
-                  onClick={() => {
-                    if (window.confirm("바꾼 것을 모두 되돌릴까요?"))
-                      setEdits([])
-                  }}
-                >
-                  모두 되돌리기
-                </button>
-              )}
-            </div>
-            <ul className="mt-2 flex flex-col gap-3">
-              {edits.map((edit) => (
-                <li
-                  key={edit.target.id}
-                  title={applyToClass(edit.target.cls, edit.values)}
-                >
-                  <p className="truncate text-h8-1">{edit.label}</p>
-                  {(Object.keys(edit.values) as Array<Prop>).map((prop) => (
-                    <p key={prop} className="flex items-center gap-2 text-b7">
-                      <span className="min-w-0 flex-1">
-                        {isLength(prop)
-                          ? LENGTHS[prop].label
-                          : TOKENS[prop].label}{" "}
-                        {textOf(prop, edit.before[prop])} →{" "}
-                        <b>{textOf(prop, edit.values[prop])}</b>
-                      </span>
-                      <button
-                        type="button"
-                        className="shrink-0 text-fg-neutral-solid underline"
-                        onClick={() =>
-                          setEdits((prev) =>
-                            prev.flatMap((e) => {
-                              if (e !== edit) return [e]
-                              const values = { ...e.values }
-                              delete values[prop]
-                              return Object.keys(values).length > 0
-                                ? [{ ...e, values }]
-                                : []
-                            })
-                          )
-                        }
-                      >
-                        되돌리기
-                      </button>
-                    </p>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
-      </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {selected && target ? (
+            <EditPanel
+              key={target.id}
+              element={selected}
+              target={target}
+              label={describe(selected)}
+              sameCount={
+                selected.ownerDocument.querySelectorAll(selectorOf(target))
+                  .length
+              }
+              tokens={tokens}
+              values={edits.find((e) => isSame(e.target, target))?.values ?? {}}
+              readOriginal={readOriginal}
+              onSelectParent={() => {
+                const parent = selected.parentElement?.closest("[data-ds]")
+                if (parent) select(parent)
+              }}
+              onChange={(next, original) => {
+                setShowBefore(false)
+                change(selected, target, next, original)
+              }}
+            />
+          ) : (
+            <p className="p-4 text-fg-neutral-solid">
+              {picking
+                ? "고칠 레이어를 화면에서 선택해 주세요."
+                : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Move(V)를 눌러 레이어를 선택해 주세요."}
+            </p>
+          )}
+        </div>
+      </aside>
     </div>,
     document.body
   )
