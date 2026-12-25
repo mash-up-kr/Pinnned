@@ -4,10 +4,13 @@ import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
 import {
   applyToClass,
+  isLength,
   parseTarget,
   previewCss,
   selectorOf,
 } from "../model/edits"
+import { FRAME } from "../model/frame"
+import { record, redo, startHistory, undo } from "../model/history"
 import { parseTokens } from "../model/tokens"
 import { labelOf } from "../model/pr"
 import { takeSnapshot } from "./Comparison"
@@ -19,18 +22,17 @@ import { cn } from "@/shared/lib/utils"
 
 // 로그인한 사용자가 처음 만나는 화면. 여기서부터는 앱 안에서 직접 눌러 이동한다
 const START = "/map-google"
-/** 기준 기기 크기 (iPhone 375 × 812) */
-const FRAME = { width: 375, height: 812 }
 
 const STORAGE_KEY = "design-editor-edits"
 const HOVER = "data-ds-hover"
 const SELECTED = "data-ds-selected"
 const SAME = "data-ds-same"
 const HIDE_DEVTOOLS = `[data-testid="tanstack_devtools"]{display:none !important}`
-// 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다
+// 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다. 꺼진 버튼도 고를 수 있어야 한다
 const EDITOR_CSS = `${HIDE_DEVTOOLS}
 *{transition:none !important}
 html{scrollbar-width:none}
+:disabled{pointer-events:auto !important}
 [${HOVER}]{outline:1px solid #0d99ff !important;outline-offset:-1px}
 [${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
 [${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
@@ -92,7 +94,16 @@ export function DesignEditorPage({ css }: { css: string }) {
   })
   const [picking, setPicking] = React.useState(false)
   const [showBefore, setShowBefore] = React.useState(false)
-  const [edits, setEdits] = React.useState(loadEdits)
+  const [history, setHistory] = React.useState(() => startHistory(loadEdits()))
+  const edits = history.now
+  /** key가 같은 변경이 이어지면 실행 취소 한 번으로 묶인다 */
+  const setEdits = (
+    update: (prev: Array<Edit>) => Array<Edit>,
+    key?: string
+  ) => {
+    const at = Date.now()
+    setHistory((h) => record(h, update(h.now), at, key))
+  }
   const [submitting, setSubmitting] = React.useState(false)
   /** 고친 요소마다 그때의 화면. 올리기 전 비교에 쓴다 */
   const [snapshots, setSnapshots] = React.useState<Record<string, Snapshot>>({})
@@ -187,9 +198,24 @@ export function DesignEditorPage({ css }: { css: string }) {
     frameRef.current?.contentWindow?.location.assign(START)
   }
 
-  // 피그마 단축키: V 고르기, P 앱 눌러보기, Shift+Enter 바깥 레이어, Esc 선택 해제
+  // 피그마 단축키: Ctrl+Z 실행 취소, Ctrl+Shift+Z 다시 실행, V 고르기, P 앱 눌러보기, Shift+Enter 바깥 레이어, Esc 선택 해제
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && /^Key[ZY]$/.test(e.code)) {
+        const el = e.target as Element
+        // 앱 화면이나 PR 설명에 글을 쓰는 중이면 그 글을 되돌린다
+        const isWriting =
+          el.closest("input,textarea") &&
+          (el.ownerDocument !== document || el.closest("dialog"))
+        if (isWriting || document.querySelector("dialog[open]")) return
+        e.preventDefault()
+        // 숫자 칸에 쓰다 만 값이 되돌린 값을 가리지 않게 한다
+        if (document.activeElement instanceof HTMLInputElement)
+          document.activeElement.blur()
+        setHistory(e.code === "KeyY" || e.shiftKey ? redo : undo)
+        setShowBefore(false)
+        return
+      }
       if ((e.target as Element).closest("input,select,textarea")) return
       if (e.key === "Escape") select(null)
       else if (e.key === "Enter" && e.shiftKey) {
@@ -221,23 +247,24 @@ export function DesignEditorPage({ css }: { css: string }) {
       e.preventDefault()
       e.stopImmediatePropagation()
     }
-    const onClick = (e: Event) => {
+    // 꺼진 버튼은 click이 오지 않아 누르는 순간에 고른다
+    const onDown = (e: PointerEvent) => {
       block(e)
-      select(markOf(e))
+      if (e.button === 0) select(markOf(e))
     }
     const onOver = (e: Event) => {
       clearHover()
       markOf(e)?.setAttribute(HOVER, "")
     }
-    const blocked = ["pointerdown", "pointerup", "mousedown", "mouseup"]
+    const blocked = ["pointerup", "mousedown", "mouseup", "click"]
     for (const type of blocked) win.addEventListener(type, block, true)
-    win.addEventListener("click", onClick, true)
-    win.addEventListener("mouseover", onOver, true)
+    win.addEventListener("pointerdown", onDown, true)
+    win.addEventListener("pointerover", onOver, true)
     doc.documentElement.addEventListener("mouseleave", clearHover)
     return () => {
       for (const type of blocked) win.removeEventListener(type, block, true)
-      win.removeEventListener("click", onClick, true)
-      win.removeEventListener("mouseover", onOver, true)
+      win.removeEventListener("pointerdown", onDown, true)
+      win.removeEventListener("pointerover", onOver, true)
       doc.documentElement.removeEventListener("mouseleave", clearHover)
       clearHover()
       select(null)
@@ -255,6 +282,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     const same = el.ownerDocument.querySelectorAll(selectorOf(on)).length
     if (!(on.id in snapshots))
       setSnapshots({ ...snapshots, [on.id]: takeSnapshot(el.ownerDocument) })
+    const props = Object.keys(next) as Array<Prop>
+    // 색·글자 스타일은 하나씩, 숫자는 이어서 바꾼 만큼 한 번에 되돌린다
+    const key = props.every(isLength) ? `${on.id} ${props.join()}` : undefined
     setEdits((prev) => {
       const old = prev.find((e) => isSame(e.target, on))
       const before = { ...original, ...old?.before }
@@ -272,7 +302,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       const rest = prev.filter((e) => e !== old)
       if (Object.keys(values).length === 0) return rest
       return old ? prev.map((e) => (e === old ? edit : e)) : [...prev, edit]
-    })
+    }, key)
   }
 
   /** 미리보기를 잠깐 끄고 원래 값을 읽는다. */
@@ -349,7 +379,8 @@ export function DesignEditorPage({ css }: { css: string }) {
                 type="button"
                 className="text-fg-neutral-solid hover:text-fg-neutral-bold"
                 onClick={() => {
-                  if (window.confirm("바꾼 것을 모두 되돌릴까요?")) setEdits([])
+                  if (window.confirm("바꾼 것을 모두 되돌릴까요?"))
+                    setEdits(() => [])
                 }}
               >
                 Reset all changes
