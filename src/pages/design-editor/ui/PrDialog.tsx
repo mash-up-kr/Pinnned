@@ -339,7 +339,7 @@ export function PrDialog({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="올리기"
+      aria-label="수정 PR 올리기"
       className="m-auto h-[90dvh] w-[min(760px,94vw)] flex-col rounded-xl bg-bg-neutral-weak text-[12px] leading-[18px] text-fg-neutral-bold shadow-xl backdrop:bg-black/40 open:flex"
       onClose={onClose}
     >
@@ -414,7 +414,7 @@ export function PrDialog({
             disabled
             className="h-8 rounded-lg bg-[#0d99ff] px-4 font-semibold text-white disabled:opacity-40"
           >
-            PR 만들기 (준비 중)
+            수정 PR 올리기 (준비 중)
           </button>
         )}
       </footer>

@@ -123,7 +123,7 @@ export function Comparison({
       {missing.length > 0 && (
         <p className="text-fg-neutral-solid">
           새로고침해서 비교 화면이 없어요: {missing.join(", ")}. 해당 화면을 연
-          뒤 다시 올리기를 누르면 보여요.
+          뒤 다시 수정 PR 올리기를 누르면 보여요.
         </p>
       )}
     </div>
