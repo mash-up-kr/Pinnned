@@ -1,7 +1,15 @@
 import * as React from "react"
 import { Component, Plus } from "lucide-react"
 
-import { LENGTHS, TOKENS, classFor, isOverridden } from "../model/edits"
+import {
+  LENGTHS,
+  TOKENS,
+  classFor,
+  cssOf,
+  isAuto,
+  isLocked,
+  isSafeArea,
+} from "../model/edits"
 import { fetchScreens, pathOf } from "../model/pr"
 import { NumberField } from "./NumberField"
 import { ScreenList } from "./PrDialog"
@@ -59,7 +67,15 @@ const COLOR_GROUPS: Record<ColorProp, string> = {
   borderColor: "stroke-",
 }
 
-const LOCKED = "상태에 따라 달라지는 값이라 FE에게 요청해 주세요"
+const LOCKED = "상황에 따라 달라지는 값이라 FE에게 요청해 주세요"
+const NOTCH =
+  "노치 높이는 휴대폰에서 자동으로 더해져요. 노치를 뺀 값을 적어 주세요."
+/** 편집기 화면에는 노치·홈 바가 없어, 피그마 값을 그대로 옮기면 어긋난다 */
+const SAFE_AREA_HINT = {
+  pt: NOTCH,
+  mt: NOTCH,
+  pb: "홈 바 높이가 포함된 값이에요.",
+}
 
 /** 화면에 나온 색을 #rrggbb로. 투명하면 빈 값 */
 function hexOf(color = ""): string {
@@ -100,8 +116,10 @@ function readValues(
   const style = el.ownerDocument.defaultView?.getComputedStyle(el)
   const values: Values = {}
   for (const prop of Object.keys(LENGTHS) as Array<LengthProp>) {
-    const px = parseFloat(style?.getPropertyValue(LENGTHS[prop].css) ?? "")
-    values[prop] = String(Number.isFinite(px) ? Math.round(px * 100) / 100 : 0)
+    const px = parseFloat(style?.getPropertyValue(cssOf(cls, prop)[0]) ?? "")
+    values[prop] = isAuto(el, prop)
+      ? "Auto"
+      : String(Number.isFinite(px) ? Math.round(px * 100) / 100 : 0)
   }
   const list = cls.split(/\s+/)
   const named = (prop: TokenProp, names: Array<{ name: string }>) =>
@@ -174,9 +192,20 @@ function Field({
   )
 }
 
-function ReadOnly({ icon, value }: { icon?: string; value: string }) {
+function ReadOnly({
+  icon,
+  value,
+  title,
+}: {
+  icon?: string
+  value: string
+  title?: string
+}) {
   return (
-    <span className="flex h-6 items-center gap-2 rounded-[5px] border border-stroke-neutral-weak px-2 text-fg-neutral-solid">
+    <span
+      title={title}
+      className="flex h-6 items-center gap-2 rounded-[5px] border border-stroke-neutral-weak px-2 text-fg-neutral-solid"
+    >
       {icon && <span>{icon}</span>}
       <span className="truncate">{value}</span>
     </span>
@@ -234,14 +263,7 @@ export function EditPanel({
   }, [path])
 
   const now = { ...original, ...values }
-  const classList = [...element.classList]
-  const locked = (prop: Prop) =>
-    isOverridden(
-      target,
-      classList,
-      prop,
-      prop === "text" ? "b6" : prop in TOKENS ? "neutral-0" : "4"
-    )
+  const locked = (prop: Prop) => isLocked(element, target, prop, tokens)
 
   const isImage = /^(?:img|svg)$/i.test(element.tagName)
   const hasText =
@@ -254,7 +276,8 @@ export function EditPanel({
   const everywhere = screens.some((s) => s.everywhere)
   const named = screens.filter((s) => !s.everywhere)
   const isWide = screens.length > 1 && named.length > 0
-  const textStyle = tokens.texts.find((t) => t.name === now.text)
+  // 고치기 전에는 토큰에 굵기를 덧쓴 곳이 있어 화면에 나온 값을 보여준다
+  const textStyle = tokens.texts.find((t) => t.name === values.text)
   const shown = textStyle
     ? {
         weight: WEIGHTS[textStyle.weight] ?? textStyle.weight,
@@ -270,6 +293,8 @@ export function EditPanel({
     name: string = LENGTHS[prop].label,
     also?: LengthProp
   ) => {
+    if (now[prop] === "Auto")
+      return <ReadOnly key={prop} icon={icon} value="Auto" title={LOCKED} />
     const off = locked(prop) || (also !== undefined && locked(also))
     return (
       <NumberField
@@ -330,6 +355,15 @@ export function EditPanel({
       </div>
     )
   }
+
+  const safeAreaHint = (props: Array<keyof typeof SAFE_AREA_HINT>) =>
+    props
+      .filter((prop) => isSafeArea(target.cls, prop))
+      .map((prop) => (
+        <p key={prop} className="text-fg-neutral-solid">
+          {SAFE_AREA_HINT[prop]}
+        </p>
+      ))
 
   const colorRow = (prop: ColorProp) => {
     const token = tokens.colors.find((c) => c.name === now[prop])
@@ -466,7 +500,7 @@ export function EditPanel({
       )}
 
       <Section title={isFlex ? "Auto layout" : "Layout"}>
-        {isImage && /\bsize-/.test(target.cls) ? (
+        {isImage && /\bsize-/.test(target.cls) && !locked("size") ? (
           <Field label="Dimensions">{number("size", "W H")}</Field>
         ) : (
           <Field label="Dimensions">
@@ -494,8 +528,16 @@ export function EditPanel({
             </div>
           </Field>
         )}
-        {!isImage && <Field label="Padding">{box("padding")}</Field>}
-        <Field label="Margin">{box("margin")}</Field>
+        {!isImage && (
+          <Field label="Padding">
+            {box("padding")}
+            {safeAreaHint(["pt", "pb"])}
+          </Field>
+        )}
+        <Field label="Margin">
+          {box("margin")}
+          {safeAreaHint(["mt"])}
+        </Field>
       </Section>
 
       <Section title="Appearance">

@@ -73,6 +73,10 @@ export function screensUsing(path, sources) {
     .map((route) => SCREENS[route] ?? { name: route })
 }
 
+/** 편집기가 만드는 노치·홈 바 계산식 (model/edits.ts의 keepSafeArea) */
+const SAFE_AREA =
+  /^[pm][tb]-\[(?:calc\()?(?:var\(--safe-top\)|max\(env\(safe-area-inset-bottom\),\d+px\))(?:_[+-]_\d+px\))?\]$/
+
 /** 한 파일의 코드에서 스타일 문자열만 바꾼다. 위치가 어긋나면 고치지 않고 멈춘다. */
 export function applyEdits(source, edits) {
   let code = lf(source)
@@ -88,7 +92,7 @@ export function applyEdits(source, edits) {
     const own = new Set(from.split(/\s+/))
     const added = to.split(/\s+/).filter((c) => c && !own.has(c))
     // 따옴표나 중괄호가 끼면 스타일이 아니라 코드가 된다
-    if (!added.every((c) => /^-?[a-z][\w.[\]-]*$/.test(c)))
+    if (!added.every((c) => /^-?[a-z][\w.[\]-]*$/.test(c) || SAFE_AREA.test(c)))
       throw new Error("스타일로 쓸 수 없는 값이 있어요.")
     code = code.slice(0, start) + to + code.slice(start + from.length)
   }

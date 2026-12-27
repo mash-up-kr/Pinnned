@@ -24,6 +24,18 @@ describe("applyEdits", () => {
       applyEdits(code, [{ at: first + 1, from: "p-4 flex", to: "flex" }])
     ).toThrow()
   })
+
+  it("노치·홈 바를 피하는 계산식만 괄호를 받는다", () => {
+    const to = (cls) => () =>
+      applyEdits(code, [{ at: first, from: "p-4 flex", to: cls }])
+    expect(to("pt-[calc(var(--safe-top)_+_16px)]")).not.toThrow()
+    expect(to("mt-[var(--safe-top)]")).not.toThrow()
+    expect(
+      to("pb-[calc(max(env(safe-area-inset-bottom),34px)_+_16px)]")
+    ).not.toThrow()
+    expect(to("bg-[url(a)]")).toThrow()
+    expect(to("pt-[calc(1px+2px)]")).toThrow()
+  })
   it("코드를 끼워 넣을 수 없다", () => {
     expect(() =>
       applyEdits(code, [

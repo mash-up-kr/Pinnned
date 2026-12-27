@@ -89,7 +89,7 @@ export function annotate(source, path) {
       const target = attr && editable(attr.initializer, constants)
       if (target) {
         const isHost = /^[a-z]/.test(node.tagName.getText())
-        const kind = !isHost ? "p" : target.mixed ? "c" : "s"
+        const kind = target.mixed ? "c" : isHost ? "s" : "p"
         const id = `${path}:${target.literal.getStart()}`
         // 태그 이름 바로 뒤에 넣어야 뒤따르는 {...props}가 덮어쓸 수 있다
         inserts.push({

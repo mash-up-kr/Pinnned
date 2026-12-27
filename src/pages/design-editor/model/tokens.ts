@@ -14,9 +14,11 @@ export interface ColorToken {
 export interface DesignTokens {
   texts: Array<TextToken>
   colors: Array<ColorToken>
+  /** styles.css에 직접 적은 클래스와 그 내용. Tailwind 클래스를 이긴다 */
+  rules: Array<[name: string, body: string]>
 }
 
-/** styles.css의 글자·색상 토큰을 실제 값으로 푼다. */
+/** styles.css의 글자·색상 토큰을 실제 값으로 풀고, 직접 적은 클래스를 모은다. */
 export function parseTokens(css: string): DesignTokens {
   const vars = new Map<string, string>()
   for (const [, name, value] of css.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/g))
@@ -49,5 +51,9 @@ export function parseTokens(css: string): DesignTokens {
   // 쓰임새가 정해진 색을 먼저, 기본 팔레트를 뒤에 보여준다
   const isPalette = (c: ColorToken) => /-\d+$/.test(c.name)
   colors.sort((a, b) => Number(isPalette(a)) - Number(isPalette(b)))
-  return { texts, colors }
+  const rules = Array.from(
+    css.matchAll(/^\s*\.([a-z][\w-]*) \{([^}]*)\}/gm),
+    ([, name, body]): [string, string] => [name, body]
+  )
+  return { texts, colors, rules }
 }

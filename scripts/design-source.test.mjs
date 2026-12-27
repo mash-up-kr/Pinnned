@@ -29,6 +29,12 @@ const A = ({ on }) => (
     ).toEqual(["c:px-1", "p:w-full", "s:gap-2", "s:p-4", "s:p-4"])
   })
 
+  it("부품에 넘겨도 뒤에 더 붙는 스타일은 c로 표시한다", () => {
+    expect(
+      marks(`const A = (p) => <Title className={cn("p-4", p.className)} />`)
+    ).toEqual(["c:p-4"])
+  })
+
   it("cva로 만든 버튼은 공통 스타일을 찾는다", () => {
     expect(
       marks(`const v = cva("p-4", { variants: {} })
