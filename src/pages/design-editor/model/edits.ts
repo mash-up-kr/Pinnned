@@ -1,3 +1,4 @@
+import { round } from "./number"
 import type { DesignTokens } from "./tokens"
 import { cn } from "@/shared/lib/utils"
 
@@ -64,7 +65,7 @@ const FIXED = /^(?:px|[\d.]+|\[-?[\d.]+(?:px|rem)\])$/
 
 /** 노치·홈 바를 피하는 계산식. 편집기에는 둘 다 없어 뒤의 숫자만 화면에 나온다 */
 const SAFE_AREA =
-  /^\[(calc\()?(var\(--safe-top\)|max\(env\(safe-area-inset-bottom\),(\d+)px\))(?:_?[+-]_?[\d.]+(?:px|rem)\))?\]$/
+  /^\[(calc\()?(var\(--safe-top\)|max\(env\(safe-area-inset-bottom\),([\d.]+)px\))(?:_?[+-]_?[\d.]+(?:px|rem)\))?\]$/
 
 export type LengthProp = keyof typeof LENGTHS
 export type TokenProp = keyof typeof TOKENS
@@ -160,7 +161,9 @@ function lengthClass(prop: LengthProp, px: number, side = ""): string {
   const { cls } = LENGTHS[prop]
   if (prop === "radius")
     return `rounded${side}-${px >= 999 ? "full" : `[${px}px]`}`
-  if (prop === "border") return `border${side}${px === 1 ? "" : `-${px}`}`
+  // Tailwind의 테두리 굵기는 정수만 이름으로 쓸 수 있다
+  if (prop === "border")
+    return `border${side}${px === 1 ? "" : Number.isInteger(px) ? `-${px}` : `-[${px}px]`}`
   const abs = Math.abs(px)
   // 간격 1칸 = 4px. 2px 단위까지는 칸으로, 나머지는 px로 적는다
   const step = abs % 2 === 0 ? String(abs / 4) : `[${abs}px]`
@@ -177,7 +180,7 @@ function keepSafeArea(value: string, px: number): string | null {
   const found = SAFE_AREA.exec(value)
   if (!found) return null
   const [, calc, area, min = "0"] = found
-  const extra = px - Number(min)
+  const extra = round(px - Number(min))
   // 홈 바 높이까지 좁히면 최소값을 바꾼다. 휴대폰에서는 그래도 홈 바만큼 남는다
   if (area.startsWith("max") && (!calc || extra <= 0))
     return `[${area.replace(`${min}px`, `${px}px`)}]`

@@ -19,7 +19,17 @@ const GROUPS: Array<[label: string, props: Array<Prop>]> = [
   ["Vertical margin", ["mt", "mb"]],
 ]
 
-const textOf = (value: string | undefined) => value || "없음"
+/** 반투명한 색을 피그마처럼 #ffffff 60%로 적는다 */
+export const colorText = (value: string): string =>
+  value
+    .replace(/^color-mix\(in srgb, (#\w{6}) (\d+%), transparent\)$/, "$1 $2")
+    .replace(
+      /^(#\w{6})(\w{2})$/,
+      (_, hex: string, alpha: string) =>
+        `${hex} ${Math.round((parseInt(alpha, 16) / 255) * 100)}%`
+    )
+
+const textOf = (value: string | undefined) => colorText(value ?? "") || "없음"
 
 export function groupChanges({
   values,

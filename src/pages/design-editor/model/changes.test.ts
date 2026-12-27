@@ -27,6 +27,9 @@ it("값이 다르거나 한쪽만 바뀌면 따로 보여준다", () => {
   expect(lines({ color: "neutral-300" }, { color: "#8e96a9" })).toEqual([
     "Text fill #8e96a9→neutral-300",
   ])
+  expect(lines({ bg: "bg-dim" }, { bg: "#ffffff99" })).toEqual([
+    "Fill #ffffff 60%→bg-dim",
+  ])
 })
 
 it("보이는 레이어를 바깥부터 깊이와 함께 읽는다", () => {

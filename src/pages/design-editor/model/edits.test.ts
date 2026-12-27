@@ -61,6 +61,9 @@ describe("applyToClass", () => {
     ["border-x-[3px] border-t-[3px]", { border: "1" }, "border-x border-t"],
     ["rounded-t-[24px]", { radius: "20" }, "rounded-t-[20px]"],
     ["border-0", { border: "1" }, "border"],
+    ["border", { border: "1.5" }, "border-[1.5px]"],
+    ["border-b", { border: "0.5" }, "border-b-[0.5px]"],
+    ["p-2", { pt: "12.5" }, "p-2 pt-[12.5px]"],
     ["rounded-none", { radius: "8" }, "rounded-[8px]"],
   ])("%s + %o", (cls, values, expected) => {
     expect(applyToClass(cls, values)).toBe(expected)

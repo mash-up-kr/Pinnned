@@ -75,7 +75,7 @@ export function screensUsing(path, sources) {
 
 /** 편집기가 만드는 노치·홈 바 계산식 (model/edits.ts의 keepSafeArea) */
 const SAFE_AREA =
-  /^[pm][tb]-\[(?:calc\()?(?:var\(--safe-top\)|max\(env\(safe-area-inset-bottom\),\d+px\))(?:_[+-]_\d+px\))?\]$/
+  /^[pm][tb]-\[(?:calc\()?(?:var\(--safe-top\)|max\(env\(safe-area-inset-bottom\),[\d.]+px\))(?:_[+-]_[\d.]+px\))?\]$/
 
 /** 한 파일의 코드에서 스타일 문자열만 바꾼다. 위치가 어긋나면 고치지 않고 멈춘다. */
 export function applyEdits(source, edits) {

@@ -13,24 +13,26 @@ const edits = (label: string): Array<Edit> => [
 ]
 
 it("변경을 하나씩 되돌리고 다시 적용한다", () => {
-  let h = record(startHistory([]), edits("색"), 0)
-  h = record(h, edits("여백"), 10)
+  let h = record(startHistory([]), edits("색"))
+  h = record(h, edits("여백"))
   expect(undo(h).now).toEqual(edits("색"))
   expect(undo(undo(undo(h))).now).toEqual([])
   expect(redo(undo(h)).now).toEqual(edits("여백"))
   expect(redo(h)).toBe(h)
 })
 
-it("이어서 끈 값은 한 번에 되돌린다", () => {
+it("한 번에 입력하거나 끈 값은 오래 걸려도 한 번에 되돌린다", () => {
   let h = startHistory([])
-  for (const at of [0, 100, 200]) h = record(h, edits(String(at)), at, "pt")
+  for (const v of ["1", "12", "125"]) h = record(h, edits(v), "pt 1")
   expect(undo(h).now).toEqual([])
-  // 잠시 쉬었거나 다른 값을 바꾸면 따로 돌아간다
-  expect(undo(record(h, edits("다시"), 2000, "pt")).now).toEqual(edits("200"))
-  expect(undo(record(h, edits("다른"), 210, "pb")).now).toEqual(edits("200"))
+  // 다시 잡았거나 다른 값을 바꾸면 따로 돌아간다
+  expect(undo(record(h, edits("다시"), "pt 2")).now).toEqual(edits("125"))
+  expect(undo(record(h, edits("다른"), "pb 1")).now).toEqual(edits("125"))
+  // 되돌린 뒤 이어서 쓴 값은 새 변경이다
+  expect(undo(record(undo(h), edits("9"), "pt 1")).now).toEqual([])
 })
 
 it("되돌린 뒤 새로 고치면 다시 적용할 것이 없다", () => {
-  const h = record(undo(record(startHistory([]), edits("1"), 0)), edits("2"), 5)
+  const h = record(undo(record(startHistory([]), edits("1"))), edits("2"))
   expect(redo(h).now).toEqual(edits("2"))
 })

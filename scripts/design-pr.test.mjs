@@ -33,6 +33,7 @@ describe("applyEdits", () => {
       applyEdits(code, [{ at: first, from: "p-4 flex", to: cls }])
     expect(to("pt-[calc(var(--safe-top)_+_16px)]")).not.toThrow()
     expect(to("mt-[var(--safe-top)]")).not.toThrow()
+    expect(to("pt-[calc(var(--safe-top)_+_12.5px)]")).not.toThrow()
     expect(
       to("pb-[calc(max(env(safe-area-inset-bottom),34px)_+_16px)]")
     ).not.toThrow()

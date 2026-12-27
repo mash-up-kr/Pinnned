@@ -10,6 +10,7 @@ import {
   isLocked,
   isSafeArea,
 } from "../model/edits"
+import { colorText } from "../model/changes"
 import { fetchScreens, pathOf } from "../model/pr"
 import { NumberField } from "./NumberField"
 import { ScreenList } from "./PrDialog"
@@ -77,14 +78,21 @@ const SAFE_AREA_HINT = {
   pb: "홈 바 높이가 포함된 값이에요.",
 }
 
-/** 화면에 나온 색을 #rrggbb로. 투명하면 빈 값 */
+/** 화면에 나온 색을 #rrggbb로, 반투명하면 #rrggbbaa로. 투명하면 빈 값 */
 function hexOf(color = ""): string {
-  const parts = color.match(/^rgba?\(([^)]+)\)/)?.[1].match(/[\d.]+/g)
-  if (!parts) return color
-  if (parts[3] === "0") return ""
-  return `#${parts
-    .slice(0, 3)
-    .map((n) => Math.round(Number(n)).toString(16).padStart(2, "0"))
+  let [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number)
+  if (!color.startsWith("rgb")) {
+    // bg-…/60은 oklab(… / 0.6)으로 나온다. 불투명하게 칠해 rgb로 읽는다
+    const pen = document.createElement("canvas").getContext("2d")
+    if (!pen) return color
+    a = Number(/\/ ([\d.]+)\)$/.exec(color)?.[1] ?? 1)
+    pen.fillStyle = color.replace(/ \/ [\d.]+\)$/, ")")
+    pen.fillRect(0, 0, 1, 1)
+    ;[r, g, b] = pen.getImageData(0, 0, 1, 1).data
+  }
+  if (a === 0) return ""
+  return `#${[r, g, b, ...(a < 1 ? [a * 255] : [])]
+    .map((n) => Math.round(n).toString(16).padStart(2, "0"))
     .join("")}`
 }
 
@@ -233,7 +241,8 @@ export function EditPanel({
   readOriginal: <T>(read: () => T) => T
   onSelectParent: () => void
   onOpenScreen: (path: string) => void
-  onChange: (next: Values, original: Values) => void
+  /** step: 숫자 칸을 한 번 잡고 바꾼 동안 같은 번호 */
+  onChange: (next: Values, original: Values, step?: number) => void
 }) {
   const [original] = React.useState(() =>
     readOriginal(() => readValues(element, target, tokens))
@@ -310,10 +319,11 @@ export function EditPanel({
         }
         // rounded-full은 아주 큰 값으로 읽힌다
         value={Math.min(999, Number(now[prop]))}
-        onChange={(n) =>
+        onChange={(n, step) =>
           onChange(
             { [prop]: String(n), ...(also && { [also]: String(n) }) },
-            original
+            original,
+            step
           )
         }
       />
@@ -392,7 +402,7 @@ export function EditPanel({
               {token?.name ?? (color ? "스타일 없음" : "Color style 선택")}
             </span>
             <span className="text-fg-neutral-solid uppercase">
-              {color?.replace("#", "")}
+              {color && colorText(color).replace("#", "")}
             </span>
           </button>
         )}

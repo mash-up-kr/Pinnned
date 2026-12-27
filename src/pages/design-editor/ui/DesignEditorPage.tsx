@@ -2,7 +2,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
-import { isLength, parseTarget, previewCss, selectorOf } from "../model/edits"
+import { parseTarget, previewCss, selectorOf } from "../model/edits"
 import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
 import { record, redo, startHistory, undo } from "../model/history"
@@ -93,8 +93,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     update: (prev: Array<Edit>) => Array<Edit>,
     key?: string
   ) => {
-    const at = Date.now()
-    setHistory((h) => record(h, update(h.now), at, key))
+    setHistory((h) => record(h, update(h.now), key))
   }
   const [form, setForm] = React.useState<PrForm>({
     summary: "",
@@ -188,8 +187,7 @@ export function DesignEditorPage({ css }: { css: string }) {
   // 다른 탭에서 고친 것도 받아 온다. 받지 않으면 나중에 고친 탭이 먼저 고친 것을 지운다
   React.useEffect(() => {
     const sync = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY)
-        setHistory((h) => record(h, loadEdits(), Date.now()))
+      if (e.key === STORAGE_KEY) setHistory((h) => record(h, loadEdits()))
     }
     window.addEventListener("storage", sync)
     return () => window.removeEventListener("storage", sync)
@@ -341,6 +339,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     // 꺼진 버튼은 click이 오지 않아 누르는 순간에 고른다
     const onDown = (e: PointerEvent) => {
       block(e)
+      // 클릭을 막으면 숫자 칸이 닫히지 않아 쓰던 계산식이 사라진다
+      if (document.activeElement instanceof HTMLInputElement)
+        document.activeElement.blur()
       if (e.button === 0) select(markOf(e))
     }
     const onOver = (e: Event) => {
@@ -371,14 +372,21 @@ export function DesignEditorPage({ css }: { css: string }) {
   )
   const isSame = (a: Target, b: Target) => a.id === b.id && a.cls === b.cls
 
-  const change = (el: Element, on: Target, next: Values, original: Values) => {
+  const change = (
+    el: Element,
+    on: Target,
+    next: Values,
+    original: Values,
+    step?: number
+  ) => {
     const same = el.ownerDocument.querySelectorAll(selectorOf(on)).length
     // 되돌린 뒤 다시 고치면 다른 화면일 수 있어 새로 뜬다
     if (!(on.id in snapshots) || !edits.some((e) => isSame(e.target, on)))
       setSnapshots({ ...snapshots, [on.id]: takeSnapshot(el.ownerDocument) })
     const props = Object.keys(next) as Array<Prop>
-    // 색·글자 스타일은 하나씩, 숫자는 이어서 바꾼 만큼 한 번에 되돌린다
-    const key = props.every(isLength) ? `${on.id} ${props.join()}` : undefined
+    // 색·글자 스타일은 하나씩, 숫자는 한 번 잡고 바꾼 만큼 한 번에 되돌린다
+    const key =
+      step === undefined ? undefined : `${on.id} ${props.join()} ${step}`
     setEdits((prev) => {
       const old = prev.find((e) => isSame(e.target, on))
       const before = { ...original, ...old?.before }
@@ -614,9 +622,9 @@ export function DesignEditorPage({ css }: { css: string }) {
                 const parent = selected.parentElement?.closest("[data-ds]")
                 if (parent) select(parent)
               }}
-              onChange={(next, original) => {
+              onChange={(next, original, step) => {
                 setShowBefore(false)
-                change(selected, target, next, original)
+                change(selected, target, next, original, step)
               }}
             />
           ) : (
