@@ -80,15 +80,17 @@ const SAFE_AREA =
 /** 한 파일의 코드에서 스타일 문자열만 바꾼다. 위치가 어긋나면 고치지 않고 멈춘다. */
 export function applyEdits(source, edits) {
   let code = lf(source)
+  const stale = edits.filter(
+    ({ at, from }) =>
+      !/["'`]/.test(code[at]) ||
+      code.slice(at + 1, at + 1 + from.length) !== from
+  )
+  if (stale.length > 0)
+    throw new Error(
+      `그 사이 코드가 바뀌었어요. Changes에서 Reset한 뒤 다시 골라 주세요: ${stale.map((e) => e.label).join(", ")}`
+    )
   for (const { at, from, to } of [...edits].sort((a, b) => b.at - a.at)) {
     const start = at + 1
-    if (
-      !/["'`]/.test(code[at]) ||
-      code.slice(start, start + from.length) !== from
-    )
-      throw new Error(
-        "그 사이 코드가 바뀌었어요. 새로고침한 뒤 다시 골라 주세요."
-      )
     const own = new Set(from.split(/\s+/))
     const added = to.split(/\s+/).filter((c) => c && !own.has(c))
     // 따옴표나 중괄호가 끼면 스타일이 아니라 코드가 된다

@@ -70,7 +70,7 @@ function seedSampleData() {
 
 function loadEdits(): Array<Edit> {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "[]")
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")
   } catch {
     return []
   }
@@ -80,8 +80,8 @@ export function DesignEditorPage({ css }: { css: string }) {
   const tokens = React.useMemo(() => parseTokens(css), [css])
   const [startUrl] = React.useState(() => {
     seedSampleData()
-    // 새로고침해도 보던 화면에서 이어간다
-    const last = sessionStorage.getItem(SCREEN_KEY)
+    // 새로고침하거나 탭을 닫았다 열어도 보던 화면에서 이어간다
+    const last = localStorage.getItem(SCREEN_KEY)
     return last?.startsWith("/") ? last : START
   })
   const [picking, setPicking] = React.useState(false)
@@ -137,7 +137,7 @@ export function DesignEditorPage({ css }: { css: string }) {
   React.useEffect(() => {
     const save = () => {
       const at = frameRef.current?.contentWindow?.location
-      if (at) sessionStorage.setItem(SCREEN_KEY, at.pathname + at.search)
+      if (at) localStorage.setItem(SCREEN_KEY, at.pathname + at.search)
     }
     window.addEventListener("pagehide", save)
     return () => window.removeEventListener("pagehide", save)
@@ -182,8 +182,18 @@ export function DesignEditorPage({ css }: { css: string }) {
   }, [sheets, edits, tokens, showBefore])
 
   React.useEffect(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(edits))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(edits))
   }, [edits])
+
+  // 다른 탭에서 고친 것도 받아 온다. 받지 않으면 나중에 고친 탭이 먼저 고친 것을 지운다
+  React.useEffect(() => {
+    const sync = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY)
+        setHistory((h) => record(h, loadEdits(), Date.now()))
+    }
+    window.addEventListener("storage", sync)
+    return () => window.removeEventListener("storage", sync)
+  }, [])
 
   // 화면을 옮기거나 창이 닫혀 사라진 레이어는 선택을 푼다
   React.useEffect(() => {
@@ -206,7 +216,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     frameRef.current?.contentWindow?.location.assign(path)
   }
 
-  /** 새로고침으로 사라진 비교 화면은 지금 보이는 화면에서 다시 뜬다. */
+  /** 편집기를 다시 열어 사라진 비교 화면은 지금 보이는 화면에서 다시 뜬다. */
   const submit = () => {
     const doc = frameRef.current?.contentDocument
     const found = edits.filter(

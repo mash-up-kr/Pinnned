@@ -19,12 +19,15 @@ describe("applyEdits", () => {
       ])
     ).toBe(`<div className="flex p-10"><b className="flex -mt-2" /></div>`)
   })
-  it("코드가 바뀌어 위치가 어긋나면 멈춘다", () => {
+  it("코드가 바뀌어 위치가 어긋나면 어느 것인지 알리고 멈춘다", () => {
     expect(() =>
-      applyEdits(code, [{ at: first + 1, from: "p-4 flex", to: "flex" }])
-    ).toThrow()
+      applyEdits(code, [
+        { at: first, from: "p-4 flex", to: "flex", label: "제목" },
+        { at: first + 1, from: "p-4 flex", to: "flex", label: "버튼" },
+        { at: second, from: "p-5 flex", to: "flex", label: "설명" },
+      ])
+    ).toThrow(/^(?!.*제목).*버튼, 설명/)
   })
-
   it("노치·홈 바를 피하는 계산식만 괄호를 받는다", () => {
     const to = (cls) => () =>
       applyEdits(code, [{ at: first, from: "p-4 flex", to: cls }])

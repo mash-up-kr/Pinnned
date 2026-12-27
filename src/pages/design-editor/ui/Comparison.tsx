@@ -107,7 +107,7 @@ export async function checkLayout(
       ...found.flat(),
       ...missing.map(
         (label) =>
-          `${label}: 새로고침해서 화면이 깨지는지 확인하지 못했어요. 그 화면을 연 뒤 다시 눌러 주세요`
+          `${label}: 편집기를 다시 열어서 화면이 깨지는지 확인하지 못했어요. 그 화면을 연 뒤 다시 눌러 주세요`
       ),
     ]),
   ]
@@ -183,8 +183,8 @@ export function Comparison({
       ))}
       {missing.length > 0 && (
         <p className="text-fg-neutral-solid">
-          새로고침해서 비교 화면이 없어요: {missing.join(", ")}. 해당 화면을 연
-          뒤 다시 수정 PR 올리기를 누르면 보여요.
+          편집기를 다시 열어서 비교 화면이 없어요: {missing.join(", ")}. 해당
+          화면을 연 뒤 다시 수정 PR 올리기를 누르면 보여요.
         </p>
       )}
     </div>
