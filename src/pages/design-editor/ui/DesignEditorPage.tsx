@@ -7,7 +7,7 @@ import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
 import { record, redo, startHistory, undo } from "../model/history"
 import { parseTokens } from "../model/tokens"
-import { describe, readLayers } from "../model/layers"
+import { describe, findLayer, readLayers } from "../model/layers"
 import { takeSnapshot } from "./Comparison"
 import { ChangeList } from "./ChangeList"
 import { EditPanel } from "./EditPanel"
@@ -24,6 +24,7 @@ const START = "/map-google"
 
 const STORAGE_KEY = "design-editor-edits"
 const SCREEN_KEY = "design-editor-screen"
+const FORM_KEY = "design-editor-form"
 /** 창보다 크면 줄여서 맞춘다. 숫자는 고른 배율 */
 const ZOOMS = ["fit", 0.5, 0.75, 1, 1.5, 2] as const
 const PICKING = "data-ds-picking"
@@ -40,16 +41,22 @@ html{scrollbar-width:none}
 [${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
 [${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
 
-/** 앱 화면이 읽는 가짜 로그인·여행팟. 실제 계정이나 서버와 관련 없다. */
-function seedSampleData() {
-  const me = { id: "user-1", nickname: "디자이너", profileImageUrl: null }
+const me = { id: "user-1", nickname: "디자이너", profileImageUrl: null }
+
+/** 가짜 로그인. 랜딩은 로그인하지 않아야 열리고 나머지는 로그인해야 열린다 */
+function seedSession(path: string) {
+  const isAuthenticated = path !== "/"
   localStorage.setItem(
     "photato-session-mock",
     JSON.stringify({
-      state: { currentUser: me, isAuthenticated: true },
+      state: { currentUser: isAuthenticated ? me : null, isAuthenticated },
       version: 0,
     })
   )
+}
+
+/** 앱 화면이 읽는 가짜 여행팟. 실제 계정이나 서버와 관련 없다. */
+function seedSampleData() {
   // 팟이 하나라도 있으면 사진이 채워진 "우두머리" 팟이 함께 생긴다 (travel-pot의 pot.store)
   const pot = {
     id: "pot-1",
@@ -68,13 +75,15 @@ function seedSampleData() {
   document.cookie = "pinnned_locale=ko; Path=/; SameSite=Lax"
 }
 
-function loadEdits(): Array<Edit> {
+function load<T>(key: string, empty: T): T {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]")
+    return JSON.parse(localStorage.getItem(key) ?? "") ?? empty
   } catch {
-    return []
+    return empty
   }
 }
+
+const loadEdits = () => load<Array<Edit>>(STORAGE_KEY, [])
 
 export function DesignEditorPage({ css }: { css: string }) {
   const tokens = React.useMemo(() => parseTokens(css), [css])
@@ -82,7 +91,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     seedSampleData()
     // 새로고침하거나 탭을 닫았다 열어도 보던 화면에서 이어간다
     const last = localStorage.getItem(SCREEN_KEY)
-    return last?.startsWith("/") ? last : START
+    const url = last?.startsWith("/") ? last : START
+    seedSession(url)
+    return url
   })
   const [picking, setPicking] = React.useState(false)
   const [showBefore, setShowBefore] = React.useState(false)
@@ -95,14 +106,18 @@ export function DesignEditorPage({ css }: { css: string }) {
   ) => {
     setHistory((h) => record(h, update(h.now), key))
   }
-  const [form, setForm] = React.useState<PrForm>({
-    summary: "",
-    reason: "",
-    figma: false,
-  })
+  const [form, setForm] = React.useState(() =>
+    load<PrForm>(FORM_KEY, { summary: "", reason: "", figma: false })
+  )
+  React.useEffect(() => {
+    localStorage.setItem(FORM_KEY, JSON.stringify(form))
+  }, [form])
   const [layers, setLayers] = React.useState<Array<Layer>>([])
   /** Changes에서 눌러 찾아가는 레이어. 화면이 열리면 고른다 */
   const wanted = React.useRef<Target | null>(null)
+  /** 화면을 열어도 보이지 않는 변경. 메뉴나 창을 직접 열어야 한다 */
+  const [hidden, setHidden] = React.useState<Edit | null>(null)
+  const pressed = React.useRef({ screen: "", names: [] as Array<string> })
   const [submitting, setSubmitting] = React.useState(false)
   /** 고친 요소마다 그때의 화면. 올리기 전 비교에 쓴다 */
   const [snapshots, setSnapshots] = React.useState<Record<string, Snapshot>>({})
@@ -153,6 +168,8 @@ export function DesignEditorPage({ css }: { css: string }) {
     for (const e of doc?.querySelectorAll(`[${SAME}]`) ?? [])
       e.removeAttribute(SAME)
     if (el) {
+      wanted.current = null
+      setHidden(null)
       const on = parseTarget(el.getAttribute("data-ds") ?? "")
       for (const e of doc?.querySelectorAll(selectorOf(on)) ?? [])
         e.setAttribute(SAME, "")
@@ -208,6 +225,11 @@ export function DesignEditorPage({ css }: { css: string }) {
 
   const openScreen = (path: string) => {
     select(null)
+    wanted.current = null
+    setHidden(null)
+    seedSession(path)
+    // 화면을 새로 열면 열어 둔 메뉴나 창도 닫힌다
+    pressed.current = { screen: "", names: [] }
     setSheets(null)
     setSubmitting(false)
     setShowBefore(false)
@@ -232,19 +254,23 @@ export function DesignEditorPage({ css }: { css: string }) {
   }
 
   const openEdit = (edit: Edit) => {
-    wanted.current = edit.target
-    setPicking(true)
     const doc = frameRef.current?.contentDocument
-    const el = doc?.querySelector(selectorOf(edit.target))
+    const el = doc && findLayer(doc, edit.target)
+    if (!el && edit.screen) openScreen(edit.screen)
+    setHidden(null)
+    setPicking(true)
+    wanted.current = edit.target
     // 이미 Edit이면 바로, 아니면 레이어를 읽은 뒤 고른다
     if (el && picking) showWanted(doc)
-    else if (!el && edit.screen) openScreen(edit.screen)
+    // 화면이 열릴 시간을 주고도 못 찾으면 여는 법을 알려준다
+    window.setTimeout(() => {
+      if (wanted.current === edit.target) setHidden(edit)
+    }, 1500)
   }
 
   const showWanted = React.useCallback(
     (doc: Document | null | undefined) => {
-      const el =
-        wanted.current && doc?.querySelector(selectorOf(wanted.current))
+      const el = wanted.current && doc && findLayer(doc, wanted.current)
       if (!el) return
       wanted.current = null
       select(el)
@@ -282,7 +308,10 @@ export function DesignEditorPage({ css }: { css: string }) {
   const restart = () => {
     select(null)
     setSheets(null)
+    wanted.current = null
+    setHidden(null)
     seedSampleData()
+    seedSession(START)
     setPicking(false)
     frameRef.current?.contentWindow?.location.assign(START)
   }
@@ -323,6 +352,24 @@ export function DesignEditorPage({ css }: { css: string }) {
       win?.removeEventListener("keydown", onKey)
     }
   }, [sheets, selected, select])
+
+  // 메뉴나 창 안의 레이어를 나중에 다시 찾을 수 있게, 무엇을 눌러 열었는지 기억한다
+  React.useEffect(() => {
+    const win = frameRef.current?.contentWindow
+    if (!sheets || !win || picking) return
+    const remember = (e: Event) => {
+      const el = (e.target as Element).closest("button,a,[role=button]")
+      if (!el) return
+      const screen = win.location.pathname
+      const before =
+        pressed.current.screen === screen ? pressed.current.names : []
+      // 창 안의 창까지 세 번이면 닿는다
+      pressed.current = { screen, names: [...before, describe(el)].slice(-3) }
+    }
+    // 드롭다운은 누르는 순간 열려 click이 다른 곳으로 간다
+    win.addEventListener("pointerdown", remember, true)
+    return () => win.removeEventListener("pointerdown", remember, true)
+  }, [sheets, picking])
 
   // 고르기 모드에서는 앱이 클릭을 받지 못하게 먼저 가로챈다
   React.useEffect(() => {
@@ -379,6 +426,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     original: Values,
     step?: number
   ) => {
+    const screen = el.ownerDocument.location.pathname
     const same = el.ownerDocument.querySelectorAll(selectorOf(on)).length
     // 되돌린 뒤 다시 고치면 다른 화면일 수 있어 새로 뜬다
     if (!(on.id in snapshots) || !edits.some((e) => isSame(e.target, on)))
@@ -400,7 +448,12 @@ export function DesignEditorPage({ css }: { css: string }) {
           old?.label ?? describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : ""),
         values,
         before,
-        screen: old?.screen ?? el.ownerDocument.location.pathname,
+        screen: old?.screen ?? screen,
+        path: old
+          ? old.path
+          : pressed.current.screen === screen
+            ? pressed.current.names
+            : [],
       }
       const rest = prev.filter((e) => e !== old)
       if (Object.keys(values).length === 0) return rest
@@ -629,9 +682,11 @@ export function DesignEditorPage({ css }: { css: string }) {
             />
           ) : (
             <p className="p-4 text-fg-neutral-solid">
-              {picking
-                ? "고칠 레이어를 화면에서 선택해 주세요."
-                : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
+              {hidden
+                ? `"${hidden.label}"은(는) 메뉴나 창을 열어야 보여요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 눌러 연` : "직접 연"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
+                : picking
+                  ? "고칠 레이어를 화면에서 선택해 주세요."
+                  : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
             </p>
           )}
         </div>

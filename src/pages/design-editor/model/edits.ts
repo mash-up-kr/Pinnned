@@ -87,6 +87,8 @@ export interface Edit {
   before: Values
   /** 고친 화면의 주소. 목록에서 눌러 돌아갈 때 쓴다 */
   screen?: string
+  /** 고치기 전에 그 화면에서 누른 것들. 메뉴나 창 안의 레이어를 다시 찾는 길이다 */
+  path?: Array<string>
 }
 
 export function parseTarget(mark: string): Target {
