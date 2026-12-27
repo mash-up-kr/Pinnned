@@ -363,7 +363,8 @@ export function DesignEditorPage({ css }: { css: string }) {
 
   const change = (el: Element, on: Target, next: Values, original: Values) => {
     const same = el.ownerDocument.querySelectorAll(selectorOf(on)).length
-    if (!(on.id in snapshots))
+    // 되돌린 뒤 다시 고치면 다른 화면일 수 있어 새로 뜬다
+    if (!(on.id in snapshots) || !edits.some((e) => isSame(e.target, on)))
       setSnapshots({ ...snapshots, [on.id]: takeSnapshot(el.ownerDocument) })
     const props = Object.keys(next) as Array<Prop>
     // 색·글자 스타일은 하나씩, 숫자는 이어서 바꾼 만큼 한 번에 되돌린다
