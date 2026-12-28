@@ -1,6 +1,6 @@
 import { previewCss, selectorOf } from "../model/edits"
 import { FRAME } from "../model/frame"
-import { findBreaks, readShapes } from "../model/layout"
+import { findBreaks, findEscapes, readBoxes, readShapes } from "../model/layout"
 import type { Edit } from "../model/edits"
 import type { DesignTokens } from "../model/tokens"
 
@@ -59,7 +59,10 @@ function groupShots(
   return { shots, missing }
 }
 
-/** 고치기 전후 화면을 보이지 않게 그려 보고, 글자가 깨진 곳을 찾는다. */
+/** 기준 화면과 좁은 안드로이드 휴대폰 */
+const WIDTHS = [FRAME.width, 360]
+
+/** 고치기 전후 화면을 휴대폰 너비마다 보이지 않게 그려 보고, 깨진 곳을 찾는다. */
 export async function checkLayout(
   edits: Array<Edit>,
   tokens: DesignTokens,
@@ -88,15 +91,29 @@ export async function checkLayout(
         await loaded
         const doc = frame.contentDocument
         if (!doc) return []
+        const measure = () =>
+          WIDTHS.map((width) => {
+            frame.style.width = `${width}px`
+            return { texts: readShapes(doc), boxes: readBoxes(doc) }
+          })
         await doc.fonts.ready
-        const before = readShapes(doc)
+        const before = measure()
         const style = doc.createElement("style")
         style.textContent = css
         doc.head.append(style)
         // 굵기가 바뀌면 글꼴을 새로 받을 수 있다
         doc.body.getBoundingClientRect()
         await doc.fonts.ready
-        return findBreaks(before, readShapes(doc))
+        const [usual, narrow] = measure().map((now, i) => [
+          ...findBreaks(before[i].texts, now.texts),
+          ...findEscapes(before[i].boxes, now.boxes),
+        ])
+        return [
+          ...usual,
+          ...narrow
+            .filter((message) => !usual.includes(message))
+            .map((message) => `폭 ${WIDTHS[1]}px 휴대폰에서 ${message}`),
+        ]
       } finally {
         frame.remove()
       }
