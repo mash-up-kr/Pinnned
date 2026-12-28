@@ -1,36 +1,30 @@
 import * as React from "react"
 import { Component, Plus } from "lucide-react"
 
-import {
-  LENGTHS,
-  TOKENS,
-  classFor,
-  cssOf,
-  isAuto,
-  isLocked,
-  isSafeArea,
-} from "../model/edits"
+import { TOKENS, baseOf, isLocked, isSafeArea } from "../model/edits"
 import { colorText } from "../model/changes"
 import { fetchScreens, pathOf } from "../model/pr"
-import { NumberField } from "./NumberField"
+import { readFontSize, readValues } from "../model/read"
+import { flowOf } from "../model/styles"
+import { AlignmentFields } from "./AlignmentFields"
 import { ScreenList } from "./PrDialog"
+import { ShadowSection } from "./ShadowSection"
+import { SizeFields } from "./SizeFields"
+import { TypeSection } from "./TypeSection"
+import {
+  ColorList,
+  Field,
+  Hint,
+  IconButton,
+  LOCKED,
+  LengthField,
+  Section,
+} from "./fields"
 import type { AppScreen } from "../model/pr"
-import type {
-  LengthProp,
-  Prop,
-  Target,
-  TokenProp,
-  Values,
-} from "../model/edits"
+import type { Prop, Target, TokenProp, Values } from "../model/edits"
 import type { DesignTokens } from "../model/tokens"
+import type { Panel } from "./fields"
 import { cn } from "@/shared/lib/utils"
-
-const WEIGHTS: Record<string, string> = {
-  "400": "Regular",
-  "500": "Medium",
-  "600": "SemiBold",
-  "700": "Bold",
-}
 
 type ColorProp = Exclude<TokenProp, "text">
 type BoxName = "padding" | "margin"
@@ -68,7 +62,6 @@ const COLOR_GROUPS: Record<ColorProp, string> = {
   borderColor: "stroke-",
 }
 
-const LOCKED = "상황에 따라 달라지는 값이라 FE에게 요청해 주세요"
 const NOTCH =
   "노치 높이는 휴대폰에서 자동으로 더해져요. 노치를 뺀 값을 적어 주세요."
 /** 편집기 화면에는 노치·홈 바가 없어, 피그마 값을 그대로 옮기면 어긋난다 */
@@ -76,148 +69,6 @@ const SAFE_AREA_HINT = {
   pt: NOTCH,
   mt: NOTCH,
   pb: "홈 바 높이가 포함된 값이에요.",
-}
-
-/** 화면에 나온 색을 #rrggbb로, 반투명하면 #rrggbbaa로. 투명하면 빈 값 */
-function hexOf(color = ""): string {
-  let [r, g, b, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number)
-  if (!color.startsWith("rgb")) {
-    // bg-…/60은 oklab(… / 0.6)으로 나온다. 불투명하게 칠해 rgb로 읽는다
-    const pen = document.createElement("canvas").getContext("2d")
-    if (!pen) return color
-    a = Number(/\/ ([\d.]+)\)$/.exec(color)?.[1] ?? 1)
-    pen.fillStyle = color.replace(/ \/ [\d.]+\)$/, ")")
-    pen.fillRect(0, 0, 1, 1)
-    ;[r, g, b] = pen.getImageData(0, 0, 1, 1).data
-  }
-  if (a === 0) return ""
-  return `#${[r, g, b, ...(a < 1 ? [a * 255] : [])]
-    .map((n) => Math.round(n).toString(16).padStart(2, "0"))
-    .join("")}`
-}
-
-/** 화면에 나온 글자 모양. 숫자가 아닌 줄 높이(normal)는 피그마처럼 Auto */
-function readType(el: Element) {
-  const style = el.ownerDocument.defaultView?.getComputedStyle(el)
-  const px = (value = "") => {
-    const n = parseFloat(value)
-    return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : "Auto"
-  }
-  const weight = style?.fontWeight ?? ""
-  return {
-    weight: WEIGHTS[weight] ?? weight,
-    size: px(style?.fontSize),
-    lineHeight: px(style?.lineHeight),
-    letterSpacing: `${parseFloat(style?.letterSpacing ?? "") || 0}px`,
-  }
-}
-
-/**
- * 요소의 지금 값을 읽는다. 코드에 토큰이 적혀 있으면 그 이름을, 없으면(직접
- * 적었거나 바깥에서 물려받았으면) 화면에 나온 값을 쓴다.
- */
-function readValues(
-  el: Element,
-  { cls }: Target,
-  { texts, colors }: DesignTokens
-): Values {
-  const style = el.ownerDocument.defaultView?.getComputedStyle(el)
-  const values: Values = {}
-  for (const prop of Object.keys(LENGTHS) as Array<LengthProp>) {
-    const px = parseFloat(style?.getPropertyValue(cssOf(cls, prop)[0]) ?? "")
-    values[prop] = isAuto(el, prop)
-      ? "Auto"
-      : String(Number.isFinite(px) ? Math.round(px * 100) / 100 : 0)
-  }
-  const list = cls.split(/\s+/)
-  const named = (prop: TokenProp, names: Array<{ name: string }>) =>
-    names.find((t) => list.includes(classFor(prop, t.name)))?.name ?? ""
-  const type = readType(el)
-  values.text =
-    named("text", texts) || `${type.weight} · ${type.size}/${type.lineHeight}`
-  values.color = named("color", colors) || hexOf(style?.color)
-  values.bg = named("bg", colors) || hexOf(style?.backgroundColor)
-  values.borderColor =
-    named("borderColor", colors) || hexOf(style?.borderTopColor)
-  return values
-}
-
-/** 미리보기로 크기가 달라져도 W·H가 따라가게 한다. */
-function useSize(el: Element) {
-  const [size, setSize] = React.useState({ w: 0, h: 0 })
-  React.useEffect(() => {
-    const observer = new ResizeObserver(() => {
-      const { width, height } = el.getBoundingClientRect()
-      setSize({ w: Math.round(width), h: Math.round(height) })
-    })
-    observer.observe(el, { box: "border-box" })
-    return () => observer.disconnect()
-  }, [el])
-  return size
-}
-
-function Section({
-  title,
-  hint,
-  action,
-  children,
-}: {
-  title: string
-  hint?: string
-  action?: React.ReactNode
-  children?: React.ReactNode
-}) {
-  return (
-    <section className="flex flex-col gap-2 border-t border-stroke-neutral-weak px-4 py-3">
-      <div className="flex h-6 items-center justify-between">
-        <h3 className="font-semibold">
-          {title}
-          {hint && (
-            <span className="ml-1 font-normal text-fg-neutral-solid">
-              {hint}
-            </span>
-          )}
-        </h3>
-        {action}
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-fg-neutral-solid">{label}</span>
-      {children}
-    </div>
-  )
-}
-
-function ReadOnly({
-  icon,
-  value,
-  title,
-}: {
-  icon?: string
-  value: string
-  title?: string
-}) {
-  return (
-    <span
-      title={title}
-      className="flex h-6 items-center gap-2 rounded-[5px] border border-stroke-neutral-weak px-2 text-fg-neutral-solid"
-    >
-      {icon && <span>{icon}</span>}
-      <span className="truncate">{value}</span>
-    </span>
-  )
 }
 
 export function EditPanel({
@@ -247,7 +98,10 @@ export function EditPanel({
   const [original] = React.useState(() =>
     readOriginal(() => readValues(element, target, tokens))
   )
-  const [type] = React.useState(() => readOriginal(() => readType(element)))
+  const [flow] = React.useState(() => readOriginal(() => flowOf(element)))
+  const [fontSize] = React.useState(() =>
+    readOriginal(() => readFontSize(element))
+  )
   const [display] = React.useState(
     () =>
       element.ownerDocument.defaultView?.getComputedStyle(element).display ?? ""
@@ -257,7 +111,6 @@ export function EditPanel({
     margin: original.ml !== original.mr || original.mt !== original.mb,
   })
   const [openPicker, setOpenPicker] = React.useState<ColorProp | null>(null)
-  const { w, h } = useSize(element)
   const path = pathOf({ target })
   const [screens, setScreens] = React.useState<Array<AppScreen>>([])
   React.useEffect(() => {
@@ -271,12 +124,23 @@ export function EditPanel({
     }
   }, [path])
 
-  const now = { ...original, ...values }
+  const now = {
+    ...baseOf(original, values, tokens.texts),
+    ...values,
+  }
   const locked = (prop: Prop) => isLocked(element, target, prop, tokens)
+  const panel: Panel = {
+    original,
+    now,
+    values,
+    locked,
+    set: (next, step) => onChange(next, original, step),
+  }
 
   const isImage = /^(?:img|svg)$/i.test(element.tagName)
+  const isInput = /^(?:input|textarea|select)$/i.test(element.tagName)
   const hasText =
-    /^(?:input|textarea|select)$/i.test(element.tagName) ||
+    isInput ||
     [...element.childNodes].some(
       (n) => n.nodeType === 3 && n.textContent?.trim()
     )
@@ -285,51 +149,6 @@ export function EditPanel({
   const everywhere = screens.some((s) => s.everywhere)
   const named = screens.filter((s) => !s.everywhere)
   const isWide = screens.length > 1 && named.length > 0
-  // 고치기 전에는 토큰에 굵기를 덧쓴 곳이 있어 화면에 나온 값을 보여준다
-  const textStyle = tokens.texts.find((t) => t.name === values.text)
-  const shown = textStyle
-    ? {
-        weight: WEIGHTS[textStyle.weight] ?? textStyle.weight,
-        size: String(parseFloat(textStyle.size)),
-        lineHeight: String(parseFloat(textStyle.lineHeight)),
-        letterSpacing: textStyle.letterSpacing,
-      }
-    : type
-
-  const number = (
-    prop: LengthProp,
-    icon: string,
-    name: string = LENGTHS[prop].label,
-    also?: LengthProp
-  ) => {
-    if (now[prop] === "Auto")
-      return <ReadOnly key={prop} icon={icon} value="Auto" title={LOCKED} />
-    const off = locked(prop) || (also !== undefined && locked(also))
-    return (
-      <NumberField
-        key={prop}
-        icon={icon}
-        label={name}
-        min={LENGTHS[prop].min}
-        disabled={off}
-        title={off ? LOCKED : name}
-        changed={
-          values[prop] !== undefined ||
-          (also !== undefined && values[also] !== undefined)
-        }
-        // rounded-full은 아주 큰 값으로 읽힌다
-        value={Math.min(999, Number(now[prop]))}
-        onChange={(n, step) =>
-          onChange(
-            { [prop]: String(n), ...(also && { [also]: String(n) }) },
-            original,
-            step
-          )
-        }
-      />
-    )
-  }
-
   const box = (name: BoxName) => {
     // 양쪽 값이 다르면 한 칸으로 보여줄 수 없다
     const same = AXES[name].every(([a, b]) => now[a] === now[b])
@@ -338,30 +157,34 @@ export function EditPanel({
       <div className="flex items-start gap-2">
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
           {open
-            ? SIDES[name].map(([prop, icon]) => number(prop, icon))
-            : AXES[name].map(([a, b, icon, title]) =>
-                number(a, icon, title, b)
-              )}
+            ? SIDES[name].map(([prop, icon]) => (
+                <LengthField key={prop} panel={panel} prop={prop} icon={icon} />
+              ))
+            : AXES[name].map(([a, b, icon, title]) => (
+                <LengthField
+                  key={title}
+                  panel={panel}
+                  prop={a}
+                  also={b}
+                  icon={icon}
+                  name={title}
+                />
+              ))}
         </div>
-        <button
-          type="button"
-          aria-label={`Individual ${name}`}
+        <IconButton
+          label={`Individual ${name}`}
           title={
             same ? `Individual ${name}` : "네 방향 값이 달라 따로 보여줘요"
           }
-          aria-pressed={open}
+          pressed={open}
           disabled={!same}
-          className={cn(
-            "flex size-6 shrink-0 items-center justify-center rounded-[5px]",
-            open ? "bg-[#e5f4ff] text-[#0d99ff]" : "hover:bg-bg-neutral-solid"
-          )}
-          onClick={() => setSplit((s) => ({ ...s, [name]: !open }))}
+          onClick={() => setSplit((old) => ({ ...old, [name]: !open }))}
         >
           <span
             aria-hidden
             className="size-3 rounded-[2px] border border-dashed border-current"
           />
-        </button>
+        </IconButton>
       </div>
     )
   }
@@ -369,18 +192,14 @@ export function EditPanel({
   const safeAreaHint = (props: Array<keyof typeof SAFE_AREA_HINT>) =>
     props
       .filter((prop) => isSafeArea(target.cls, prop))
-      .map((prop) => (
-        <p key={prop} className="text-fg-neutral-solid">
-          {SAFE_AREA_HINT[prop]}
-        </p>
-      ))
+      .map((prop) => <Hint key={prop}>{SAFE_AREA_HINT[prop]}</Hint>)
 
   const colorRow = (prop: ColorProp) => {
     const token = tokens.colors.find((c) => c.name === now[prop])
     // 토큰을 쓰지 않은 색은 화면에 나온 값으로 보여준다
     const color = token?.value ?? now[prop]
     const open = openPicker === prop
-    if (locked(prop)) return <p className="text-fg-neutral-solid">{LOCKED}</p>
+    if (locked(prop)) return <Hint>{LOCKED}</Hint>
     return (
       <>
         {(color || open) && (
@@ -407,33 +226,15 @@ export function EditPanel({
           </button>
         )}
         {open && (
-          <ul className="max-h-56 overflow-y-auto rounded-[5px] border border-stroke-neutral-weak py-1">
-            {tokens.colors
-              .filter(
-                (c) =>
-                  c.name.startsWith(COLOR_GROUPS[prop]) ||
-                  !/^(?:bg|fg|stroke)-/.test(c.name)
-              )
-              .map((c) => (
-                <li key={c.name}>
-                  <button
-                    type="button"
-                    aria-pressed={now[prop] === c.name}
-                    className={cn(
-                      "flex h-7 w-full items-center gap-2 px-2 text-left hover:bg-bg-neutral-solid",
-                      now[prop] === c.name && "bg-[#e5f4ff]"
-                    )}
-                    onClick={() => onChange({ [prop]: c.name }, original)}
-                  >
-                    <span
-                      className="size-4 shrink-0 rounded-full border border-stroke-neutral-weak"
-                      style={{ backgroundColor: c.value }}
-                    />
-                    <span className="truncate">{c.name}</span>
-                  </button>
-                </li>
-              ))}
-          </ul>
+          <ColorList
+            colors={tokens.colors.filter(
+              (c) =>
+                c.name.startsWith(COLOR_GROUPS[prop]) ||
+                !/^(?:bg|fg|stroke)-/.test(c.name)
+            )}
+            selected={now[prop]}
+            onPick={(c) => panel.set({ [prop]: c.name })}
+          />
         )}
       </>
     )
@@ -451,14 +252,12 @@ export function EditPanel({
       action={
         !now[prop] &&
         !locked(prop) && (
-          <button
-            type="button"
-            aria-label={`Add ${title.toLowerCase()} ${hint ?? ""}`.trim()}
-            className="flex size-6 items-center justify-center rounded-[5px] hover:bg-bg-neutral-solid"
+          <IconButton
+            label={`Add ${title.toLowerCase()} ${hint ?? ""}`.trim()}
             onClick={() => setOpenPicker(openPicker === prop ? null : prop)}
           >
             <Plus className="size-3.5" />
-          </button>
+          </IconButton>
         )
       }
     >
@@ -510,34 +309,8 @@ export function EditPanel({
       )}
 
       <Section title={isFlex ? "Auto layout" : "Layout"}>
-        {isImage && /\bsize-/.test(target.cls) && !locked("size") ? (
-          <Field label="Dimensions">{number("size", "W H")}</Field>
-        ) : (
-          <Field label="Dimensions">
-            <div className="grid grid-cols-2 gap-2 pr-8">
-              <ReadOnly icon="W" value={String(w)} />
-              <ReadOnly icon="H" value={String(h)} />
-            </div>
-          </Field>
-        )}
-        {original.minh !== "0" && /\bmin-h-\d/.test(target.cls) && (
-          <Field label="Min height">
-            <div className="grid grid-cols-2 gap-2 pr-8">
-              {number("minh", "↧")}
-            </div>
-            <p className="text-fg-neutral-solid">
-              Padding을 줄여도 이보다 작아지지 않아요. 누르는 곳은 44 이상을
-              권해요.
-            </p>
-          </Field>
-        )}
-        {isFlex && (
-          <Field label="Gap">
-            <div className="grid grid-cols-2 gap-2 pr-8">
-              {number("gap", "]·[")}
-            </div>
-          </Field>
-        )}
+        <SizeFields panel={panel} element={element} />
+        {isFlex && <AlignmentFields panel={panel} own={flow.own} />}
         {!isImage && (
           <Field label="Padding">
             {box("padding")}
@@ -553,52 +326,19 @@ export function EditPanel({
       <Section title="Appearance">
         <Field label="Corner radius">
           <div className="grid grid-cols-2 gap-2 pr-8">
-            {number("radius", "◜")}
+            <LengthField panel={panel} prop="radius" icon="◜" />
           </div>
         </Field>
       </Section>
 
       {hasText && (
-        <Section title="Typography">
-          {locked("text") ? (
-            <p className="text-fg-neutral-solid">{LOCKED}</p>
-          ) : (
-            <select
-              aria-label="Text style"
-              className={cn(
-                "h-6 w-full rounded-[5px] bg-bg-neutral-solid px-1.5",
-                values.text !== undefined && "text-[#0d99ff]"
-              )}
-              value={now.text}
-              onChange={(e) => onChange({ text: e.target.value }, original)}
-            >
-              {!tokens.texts.some((t) => t.name === original.text) && (
-                <option value={original.text}>
-                  스타일 없음 · {original.text}
-                </option>
-              )}
-              {tokens.texts.map((t) => (
-                <option key={t.name} value={t.name}>
-                  {`${t.name} · ${WEIGHTS[t.weight] ?? t.weight} · ${parseFloat(t.size)}/${parseFloat(t.lineHeight)}`}
-                </option>
-              ))}
-            </select>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Weight">
-              <ReadOnly value={shown.weight} />
-            </Field>
-            <Field label="Size">
-              <ReadOnly value={shown.size} />
-            </Field>
-            <Field label="Line height">
-              <ReadOnly value={shown.lineHeight} />
-            </Field>
-            <Field label="Letter spacing">
-              <ReadOnly value={shown.letterSpacing} />
-            </Field>
-          </div>
-        </Section>
+        <TypeSection
+          panel={panel}
+          texts={tokens.texts}
+          size={fontSize}
+          isInput={isInput}
+          isFlex={isFlex}
+        />
       )}
 
       {hasText && colorSection("color", "Fill", "Text")}
@@ -611,7 +351,7 @@ export function EditPanel({
           "Border",
           <Field label="Weight">
             <div className="grid grid-cols-2 gap-2 pr-8">
-              {number("border", "☰")}
+              <LengthField panel={panel} prop="border" icon="☰" />
             </div>
           </Field>
         )
@@ -621,18 +361,17 @@ export function EditPanel({
           hint="Border"
           action={
             !locked("border") && (
-              <button
-                type="button"
-                aria-label="Add stroke"
-                className="flex size-6 items-center justify-center rounded-[5px] hover:bg-bg-neutral-solid"
-                onClick={() => onChange({ border: "1" }, original)}
+              <IconButton
+                label="Add stroke"
+                onClick={() => panel.set({ border: "1" })}
               >
                 <Plus className="size-3.5" />
-              </button>
+              </IconButton>
             )
           }
         />
       )}
+      <ShadowSection panel={panel} colors={tokens.colors} />
     </div>
   )
 }

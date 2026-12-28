@@ -31,6 +31,7 @@ describe("스타일 값만 바뀌면 통과", () => {
     ["모서리", "rounded-[12px]", "rounded-[16px]"],
     ["색상 토큰", "text-neutral-500", "bg-bg-brand-solid"],
     ["크기", "size-5", "size-6"],
+    ["줄 높이", "leading-5", "leading-5.5"],
   ])("%s", (_, a, b) => expect(verdict(cls(a), cls(b))).toBe("pass"))
 
   it("className이 없던 요소에 추가", () =>

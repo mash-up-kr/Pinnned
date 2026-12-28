@@ -1,5 +1,7 @@
-import { LENGTHS, TOKENS, isLength } from "./edits"
+import { LENGTHS, TOKENS, isLength, isStyle } from "./edits"
+import { STYLES, WEIGHTS, WRAPS } from "./styles"
 import type { Edit, Prop } from "./edits"
+import type { Flow } from "./styles"
 
 export interface Change {
   label: string
@@ -17,6 +19,7 @@ const GROUPS: Array<[label: string, props: Array<Prop>]> = [
   ["Vertical padding", ["pt", "pb"]],
   ["Horizontal margin", ["ml", "mr"]],
   ["Vertical margin", ["mt", "mb"]],
+  ["Dimensions", ["w", "h"]],
 ]
 
 /** 반투명한 색을 피그마처럼 #ffffff 60%로 적는다 */
@@ -29,12 +32,54 @@ export const colorText = (value: string): string =>
         `${hex} ${Math.round((parseInt(alpha, 16) / 255) * 100)}%`
     )
 
-const textOf = (value: string | undefined) => colorText(value ?? "") || "없음"
+/** 이 정렬이 가로인지. 가로로 놓으면 justify가, 세로로 쌓으면 items가 가로다 */
+const isHorizontal = (prop: Prop, flow?: Flow) =>
+  (prop === "justify") === (flow?.own !== "col")
+
+function labelOf(prop: Prop, flow?: Flow): string {
+  if (prop === "items" || prop === "justify")
+    return isHorizontal(prop, flow) ? "Horizontal align" : "Vertical align"
+  if (isStyle(prop)) return STYLES[prop].label
+  return isLength(prop) ? LENGTHS[prop].label : TOKENS[prop].label
+}
+
+const capital = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1)
+
+function textOf(prop: Prop, value = "", flow?: Flow): string {
+  if (value === "" || value === "none") return "없음"
+  switch (prop) {
+    case "items":
+    case "justify": {
+      const [start, end] = isHorizontal(prop, flow)
+        ? ["Left", "Right"]
+        : ["Top", "Bottom"]
+      if (/^(?:start|stretch)$/.test(value)) return start
+      if (value === "end") return end
+      return value === "between" ? "Space between" : capital(value)
+    }
+    case "w":
+    case "h":
+    case "align":
+      return capital(value)
+    case "weight":
+      return WEIGHTS[value] ?? value
+    case "clamp":
+      return `${value}줄`
+    case "wrap":
+      return WRAPS[value as keyof typeof WRAPS]
+    case "shadow":
+      return `${value}%`
+    default:
+      return colorText(value)
+  }
+}
 
 export function groupChanges({
   values,
   before,
-}: Pick<Edit, "values" | "before">): Array<Change> {
+  flow,
+}: Pick<Edit, "values" | "before" | "flow">): Array<Change> {
   const left = new Set(Object.keys(values) as Array<Prop>)
   const changes: Array<Change> = []
   for (const prop of left) {
@@ -48,16 +93,13 @@ export function groupChanges({
             before[p] === before[prop]
         )
     )
-    const [label, props] = group ?? [
-      isLength(prop) ? LENGTHS[prop].label : TOKENS[prop].label,
-      [prop],
-    ]
+    const [label, props] = group ?? [labelOf(prop, flow), [prop]]
     for (const p of props) left.delete(p)
     changes.push({
       label,
       props,
-      from: textOf(before[prop]),
-      to: textOf(values[prop]),
+      from: textOf(prop, before[prop], flow),
+      to: textOf(prop, values[prop], flow),
     })
   }
   return changes

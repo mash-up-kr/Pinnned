@@ -13,18 +13,23 @@ export function NumberField({
   label,
   value,
   min,
-  disabled,
+  max = 999,
+  unit = 1,
+  disabled = false,
   changed,
-  title,
+  title = label,
   onChange,
 }: {
   icon: string
   label: string
   value: number
   min: number
-  disabled: boolean
+  max?: number
+  /** ↑↓나 끌기 한 번에 바뀌는 크기 */
+  unit?: number
+  disabled?: boolean
   changed: boolean
-  title: string
+  title?: string
   onChange: (value: number, step: number) => void
 }) {
   // 지우고 다시 쓰는 동안에는 빈 칸을 그대로 둔다
@@ -34,7 +39,7 @@ export function NumberField({
   const arrowAt = React.useRef(0)
   const begin = () => (step.current = ++lastStep)
   const commit = (n: number) =>
-    onChange(Math.min(999, Math.max(min, round(n))), step.current)
+    onChange(Math.min(max, Math.max(min, round(n))), step.current)
   // "8+", "10p"처럼 쓰는 중인 것은 틀린 것으로 보지 않는다
   const typed = draft?.replace(/[+\-*/.\sp]+$/i, "")
   const invalid = Boolean(typed) && parseLength(typed ?? "") === null
@@ -43,7 +48,7 @@ export function NumberField({
     <div
       title={invalid ? "숫자나 8+4 같은 계산식으로 적어 주세요" : title}
       className={cn(
-        "flex h-6 min-w-0 items-center rounded-[5px] border border-transparent bg-bg-neutral-solid focus-within:border-[#0d99ff] hover:border-stroke-neutral-weak focus-within:hover:border-[#0d99ff]",
+        "flex h-6 w-full min-w-0 items-center rounded-[5px] border border-transparent bg-bg-neutral-solid focus-within:border-[#0d99ff] hover:border-stroke-neutral-weak focus-within:hover:border-[#0d99ff]",
         invalid &&
           "border-stroke-danger-solid focus-within:border-stroke-danger-solid hover:border-stroke-danger-solid focus-within:hover:border-stroke-danger-solid",
         disabled && "opacity-40"
@@ -63,10 +68,9 @@ export function NumberField({
         }}
         onPointerMove={(e) => {
           if (!drag.current) return
-          const next = Math.round(
-            drag.current.from + (e.clientX - drag.current.x) / 4
-          )
-          if (next !== value) commit(next)
+          const { x, from } = drag.current
+          const next = Math.round(from / unit + (e.clientX - x) / 4) * unit
+          if (round(next) !== value) commit(next)
         }}
         onPointerUp={() => (drag.current = null)}
         onPointerCancel={() => (drag.current = null)}
@@ -81,7 +85,7 @@ export function NumberField({
         disabled={disabled}
         value={draft ?? String(value)}
         className={cn(
-          "h-full w-full min-w-0 bg-transparent pr-1 outline-none",
+          "h-full w-full min-w-0 bg-transparent outline-none",
           changed && "font-semibold text-[#0d99ff]"
         )}
         onFocus={(e) => {
@@ -106,7 +110,9 @@ export function NumberField({
           setDraft(null)
           if (Date.now() - arrowAt.current > ARROW_MS) begin()
           arrowAt.current = Date.now()
-          commit(value + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1))
+          const by =
+            (e.key === "ArrowUp" ? unit : -unit) * (e.shiftKey ? 10 : 1)
+          commit(value + by)
         }}
       />
     </div>

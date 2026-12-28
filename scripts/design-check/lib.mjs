@@ -34,7 +34,7 @@ const PASS_CLASS = [
     `^rounded(?:-(?:[trblse]|tl|tr|bl|br|ss|se|es|ee))?(?:-(?:none|xs|sm|md|lg|xl|2xl|3xl|4xl|full|\\[\\d+(?:\\.\\d+)?px\\]))?$`
   ),
   /^font-(?:normal|medium|semibold|bold)$/,
-  /^leading-(?:none|tight|snug|normal|relaxed|loose|\d+|\[\d+(?:\.\d+)?(?:px)?\])$/,
+  /^leading-(?:none|tight|snug|normal|relaxed|loose|\d+(?:\.\d+)?|\[\d+(?:\.\d+)?(?:px)?\])$/,
   /^tracking-(?:tighter|tight|normal|wide|wider|\[-?\d+(?:\.\d+)?px\])$/,
   /^text-(?:left|center|right)$/,
 ]

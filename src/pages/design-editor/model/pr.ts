@@ -63,7 +63,12 @@ export const fetchPreview = (
         path: pathOf(edit),
         at: Number(edit.target.id.slice(edit.target.id.lastIndexOf(":") + 1)),
         from: edit.target.cls,
-        to: applyToClass(edit.target.cls, edit.values),
+        to: applyToClass(
+          edit.target.cls,
+          edit.values,
+          edit.flow,
+          edit.target.kind
+        ),
         label: edit.label,
         changes: changesOf(edit),
       })),

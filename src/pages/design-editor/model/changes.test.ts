@@ -3,10 +3,11 @@ import { expect, it } from "vitest"
 
 import { groupChanges } from "./changes"
 import { describe as nameOf, readLayers } from "./layers"
+import type { Direction } from "./styles"
 
 const zero = { pt: "0", pr: "0", pb: "0", pl: "0" }
-const lines = (values: object, before: object = zero) =>
-  groupChanges({ values, before }).map(
+const lines = (values: object, before: object = zero, own: Direction = "") =>
+  groupChanges({ values, before, flow: { parent: "", own } }).map(
     ({ label, from, to }) => `${label} ${from}→${to}`
   )
 
@@ -29,6 +30,49 @@ it("값이 다르거나 한쪽만 바뀌면 따로 보여준다", () => {
   ])
   expect(lines({ bg: "bg-dim" }, { bg: "#ffffff99" })).toEqual([
     "Fill #ffffff 60%→bg-dim",
+  ])
+})
+
+it("정해진 방식은 피그마에서 보던 말로 적는다", () => {
+  expect(lines({ w: "hug", h: "40" }, { w: "fill", h: "36" })).toEqual([
+    "Width Fill→Hug",
+    "Height 36→40",
+  ])
+  expect(lines({ w: "24", h: "24" }, { w: "20", h: "20" })).toEqual([
+    "Dimensions 20→24",
+  ])
+  expect(lines({ maxw: "240" }, { maxw: "none" })).toEqual([
+    "Max width 없음→240",
+  ])
+  expect(
+    lines(
+      { weight: "700", align: "center", clamp: "2", wrap: "keep" },
+      { weight: "600", align: "left", clamp: "none", wrap: "normal" }
+    )
+  ).toEqual([
+    "Weight SemiBold→Bold",
+    "Text align Left→Center",
+    "Truncate text 없음→2줄",
+    "Wrap style 글자 단위→단어 단위",
+  ])
+  expect(lines({ shadow: "0 4 20 0 #8e96a9 12" }, { shadow: "none" })).toEqual([
+    "Drop shadow 없음→0 4 20 0 #8e96a9 12%",
+  ])
+})
+
+it("정렬은 안을 놓는 방향에 맞춰 가로·세로로 적는다", () => {
+  const values = { items: "center", justify: "end" }
+  const before = { items: "stretch", justify: "start" }
+  expect(lines(values, before, "col")).toEqual([
+    "Horizontal align Left→Center",
+    "Vertical align Top→Bottom",
+  ])
+  expect(lines(values, before, "row")).toEqual([
+    "Vertical align Top→Center",
+    "Horizontal align Left→Right",
+  ])
+  expect(lines({ justify: "between" }, before, "row")).toEqual([
+    "Horizontal align Left→Space between",
   ])
 })
 

@@ -40,6 +40,16 @@ describe("applyEdits", () => {
     expect(to("bg-[url(a)]")).toThrow()
     expect(to("pt-[calc(1px+2px)]")).toThrow()
   })
+  it("편집기가 만드는 그림자만 받는다", () => {
+    const to = (cls) => () =>
+      applyEdits(code, [{ at: first, from: "p-4 flex", to: cls }])
+    expect(
+      to("shadow-[0px_4px_20px_-2px_rgba(142,150,169,0.12)]")
+    ).not.toThrow()
+    expect(to("shadow-[0px_1.5px_2px_0px_rgba(0,0,0,1)]")).not.toThrow()
+    expect(to("shadow-[0_0_4px_url(a)]")).toThrow()
+    expect(to("shadow-[0px_0px_4px_0px_rgba(0,0,0,1),evil]")).toThrow()
+  })
   it("코드를 끼워 넣을 수 없다", () => {
     expect(() =>
       applyEdits(code, [

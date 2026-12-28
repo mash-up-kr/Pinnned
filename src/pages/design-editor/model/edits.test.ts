@@ -12,6 +12,7 @@ import {
   classFor,
   cssOf,
   isAuto,
+  isLimit,
   isLocked,
   parseTarget,
   previewCss,
@@ -48,7 +49,7 @@ describe("applyToClass", () => {
       "border border-neutral-300",
     ],
     ["rounded-[24px]", { radius: "16" }, "rounded-[16px]"],
-    ["w-5 h-5", { size: "24" }, "size-6"],
+    ["w-5 h-5", { w: "24", h: "24" }, "size-6"],
     // 토큰에 굵기·자간·줄 높이가 들어 있다. 예전 것이 남으면 토큰을 이긴다
     [
       "font-eng text-[10px] leading-4 font-semibold tracking-[-0.1px]",
@@ -92,13 +93,26 @@ describe("applyToClass", () => {
   })
 })
 
-it("편집기가 만드는 클래스는 범위 검사를 통과한다 (최소 높이만 FE 확인)", () => {
+it("편집기가 만드는 클래스는 범위 검사를 통과한다 (다른 화면 폭에서 깨질 수 있는 것만 FE 확인)", () => {
   const names = parseNames(css)
   for (const prop of Object.keys(LENGTHS) as Array<LengthProp>)
-    for (const px of [0, 1, 2, 5, 12, 999])
+    for (const px of [0, 1, 2, 5, 12, 22, 999])
       expect(classReason(classFor(prop, String(px)), names) === null).toBe(
-        prop !== "minh"
+        !isLimit(prop)
       )
+  for (const [prop, values, passes] of [
+    ["w", ["1", "24", "24.5"], true],
+    ["weight", ["400", "500", "600", "700"], true],
+    ["align", ["left", "center", "right"], true],
+    ["w", ["hug", "fill"], false],
+    ["items", ["start", "center", "end"], false],
+    ["justify", ["center", "between"], false],
+    ["clamp", ["1", "2"], false],
+    ["wrap", ["keep", "nowrap"], false],
+    ["shadow", ["0 4 20 0 #8e96a9 12"], false],
+  ] as Array<[Prop, Array<string>, boolean]>)
+    for (const value of values)
+      expect(classReason(classFor(prop, value), names) === null).toBe(passes)
   for (const t of tokens.texts)
     expect(classReason(`text-${t.name}`, names)).toBeNull()
   for (const c of tokens.colors)
@@ -225,7 +239,6 @@ describe("isLocked", () => {
     ["화면 비율로 정한 간격", "s|gap-[0.93cqw]", "gap"],
     ["가로세로가 다른 간격", "s|gap-x-[9px] gap-y-px", "gap"],
     ["화면 비율로 정한 글자", "s|text-[10.19cqw]", "text"],
-    ["부모를 꽉 채우는 크기", "s|size-full", "size"],
     ["쪽마다 다른 굵기", "s|border-x-2 border-t-4", "border"],
     [
       "쪽마다 다른 색",
@@ -244,7 +257,6 @@ describe("isLocked", () => {
     ["자동 정렬의 다른 쪽", "s|mx-auto w-full", "mt"],
     ["노치 여백", "s|pt-[calc(var(--safe-top)_+_17px)]", "pt"],
     ["직접 적은 글자 크기", "s|text-[10px]", "text"],
-    ["정해진 크기", "s|size-5", "size"],
     ["같은 굵기의 세 쪽", "s|border-x-[3px] border-t-[3px]", "border"],
     ["한쪽 테두리의 색", "s|border-b border-neutral-0", "borderColor"],
   ])("고칠 수 있다: %s", (_, mark, prop, state) => {

@@ -1,5 +1,17 @@
 import { round } from "./number"
-import type { DesignTokens } from "./tokens"
+import {
+  GROW,
+  NO_FLOW,
+  STYLES,
+  flowOf,
+  isMain,
+  readStyle,
+  sizeOf,
+  spacing,
+  styleOf,
+} from "./styles"
+import type { Flow, StyleProp } from "./styles"
+import type { DesignTokens, TextToken } from "./tokens"
 import { cn } from "@/shared/lib/utils"
 
 /** px로 조절하는 값. css: 미리보기에 쓸 속성, cls: Tailwind 클래스 앞부분 */
@@ -13,11 +25,23 @@ export const LENGTHS = {
   mb: { label: "Margin bottom", css: "margin-bottom", cls: "mb", min: -200 },
   ml: { label: "Margin left", css: "margin-left", cls: "ml", min: -200 },
   gap: { label: "Gap", cls: "gap", min: 0 },
-  minh: { label: "Min height", css: "min-height", cls: "min-h", min: 0 },
-  size: { label: "Dimensions", cls: "size", min: 1 },
+  minw: { label: "Min width", css: "min-width", cls: "min-w", min: 1 },
+  maxw: { label: "Max width", css: "max-width", cls: "max-w", min: 1 },
+  minh: { label: "Min height", css: "min-height", cls: "min-h", min: 1 },
+  maxh: { label: "Max height", css: "max-height", cls: "max-h", min: 1 },
   radius: { label: "Corner radius", cls: "rounded", min: 0 },
   border: { label: "Stroke weight", cls: "border", min: 0 },
+  leading: { label: "Line height", css: "line-height", cls: "leading", min: 0 },
+  tracking: {
+    label: "Letter spacing",
+    css: "letter-spacing",
+    cls: "tracking",
+    min: -10,
+  },
 } as const
+
+/** 최소·최대 크기를 없애는 값. 부품이 정해 둔 것은 이 클래스로 덮는다 */
+const UNLIMITED = { minw: "auto", maxw: "none", minh: "auto", maxh: "none" }
 
 export const TOKENS = {
   text: { label: "Text style" },
@@ -61,17 +85,28 @@ const TYPE =
   /^(?:font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|tracking-.+|leading-.+)$/
 
 /** 어느 화면에서나 크기가 같은 값. 화면 비율이나 계산식은 맞지 않는다 */
-const FIXED = /^(?:px|[\d.]+|\[-?[\d.]+(?:px|rem)\])$/
+const FIXED =
+  /^(?:px|[\d.]+|\[-?[\d.]+(?:px|r?em)?\]|none|\d?xs|sm|md|lg|\d?xl|tight(?:er)?|snug|normal|relaxed|loose|wide(?:r|st)?)$/
 
 /** 노치·홈 바를 피하는 계산식. 편집기에는 둘 다 없어 뒤의 숫자만 화면에 나온다 */
 const SAFE_AREA =
   /^\[(calc\()?(var\(--safe-top\)|max\(env\(safe-area-inset-bottom\),([\d.]+)px\))(?:_?[+-]_?[\d.]+(?:px|rem)\))?\]$/
 
 export type LengthProp = keyof typeof LENGTHS
+export type LimitProp = keyof typeof UNLIMITED
 export type TokenProp = keyof typeof TOKENS
-export type Prop = LengthProp | TokenProp
-/** px 숫자 또는 토큰 이름 */
+export type Prop = LengthProp | TokenProp | StyleProp
+/** px 숫자, 토큰 이름, 또는 정해진 방식의 이름 */
 export type Values = Partial<Record<Prop, string>>
+
+/** 이 순서로 적용한다. 글자 스타일이 앞에 와야 따로 정한 굵기·행간·자간이 이긴다 */
+const ORDER = Object.keys({ ...TOKENS, ...LENGTHS, ...STYLES }) as Array<Prop>
+
+const entriesOf = (values: Values) =>
+  ORDER.flatMap((prop): Array<[Prop, string]> => {
+    const value = values[prop]
+    return value === undefined ? [] : [[prop, value]]
+  })
 
 /** data-ds 하나 = 코드에 적힌 스타일 문자열 하나 (scripts/design-source.mjs) */
 export interface Target {
@@ -85,6 +120,8 @@ export interface Edit {
   label: string
   values: Values
   before: Values
+  /** 고친 요소가 놓인 방향. 크기를 어떤 클래스로 적을지 정한다 */
+  flow?: Flow
   /** 고친 화면의 주소. 목록에서 눌러 돌아갈 때 쓴다 */
   screen?: string
   /** 고치기 전에 그 화면에서 누른 것들. 메뉴나 창 안의 레이어를 다시 찾는 길이다 */
@@ -103,6 +140,10 @@ export function selectorOf({ id, cls }: Target): string {
 }
 
 export const isLength = (prop: Prop): prop is LengthProp => prop in LENGTHS
+
+export const isLimit = (prop: Prop): prop is LimitProp => prop in UNLIMITED
+
+export const isStyle = (prop: Prop): prop is StyleProp => prop in STYLES
 
 const isEdge = (prop: Prop): prop is keyof typeof EDGE => prop in EDGE
 
@@ -144,7 +185,7 @@ export function cssOf(cls: string, prop: Prop): Array<string> {
   if (prop === "text")
     return ["font-size", "line-height", "font-weight", "letter-spacing"]
   if (prop === "gap") return ["row-gap", "column-gap"]
-  if (prop === "size") return ["width", "height"]
+  if (isStyle(prop)) return [...STYLES[prop].css]
   if (prop === "borderColor")
     return EDGES.border[""].map((side) => `border-${side}-color`)
   if (isEdge(prop)) {
@@ -166,14 +207,15 @@ function lengthClass(prop: LengthProp, px: number, side = ""): string {
   // Tailwind의 테두리 굵기는 정수만 이름으로 쓸 수 있다
   if (prop === "border")
     return `border${side}${px === 1 ? "" : Number.isInteger(px) ? `-${px}` : `-[${px}px]`}`
-  const abs = Math.abs(px)
-  // 간격 1칸 = 4px. 2px 단위까지는 칸으로, 나머지는 px로 적는다
-  const step = abs % 2 === 0 ? String(abs / 4) : `[${abs}px]`
-  return `${px < 0 ? "-" : ""}${cls}-${step}`
+  // 자간은 칸으로 적을 수 없다
+  if (prop === "tracking") return `${cls}-[${px}px]`
+  return `${px < 0 ? "-" : ""}${cls}-${spacing(Math.abs(px))}`
 }
 
 export function classFor(prop: Prop, value: string): string {
   if (isLength(prop)) return lengthClass(prop, Number(value))
+  if (isStyle(prop))
+    return styleOf(prop, value, { list: [], flow: NO_FLOW }).add
   return prop === "text" ? `text-${value}` : `${TOKENS[prop].cls}-${value}`
 }
 
@@ -191,14 +233,33 @@ function keepSafeArea(value: string, px: number): string | null {
     : `[calc(${area}_${extra < 0 ? "-" : "+"}_${Math.abs(extra)}px)]`
 }
 
+/** 최소·최대 크기를 없앨 때, 적혀 있는 클래스를 지우기만 하면 되는지 */
+const isErasable = (list: Array<string>, prop: LimitProp, isPart: boolean) =>
+  !isPart && list.some((c) => c.startsWith(`${LENGTHS[prop].cls}-`))
+
 /** 고친 값을 반영한 클래스 문자열. 부딪히는 기존 클래스는 빠진다. */
-export function applyToClass(cls: string, values: Values): string {
+export function applyToClass(
+  cls: string,
+  values: Values,
+  flow: Flow = NO_FLOW,
+  kind: Target["kind"] = "s"
+): string {
+  const isPart = kind === "p"
   const rest = { ...values }
-  const list = cls.split(/\s+/)
+  // size-9의 한쪽만 정하면 나머지 한쪽은 원래 크기로 남긴다
+  const others = (["w", "h"] as const).filter((axis) => !(axis in values))
+  const list = cls
+    .split(/\s+/)
+    .flatMap((c) =>
+      others.length < 2 && c.startsWith("size-")
+        ? others.map((axis) => axis + c.slice("size".length))
+        : [c]
+    )
   const added: Array<string> = []
-  for (const prop of Object.keys(rest) as Array<Prop>) {
+  const dropped = values.text ? [TYPE] : []
+  for (const [prop, value] of entriesOf(rest)) {
     if (!isLength(prop)) continue
-    const kept = keepSafeArea(valueOf(list, prop), Number(rest[prop]))
+    const kept = keepSafeArea(valueOf(list, prop), Number(value))
     if (!kept) continue
     added.push(`${LENGTHS[prop].cls}-${kept}`)
     delete rest[prop]
@@ -215,18 +276,29 @@ export function applyToClass(cls: string, values: Values): string {
     delete rest[a]
     delete rest[b]
   }
-  for (const prop of Object.keys(rest) as Array<Prop>) {
-    const value = rest[prop]
-    if (value === undefined) continue
+  for (const [prop, value] of entriesOf(rest)) {
     if (isEdge(prop))
       for (const { cls: old, side, off } of edgesOf(cls, prop))
         added.push(
           off ? old : lengthClass(prop, Number(value), side && `-${side}`)
         )
-    else added.push(classFor(prop, value))
+    else if (isLimit(prop) && value === "none") {
+      const name = `${LENGTHS[prop].cls}-`
+      if (isErasable(list, prop, isPart)) dropped.push(new RegExp(`^${name}`))
+      else added.push(name + UNLIMITED[prop])
+    } else if (isStyle(prop)) {
+      const place = { list, flow, values, isPart }
+      const { add, drop } = styleOf(prop, value, place)
+      added.push(add)
+      if (drop) dropped.push(drop)
+    } else added.push(classFor(prop, value))
   }
-  const kept = values.text ? list.filter((c) => !TYPE.test(c)) : list
-  return cn(kept, ...added)
+  const kept = list.filter((c) => !dropped.some((old) => old.test(c)))
+  const next = cn(kept, ...added)
+  // 정사각형은 w-10 h-10 대신 size-10
+  return values.w && values.h
+    ? next.replace(/(^| )w-(\S+) h-\2(?= |$)/, "$1size-$2")
+    : next
 }
 
 /**
@@ -238,11 +310,16 @@ export function previewCss(
   { texts, colors }: DesignTokens
 ): string {
   return edits
-    .map(({ target, values }) => {
+    .map(({ target, values, flow = NO_FLOW }) => {
+      const list = target.cls.split(/\s+/)
+      const isPart = target.kind === "p"
       const lines: Array<string> = []
-      for (const prop of Object.keys(values) as Array<Prop>) {
-        const value = values[prop]
-        if (value === undefined) continue
+      for (const [prop, value] of entriesOf(values)) {
+        if (isStyle(prop)) {
+          const place = { list, flow, values, isPart }
+          lines.push(styleOf(prop, value, place).css)
+          continue
+        }
         if (prop === "text") {
           const token = texts.find((t) => t.name === value)
           if (token)
@@ -254,9 +331,15 @@ export function previewCss(
             )
           continue
         }
-        const shown = isLength(prop)
-          ? `${value}px`
-          : colors.find((c) => c.name === value)?.value
+        // 지운 클래스 대신 이미지의 max-width: 100% 같은 바탕 스타일로 돌아간다
+        const shown =
+          isLimit(prop) && value === "none"
+            ? isErasable(list, prop, isPart)
+              ? "revert-layer"
+              : UNLIMITED[prop]
+            : isLength(prop)
+              ? `${value}px`
+              : colors.find((c) => c.name === value)?.value
         if (shown)
           for (const name of cssOf(target.cls, prop))
             lines.push(`${name}:${shown}`)
@@ -265,6 +348,53 @@ export function previewCss(
     })
     .join("\n")
 }
+
+/**
+ * 따로 고치지 않으면 갖는 값. 글자 스타일을 바꿨으면 굵기·행간·자간은 그
+ * 스타일을 따르고, 여러 줄로 말줄임하면 한 줄로 묶던 것이 풀린다.
+ */
+export function baseOf(
+  before: Values,
+  { text, clamp }: Values,
+  texts: Array<TextToken>
+): Values {
+  const style =
+    text === before.text ? undefined : texts.find((t) => t.name === text)
+  const px = (value: string) => String(parseFloat(value) || 0)
+  return {
+    ...before,
+    ...(style && {
+      weight: style.weight,
+      leading: px(style.lineHeight),
+      tracking: px(style.letterSpacing),
+    }),
+    ...(Number(clamp) > 1 && before.wrap === "nowrap" && { wrap: "normal" }),
+  }
+}
+
+/** 고친 값에 새 값을 더한다. 원래대로 돌아온 것과 쓸모없어진 것은 뺀다. */
+export function mergeValues(
+  values: Values,
+  next: Values,
+  before: Values,
+  texts: Array<TextToken>
+): Values {
+  const merged = { ...values, ...next }
+  if (next.text !== undefined)
+    for (const prop of ["weight", "leading", "tracking"] as const)
+      delete merged[prop]
+  // 한 줄로 말줄임하면 나눌 줄이 없고, 여러 줄이면 한 줄일 수 없다
+  const lines = Number(merged.clamp ?? before.clamp)
+  if (lines === 1 || (lines > 1 && merged.wrap === "nowrap")) delete merged.wrap
+  const base = baseOf(before, merged, texts)
+  for (const [prop, value] of entriesOf(merged))
+    if (value === base[prop]) delete merged[prop]
+  return merged
+}
+
+/** 글자 줄 안에 섞인 글자에는 듣지 않는 것 */
+const BLOCK_ONLY = /^(?:w|h|(?:min|max)[wh]|align|clamp)$/
+const REPLACED = /^(?:img|svg|video|canvas|input|textarea|select|button)$/i
 
 /** 고쳐도 화면이 그대로 바뀌지 않거나, 고치면 원래 모양이 깨지는 값. */
 export function isLocked(
@@ -291,7 +421,13 @@ export function isLocked(
   // 뒤에 붙는 조건부 스타일과 꺼진 버튼의 스타일도 이긴다
   const next = classFor(
     prop,
-    prop === "text" ? "b6" : isLength(prop) ? "4" : "neutral-0"
+    isStyle(prop)
+      ? STYLES[prop].sample
+      : prop === "text"
+        ? "b6"
+        : isLength(prop)
+          ? "4"
+          : "neutral-0"
   )
   const stronger = [
     ...(kind === "c" ? others : []),
@@ -302,6 +438,33 @@ export function isLocked(
   if (stronger.some((c) => cn(next, c) === c || cn(c, next) === next))
     return true
 
+  if (
+    BLOCK_ONLY.test(prop) &&
+    !REPLACED.test(el.tagName) &&
+    el.ownerDocument.defaultView?.getComputedStyle(el).display === "inline"
+  )
+    return true
+  if (prop === "w" || prop === "h") {
+    const size = sizeOf(list, prop)
+    return (
+      (isMain(prop, flowOf(el)) && others.some((c) => GROW.test(c))) ||
+      !(
+        size === "" ||
+        FIXED.test(size) ||
+        /^(?:full|fit|min|max|auto)$/.test(size)
+      )
+    )
+  }
+  // 부품이 정한 것은 지울 수 없고, 함께 남으면 서로 부딪힌다
+  if (prop === "clamp" || prop === "wrap")
+    return others.some((c) =>
+      /^(?:truncate$|line-clamp-|whitespace-|break-)/.test(c)
+    )
+  if (prop === "shadow")
+    return (
+      readStyle(el, prop) === "" ||
+      list.some((c) => /^(?:drop-shadow|ring|inset-(?:shadow|ring))/.test(c))
+    )
   if (prop === "text")
     return (
       others.some((c) => TYPE.test(c)) ||

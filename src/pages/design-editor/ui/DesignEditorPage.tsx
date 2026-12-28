@@ -2,12 +2,18 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
-import { parseTarget, previewCss, selectorOf } from "../model/edits"
+import {
+  mergeValues,
+  parseTarget,
+  previewCss,
+  selectorOf,
+} from "../model/edits"
 import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
 import { record, redo, startHistory, undo } from "../model/history"
 import { parseTokens } from "../model/tokens"
 import { describe, findLayer, readLayers } from "../model/layers"
+import { flowOf } from "../model/styles"
 import { takeSnapshot } from "./Comparison"
 import { ChangeList } from "./ChangeList"
 import { EditPanel } from "./EditPanel"
@@ -83,7 +89,16 @@ function load<T>(key: string, empty: T): T {
   }
 }
 
-const loadEdits = () => load<Array<Edit>>(STORAGE_KEY, [])
+/** 예전에 저장한 변경은 가로·세로가 size 하나로 적혀 있다 */
+function upgrade(edit: Edit): Edit {
+  type Old = Values & { size?: string }
+  const split = ({ size, ...rest }: Old) => ({ ...rest, w: size, h: size })
+  return (edit.values as Old).size
+    ? { ...edit, values: split(edit.values), before: split(edit.before) }
+    : edit
+}
+
+const loadEdits = () => load<Array<Edit>>(STORAGE_KEY, []).map(upgrade)
 
 export function DesignEditorPage({ css }: { css: string }) {
   const tokens = React.useMemo(() => parseTokens(css), [css])
@@ -432,22 +447,22 @@ export function DesignEditorPage({ css }: { css: string }) {
     if (!(on.id in snapshots) || !edits.some((e) => isSame(e.target, on)))
       setSnapshots({ ...snapshots, [on.id]: takeSnapshot(el.ownerDocument) })
     const props = Object.keys(next) as Array<Prop>
+    const flow = flowOf(el)
     // 색·글자 스타일은 하나씩, 숫자는 한 번 잡고 바꾼 만큼 한 번에 되돌린다
     const key =
       step === undefined ? undefined : `${on.id} ${props.join()} ${step}`
     setEdits((prev) => {
       const old = prev.find((e) => isSame(e.target, on))
       const before = { ...original, ...old?.before }
-      const values = { ...old?.values, ...next }
-      // 원래 값으로 돌아온 항목은 변경에서 뺀다
-      for (const prop of Object.keys(values) as Array<Prop>)
-        if (values[prop] === before[prop]) delete values[prop]
+      const values = mergeValues(old?.values ?? {}, next, before, tokens.texts)
       const edit = {
         target: on,
         label:
           old?.label ?? describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : ""),
         values,
         before,
+        // 같은 스타일이 다른 방향으로 놓인 곳도 있어, 크기를 고친 곳의 방향을 따른다
+        flow: old?.flow && !next.w && !next.h ? old.flow : flow,
         screen: old?.screen ?? screen,
         path: old
           ? old.path
@@ -570,8 +585,9 @@ export function DesignEditorPage({ css }: { css: string }) {
               setEdits((prev) =>
                 prev.flatMap((e) => {
                   if (e !== edit) return [e]
-                  const values = { ...e.values }
-                  for (const prop of props) delete values[prop]
+                  const left = { ...e.values }
+                  for (const prop of props) delete left[prop]
+                  const values = mergeValues(left, {}, e.before, tokens.texts)
                   return Object.keys(values).length > 0
                     ? [{ ...e, values }]
                     : []
