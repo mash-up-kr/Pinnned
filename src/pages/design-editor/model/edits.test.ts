@@ -6,6 +6,7 @@ import {
   classReason,
   parseTokens as parseNames,
 } from "../../../../scripts/design-check/lib.mjs"
+import { annotate } from "../../../../scripts/design-source.mjs"
 import {
   LENGTHS,
   applyToClass,
@@ -14,13 +15,17 @@ import {
   isAuto,
   isLimit,
   isLocked,
+  ownerOf,
   parseTarget,
+  partsOf,
   previewCss,
   selectorOf,
+  valuesOn,
 } from "./edits"
 import { parseTokens } from "./tokens"
-import type { Edit, LengthProp, Prop, Values } from "./edits"
+import type { Edit, LengthProp, Prop, Target, Values } from "./edits"
 import type { Vars } from "./tokens"
+import { cn } from "@/shared/lib/utils"
 
 const css = readFileSync("src/app/styles.css", "utf8")
 const tokens = parseTokens(css)
@@ -168,6 +173,22 @@ it("고친 토큰은 실제 값으로 풀어 화면 전체에 넣는다", () => 
   expect(preview({})).toBe("")
 })
 
+/** 미리보기 CSS가 이 요소에 마지막으로 남기는 값 */
+function shown(el: Element, edits: Array<Edit>) {
+  const now: Record<string, string> = {}
+  for (const [, selector, lines] of previewCss(
+    edits,
+    tokens,
+    document
+  ).matchAll(/\[(?:data-ds|class)\]:where\((.*)\)\{(.*?)\}\}/g))
+    if (el.matches(selector))
+      for (const line of lines.split(";")) {
+        const [name, value] = line.split(":")
+        now[name] = value
+      }
+  return now
+}
+
 describe("공통 컴포넌트의 원본을 고치면", () => {
   const MAIN = "b.tsx:1|c|p-4 rounded-full text-h6"
   /** 화면에 나온 버튼. own은 쓰는 쪽에서 덧붙인 스타일 */
@@ -185,21 +206,6 @@ describe("공통 컴포넌트의 원본을 고치면", () => {
     before: {},
     values,
   })
-  /** 미리보기 CSS가 이 요소에 마지막으로 남기는 값 */
-  const shown = (el: Element, edits: Array<Edit>) => {
-    const now: Record<string, string> = {}
-    for (const [, selector, lines] of previewCss(
-      edits,
-      tokens,
-      document
-    ).matchAll(/\[data-ds\]:where\((.*)\)\{(.*?)\}\}/g))
-      if (el.matches(selector))
-        for (const line of lines.split(";")) {
-          const [name, value] = line.split(":")
-          now[name] = value
-        }
-    return now
-  }
   beforeEach(() => {
     document.body.innerHTML = ""
   })
@@ -281,6 +287,156 @@ describe("공통 컴포넌트의 원본을 고치면", () => {
     expect(shown(own, edits)).toMatchObject({
       "padding-top": "2px",
       "padding-bottom": "20px",
+    })
+  })
+})
+
+describe("종류·상태마다 다른 스타일", () => {
+  const SOURCE = `
+const cta = cva("rounded-full p-4", {
+  variants: {
+    variant: {
+      primary: "bg-neutral-0 text-neutral-900",
+      danger: "bg-red-500 px-2",
+      label: "text-h8 shadow-sm",
+    },
+  },
+})
+const Cta = ({ variant, className, ...props }) => (
+  <button className={cn(cta({ variant }), className)} {...props} />
+)`
+  const out = annotate(SOURCE, "cta.tsx")
+  const MAIN = /data-ds-main=\{"(.*?)"\}/.exec(out)?.[1] ?? ""
+  /** 플러그인이 표시를 심은 그대로의 문자열 */
+  const [primary, danger, label] = [...out.matchAll(/"(ds=[^"]+)"/g)].map(
+    (m) => m[1]
+  )
+
+  /** 화면에 나온 버튼. own은 쓰는 쪽에서 덧붙인 스타일 */
+  const button = (kind: string, own = "") => {
+    const el = document.createElement("button")
+    el.setAttribute("data-ds", own ? `page.tsx:9|p|${own}` : MAIN)
+    el.setAttribute("data-ds-main", MAIN)
+    el.className = cn("rounded-full p-4", kind, own)
+    document.body.append(el)
+    return el
+  }
+  const owner = (el: Element, prop: Prop, mark = MAIN) =>
+    ownerOf(el, parseTarget(mark), prop, tokens)
+  const edit = (target: Target | null, values: Values): Edit => {
+    if (!target) throw new Error("고칠 수 없는 값")
+    return { target, label: "", before: {}, values }
+  }
+  beforeEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("그 값을 정하는 종류의 문자열을 찾는다. 없으면 모두가 함께 쓰는 것", () => {
+    const el = button(danger)
+    expect(owner(el, "bg")).toMatchObject({
+      name: "variant=danger",
+      cls: "bg-red-500 px-2",
+    })
+    expect(owner(el, "pl")?.name).toBe("variant=danger")
+    expect(owner(el, "pt")?.id).toBe(parseTarget(MAIN).id)
+    expect(owner(el, "shadow")?.id).toBe(parseTarget(MAIN).id)
+  })
+
+  it("글자 스타일을 정하는 종류가 굵기와 자간도 정한다", () => {
+    const el = button(label)
+    for (const prop of ["text", "weight", "leading", "tracking"] as const)
+      expect(owner(el, prop)?.name).toBe("variant=label")
+    expect(owner(el, "align")?.id).toBe(parseTarget(MAIN).id)
+  })
+
+  it("쓰는 쪽에서 덮은 값과 꺼진 버튼의 색은 종류에서도 고칠 수 없다", () => {
+    expect(owner(button(primary, "bg-red-500"), "bg")).toBeNull()
+    const off = button(`${primary} disabled:bg-neutral-300`)
+    off.disabled = true
+    expect(owner(off, "bg")).toBeNull()
+    expect(owner(off, "color")?.name).toBe("variant=primary")
+  })
+
+  it("쓰는 쪽을 고를 때는 원본의 종류를 건드리지 않는다", () => {
+    const el = button(primary, "mt-1")
+    expect(owner(el, "bg", "page.tsx:9|p|mt-1")?.id).toBe("page.tsx:9")
+    // 조건에 따라 더 붙는 스타일이 있으면 어느 쪽이 이길지 모른다
+    expect(owner(el, "bg", "page.tsx:9|c|mt-1")).toBeNull()
+  })
+
+  it("미리보기는 그 종류에만 넣는다. 쓰는 쪽에서 덮은 값은 그대로 둔다", () => {
+    const main = button(primary)
+    const over = button(primary, "bg-red-500")
+    const other = button(danger)
+    // 컴포넌트를 거치지 않고 같은 스타일만 가져다 쓴 링크
+    const link = document.createElement("a")
+    link.className = `rounded-full p-4 ${primary}`
+    document.body.append(link)
+    const target = owner(main, "bg")
+    const edits = [edit(target, { bg: "neutral-900", color: "neutral-0" })]
+    const dark = tokens.colors.find((c) => c.name === "neutral-900")?.value
+    expect(shown(main, edits)).toEqual({
+      "background-color": dark,
+      color: "#ffffff",
+    })
+    expect(shown(link, edits)).toEqual(shown(main, edits))
+    expect(shown(over, edits)).toEqual({ color: "#ffffff" })
+    expect(shown(other, edits)).toEqual({})
+    expect(document.querySelectorAll(selectorOf(edits[0].target))).toHaveLength(
+      3
+    )
+  })
+
+  it("쓰는 쪽 > 종류 > 모두가 함께 쓰는 것 순서로 이긴다", () => {
+    const el = button(danger, "mt-1")
+    const edits = [
+      edit(parseTarget("page.tsx:9|p|mt-1"), { pl: "1" }),
+      edit(owner(el, "pl"), { pl: "2", pr: "2" }),
+      edit(parseTarget(MAIN), { pl: "3", pr: "3", pt: "3" }),
+    ]
+    expect(shown(el, edits)).toEqual({
+      "padding-left": "1px",
+      "padding-right": "2px",
+      "padding-top": "3px",
+    })
+  })
+
+  it("종류의 그림자를 없애면 원본의 그림자가 되살아나지 않게 적는다", () => {
+    const target = owner(button(label), "shadow")
+    expect(target?.name).toBe("variant=label")
+    expect(
+      applyToClass("text-h8 shadow-sm", { shadow: "none" }, undefined, "v")
+    ).toBe("text-h8 shadow-none")
+  })
+
+  it("한 번에 바꾼 값을 저마다 적힌 문자열로 나눈다", () => {
+    const el = button(danger)
+    const parts = partsOf(
+      el,
+      parseTarget(MAIN),
+      { pt: "8", pb: "8", pl: "8", pr: "8" },
+      tokens
+    )
+    expect(parts.map(([target, values]) => [target.name, values])).toEqual([
+      [undefined, { pt: "8", pb: "8" }],
+      ["variant=danger", { pl: "8", pr: "8" }],
+    ])
+  })
+
+  it("고친 값은 이 종류에 듣는 것만 보여준다", () => {
+    const main = parseTarget(MAIN)
+    const edits = [
+      edit(main, { pl: "20", pt: "20" }),
+      edit(owner(button(danger), "bg"), { bg: "neutral-900" }),
+    ]
+    expect(valuesOn(button(primary), main, edits, tokens)).toEqual({
+      pl: "20",
+      pt: "20",
+    })
+    // danger는 옆 여백을 따로 정해 두어 원본에서 고친 것이 듣지 않는다
+    expect(valuesOn(button(danger), main, edits, tokens)).toEqual({
+      pt: "20",
+      bg: "neutral-900",
     })
   })
 })

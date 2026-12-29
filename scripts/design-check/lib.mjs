@@ -152,7 +152,7 @@ function contextFor(parent, child, ctx, styles = new Map()) {
  * 이 파일에서 className·cn()에만 쓰이는 상수와 그 맥락. 이름과 상관없이 스타일이다.
  * 밖으로 내보낸 것은 다른 데 쓰일 수 있어 뺀다.
  */
-function styleConstants(sf) {
+export function styleConstants(sf) {
   const uses = new Map()
   const use = (name, ctx) => uses.set(name, [...(uses.get(name) ?? []), ctx])
   const visit = (n, ctx) => {

@@ -78,3 +78,16 @@ it("끝까지 둥근 모서리는 999로 읽는다", () => {
     "999"
   )
 })
+
+it("종류마다 다른 테두리와 둥글기는 그 종류에 적힌 쪽을 읽는다", () => {
+  const kind = "rounded-b-[24px] border-b-2"
+  const marker = `ds=${encodeURIComponent(`a.tsx:20|size=full|${kind}`)}`
+  document.body.innerHTML = `
+    <style>p{border-bottom:2px solid;border-bottom-left-radius:24px}</style>
+    <p class="flex ${marker} ${kind}">글자</p>`
+  const el = document.body.children[1]
+  expect(readValues(el, parseTarget("a.tsx:1|c|flex"), tokens)).toMatchObject({
+    radius: "24",
+    border: "2",
+  })
+})

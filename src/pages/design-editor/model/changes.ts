@@ -75,6 +75,13 @@ function textOf(prop: Prop, value = "", flow?: Flow): string {
   }
 }
 
+/** 값들의 이름. 마주 보는 쪽이 함께 있으면 하나로 묶는다 */
+export const labelsOf = (props: Array<Prop>): Array<string> =>
+  groupChanges({
+    values: Object.fromEntries(props.map((prop) => [prop, ""])),
+    before: {},
+  }).map(({ label }) => label)
+
 export function groupChanges({
   values,
   before,

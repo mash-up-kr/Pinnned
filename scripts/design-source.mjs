@@ -9,9 +9,13 @@
 //
 // data-ds-main·data-ds-name = 공통 컴포넌트 자신의 data-ds와 이름. 쓰는 쪽에서 className을
 // 넘기면 data-ds가 그쪽 것으로 덮이므로, 원본도 찾아갈 수 있게 따로 남긴다.
+//
+// 종류·상태마다 다른 스타일은 화면에서만 어느 것이 쓰였는지 알 수 있어, 그 문자열 맨 앞에
+// 표시를 적는다. ds=<위치>|<size=sm 같은 종류, 상태면 ?, 늘 붙으면 빈 값>|<문자열> (인코딩한 한 단어)
 import { relative } from "node:path"
 import ts from "typescript"
 
+import { styleConstants } from "./design-check/lib.mjs"
 import { SKIP, previewPr, screensFor } from "./design-pr.mjs"
 
 const isText = (n) => n && ts.isStringLiteralLike(n)
@@ -19,7 +23,9 @@ const isText = (n) => n && ts.isStringLiteralLike(n)
 const isCva = (n) =>
   n && ts.isCallExpression(n) && n.expression.getText() === "cva"
 
-/** 파일 안의 `const xxxCls = "..."`와 `const xxxVariants = cva("...")` 목록. 같은 이름이 둘이면 어느 쪽인지 모르므로 뺀다. */
+const isTable = (n) => n && ts.isObjectLiteralExpression(n)
+
+/** 파일 안의 문자열·cva·표 상수 목록. 같은 이름이 둘이면 어느 쪽인지 모르므로 뺀다. */
 function classConstants(sf) {
   const found = new Map()
   const visit = (n) => {
@@ -28,7 +34,9 @@ function classConstants(sf) {
       const known = found.has(n.name.text)
       found.set(
         n.name.text,
-        isConst && !known && (isText(n.initializer) || isCva(n.initializer))
+        isConst &&
+          !known &&
+          [isText, isCva, isTable].some((is) => is(n.initializer))
           ? n.initializer
           : null
       )
@@ -67,6 +75,54 @@ function editable(initializer, constants) {
   return literal ? { literal, mixed: isCn && e.arguments.length > 1 } : null
 }
 
+const entriesOf = (table) =>
+  isTable(table)
+    ? table.properties
+        .filter(ts.isPropertyAssignment)
+        .map((p) => [p.name.text, p.initializer])
+    : []
+
+/** className 값에 들어가는 문자열을 모두 찾는다. name: size=sm 같은 종류, 상태에 따라 붙으면 ?, 늘 붙으면 빈 값 */
+function stringsOf(e, { constants, styles }, name = "") {
+  const inside = (n, to = name) => stringsOf(n, { constants, styles }, to)
+  if (isText(e)) return e.text.trim() ? [{ literal: e, name }] : []
+  if (ts.isParenthesizedExpression(e)) return inside(e.expression)
+  if (ts.isConditionalExpression(e))
+    return [e.whenTrue, e.whenFalse].flatMap((n) => inside(n, name || "?"))
+  if (ts.isBinaryExpression(e)) {
+    const isAnd = e.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+    return (isAnd ? [e.right] : [e.left, e.right]).flatMap((n) =>
+      inside(n, name || "?")
+    )
+  }
+  if (ts.isCallExpression(e)) {
+    if (e.expression.getText() === "cn")
+      return e.arguments.flatMap((n) => inside(n))
+    const made = constants.get(e.expression.getText())
+    if (!isCva(made)) return []
+    const [base, options] = made.arguments
+    const { variants } = Object.fromEntries(entriesOf(options))
+    return [
+      ...(isText(base) ? inside(base) : []),
+      ...entriesOf(variants).flatMap(([axis, kinds]) =>
+        entriesOf(kinds).flatMap(([kind, n]) => inside(n, `${axis}=${kind}`))
+      ),
+    ]
+  }
+  // 다른 데도 쓰이는 상수에 표시를 적으면 앱의 동작이 달라질 수 있다
+  const isPick = ts.isElementAccessExpression(e)
+  const constant = isPick ? e.expression : e
+  const found =
+    ts.isIdentifier(constant) &&
+    styles.has(constant.text) &&
+    constants.get(constant.text)
+  if (isPick) {
+    const axis = /\w+$/.exec(e.argumentExpression.getText()) ?? "?"
+    return entriesOf(found).flatMap(([kind, n]) => inside(n, `${axis}=${kind}`))
+  }
+  return isText(found) ? inside(found) : []
+}
+
 /** 받은 className을 뒤에 붙이고 props를 펼치는 요소의 컴포넌트 이름. 그런 요소가 아니면 null */
 function componentOf(node, attr) {
   if (
@@ -95,8 +151,11 @@ export function annotate(source, path) {
     ts.ScriptKind.TSX
   )
   const constants = classConstants(sf)
+  const styles = styleConstants(sf)
   /** @type {Array<{ at: number, text: string }>} */
   const inserts = []
+  /** 같은 상수를 여러 요소가 쓰기도 한다 */
+  const extras = new Map()
   const visit = (node) => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const attr = node.attributes.properties.find(
@@ -118,11 +177,25 @@ export function annotate(source, path) {
             ` data-ds=${mark}` +
             (name ? ` data-ds-name="${name}" data-ds-main=${mark}` : ""),
         })
+        if (target.mixed)
+          for (const extra of stringsOf(attr.initializer.expression, {
+            constants,
+            styles,
+          }))
+            if (extra.literal !== target.literal)
+              extras.set(extra.literal, extra.name)
       }
     }
     ts.forEachChild(node, visit)
   }
   visit(sf)
+  for (const [literal, name] of extras) {
+    const mark = `${path}:${literal.getStart()}|${name}|${literal.text}`
+    inserts.push({
+      at: literal.getStart() + 1,
+      text: `ds=${encodeURIComponent(mark).replaceAll("'", "%27")} `,
+    })
+  }
 
   let out = code
   for (const { at, text } of inserts.sort((a, b) => b.at - a.at))

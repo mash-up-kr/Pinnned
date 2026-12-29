@@ -16,6 +16,8 @@ export interface Panel {
   values: Values
   /** 고칠 수 없으면 그 까닭 */
   locked: (prop: Prop) => string | undefined
+  /** 컴포넌트의 한 종류나 지금 상태에서만 바뀌는 값이면 그렇다는 안내 */
+  only: (...props: Array<Prop>) => React.ReactNode
   /** step: 숫자 칸을 한 번 잡고 바꾼 동안 같은 번호 */
   set: (next: Values, step?: number) => void
 }

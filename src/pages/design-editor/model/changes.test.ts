@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest"
 
-import { groupChanges } from "./changes"
+import { groupChanges, labelsOf } from "./changes"
+import { kindName } from "./edits"
 import { describe as nameOf, readLayers } from "./layers"
 import type { Direction } from "./styles"
 
@@ -30,6 +31,22 @@ it("값이 다르거나 한쪽만 바뀌면 따로 보여준다", () => {
   ])
   expect(lines({ bg: "bg-dim" }, { bg: "#ffffff99" })).toEqual([
     "Fill #ffffff 60%→bg-dim",
+  ])
+})
+
+it("값 이름만 적을 때도 마주 보는 쪽은 묶는다", () => {
+  expect(labelsOf(["pl", "pr", "gap"])).toEqual(["Horizontal padding", "Gap"])
+  expect(labelsOf(["ml"])).toEqual(["Margin left"])
+})
+
+it("종류는 그대로, 이름 없는 상태는 지금 상태라고 적는다", () => {
+  const nameOfKind = (name?: string) =>
+    kindName({ id: "a.tsx:1", kind: "v", cls: "p-2", name })
+  expect(["size=sm", "?", "", undefined].map(nameOfKind)).toEqual([
+    "size=sm",
+    "지금 상태",
+    "",
+    "",
   ])
 })
 

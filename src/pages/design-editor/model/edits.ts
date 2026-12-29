@@ -115,8 +115,11 @@ export const MAIN = "data-ds-main"
 /** 표시 하나 = 코드에 적힌 스타일 문자열 하나 (scripts/design-source.mjs) */
 export interface Target {
   id: string
-  kind: "s" | "c" | "p"
+  /** v는 종류나 상태에 따라 붙는 문자열. 나머지는 요소마다 하나씩 있는 바탕이다 */
+  kind: "s" | "c" | "p" | "v"
   cls: string
+  /** v의 종류(size=sm). 상태에 따라 붙으면 ?, 늘 붙으면 빈 값 */
+  name?: string
 }
 
 export interface Edit {
@@ -142,9 +145,51 @@ const quote = (s: string) => `"${s.replace(/["\\]/g, "\\$&")}"`
 const markedBy = (attr: string, { id, cls }: Target): string =>
   `[${attr}^=${quote(`${id}|`)}][${attr}$=${quote(`|${cls}`)}]`
 
+/** 종류·상태마다 다른 스타일 앞에 클래스처럼 끼어 있는 표시 */
+const MARKER = "ds="
+const markerOf = ({ id, name, cls }: Target): string =>
+  MARKER + encodeURIComponent([id, name, cls].join("|")).replaceAll("'", "%27")
+
 /** 코드가 바뀌어 위치나 내용이 달라지면 아무 요소에도 맞지 않는다. */
 export const selectorOf = (target: Target): string =>
-  `${markedBy(OWN, target)},${markedBy(MAIN, target)}`
+  target.kind === "v"
+    ? `[class~=${quote(markerOf(target))}]`
+    : `${markedBy(OWN, target)},${markedBy(MAIN, target)}`
+
+export const isSame = (a: Target, b: Target): boolean =>
+  a.id === b.id && a.cls === b.cls
+
+/** 화면에 적을 종류 이름. 모두가 함께 쓰는 스타일이면 빈 값 */
+export const kindName = ({ name = "" }: Target): string =>
+  name === "?" ? "지금 상태" : name
+
+/** 이 바탕 위에 지금 붙어 있는 종류·상태의 문자열들. 뒤의 것이 이긴다 */
+export function variantsOf(el: Element, base: Target): Array<Target> {
+  // 쓰는 쪽에서 넘긴 문자열 하나에는 종류가 없다. 있어 보이는 것은 원본의 것이다
+  if (base.kind !== "c") return []
+  const file = base.id.slice(0, base.id.lastIndexOf(":") + 1)
+  return [...el.classList].flatMap((c) => {
+    if (!c.startsWith(MARKER)) return []
+    const [id, name, ...cls] = decodeURIComponent(c.slice(MARKER.length)).split(
+      "|"
+    )
+    return id.startsWith(file)
+      ? [{ id, name, kind: "v" as const, cls: cls.join("|") }]
+      : []
+  })
+}
+
+/** 이 문자열보다 뒤에 붙어 이길 수 있는 클래스들 */
+function laterOf(el: Element, target: Target): Array<string> {
+  if (target.kind !== "c" && target.kind !== "v") return []
+  const own = target.cls.split(/\s+/)
+  const list = [...el.classList]
+  const start = target.kind === "v" ? list.indexOf(markerOf(target)) + 1 : 0
+  return list.slice(start).filter((c) => !own.includes(c))
+}
+
+/** 다른 문자열 위에 덧붙는 스타일인지. 지우기만 하면 밑에 있던 값이 되살아난다 */
+const isAdded = (kind: Target["kind"]) => kind === "p" || kind === "v"
 
 export const isLength = (prop: Prop): prop is LengthProp => prop in LENGTHS
 
@@ -251,7 +296,7 @@ export function applyToClass(
   flow: Flow = NO_FLOW,
   kind: Target["kind"] = "s"
 ): string {
-  const isPart = kind === "p"
+  const isPart = isAdded(kind)
   const rest = { ...values }
   // size-9의 한쪽만 정하면 나머지 한쪽은 원래 크기로 남긴다
   const others = (["w", "h"] as const).filter((axis) => !(axis in values))
@@ -321,6 +366,10 @@ const sampleOf = (prop: Prop): string =>
           : "neutral-0"
   )
 
+/** 두 클래스가 같은 것을 정해 하나만 남는지 */
+const clashes = (a: string, b: string): boolean =>
+  cn(a, b) === b || cn(b, a) === a
+
 /** CSS 속성마다 그것을 정하는 클래스의 보기. 뒤에 붙은 클래스가 이기는지 볼 때 쓴다 */
 const SETTERS: Partial<Record<string, string>> = {
   width: "w-4",
@@ -370,7 +419,7 @@ function cssFor(
   { texts, colors }: DesignTokens
 ): string {
   const list = target.cls.split(/\s+/)
-  const isPart = target.kind === "p"
+  const isPart = isAdded(target.kind)
   if (isStyle(prop))
     return styleOf(prop, value, { list, flow, values, isPart }).css
   if (prop === "text") {
@@ -405,16 +454,10 @@ export function previewCss(
   tokens: DesignTokens,
   root: ParentNode
 ): string {
-  const rulesIn = (attr: string) => (edit: Edit) => {
-    const { target } = edit
-    const marked = markedBy(attr, target)
-    const own = target.cls.split(/\s+/)
-    const later =
-      target.kind === "c"
-        ? [...root.querySelectorAll(marked)].flatMap((el) =>
-            [...el.classList].filter((c) => !own.includes(c))
-          )
-        : []
+  const rulesFor = (edit: Edit, marked: string, holder = `[${OWN}]`) => {
+    const later = [...root.querySelectorAll(marked)].flatMap((el) =>
+      laterOf(el, edit.target)
+    )
     const rules: Array<{ except: string; lines: Array<string> }> = []
     for (const [prop, value] of entriesOf(edit.values))
       for (const line of cssFor(prop, value, edit, tokens).split(";")) {
@@ -437,7 +480,7 @@ export function previewCss(
       }
     return rules.map(
       ({ except, lines }) =>
-        `@layer utilities{[data-ds]:where(${marked}${except}){${lines.join(";")}}}`
+        `@layer utilities{${holder}:where(${marked}${except}){${lines.join(";")}}}`
     )
   }
   // 아직 쓰지 않아 화면에 없는 토큰을 가리킬 수도 있어 실제 값으로 넣는다
@@ -445,11 +488,21 @@ export function previewCss(
     ([name, raw]) =>
       `--${name}:${tokens.colors.find((c) => `color-${c.name}` === name)?.value ?? raw}`
   )
-  // 코드에서처럼 쓰는 쪽에서 고친 것이 원본에서 고친 것을 이기게 뒤에 넣는다
+  const of = (isKind: (kind: Target["kind"]) => boolean) =>
+    edits.filter((e) => isKind(e.target.kind))
+  // 코드에서처럼 원본 < 종류 < 쓰는 쪽 순서로 이기게 뒤에 넣는다
   return [
     ...(vars.length > 0 ? [`:root{${vars.join(";")}}`] : []),
-    ...edits.filter((e) => e.target.kind === "c").flatMap(rulesIn(MAIN)),
-    ...edits.flatMap(rulesIn(OWN)),
+    ...of((kind) => kind === "c").flatMap((e) =>
+      rulesFor(e, markedBy(MAIN, e.target))
+    ),
+    // 컴포넌트를 거치지 않고 스타일만 가져다 쓴 것도 함께 바뀐다
+    ...of((kind) => kind === "v").flatMap((e) =>
+      rulesFor(e, selectorOf(e.target), "[class]")
+    ),
+    ...of((kind) => kind !== "v").flatMap((e) =>
+      rulesFor(e, markedBy(OWN, e.target))
+    ),
   ].join("\n")
 }
 
@@ -503,10 +556,11 @@ const REPLACED = /^(?:img|svg|video|canvas|input|textarea|select|button)$/i
 /** 고쳐도 화면이 그대로 바뀌지 않거나, 고치면 원래 모양이 깨지는 값. */
 export function isLocked(
   el: Element,
-  { kind, cls }: Target,
+  target: Target,
   prop: Prop,
   { rules }: Pick<DesignTokens, "rules">
 ): boolean {
+  const { cls } = target
   const own = cls.split(/\s+/)
   const list = [...el.classList]
   const others = list.filter((c) => !own.includes(c))
@@ -525,13 +579,12 @@ export function isLocked(
   // 뒤에 붙는 조건부 스타일과 꺼진 버튼의 스타일도 이긴다
   const next = sampleOf(prop)
   const stronger = [
-    ...(kind === "c" ? others : []),
+    ...laterOf(el, target),
     ...list
       .filter((c) => c.startsWith("disabled:") && el.matches(":disabled"))
       .map((c) => c.slice("disabled:".length)),
   ]
-  if (stronger.some((c) => cn(next, c) === c || cn(c, next) === next))
-    return true
+  if (stronger.some((c) => clashes(next, c))) return true
 
   if (
     BLOCK_ONLY.test(prop) &&
@@ -580,4 +633,64 @@ export function isLocked(
   if (value === "" || FIXED.test(value)) return false
   // 부품 안쪽에 적힌 계산식은 여기서 고치면 사라진다
   return !SAFE_AREA.test(value) || valueOf(own, prop) !== value
+}
+
+/** 이 문자열이 그 값을 정하는지. 글자 스타일에는 굵기와 자간도 들어 있다 */
+const sets = ({ cls }: Target, prop: Prop): boolean =>
+  (prop === "weight" || prop === "tracking" ? [prop, "text" as const] : [prop])
+    .map(sampleOf)
+    .some((sample) => cls.split(/\s+/).some((c) => clashes(sample, c)))
+
+/**
+ * 이 값을 고치면 바뀌는 문자열. 종류마다 따로 정한 값은 지금 종류의 것이고,
+ * 나머지는 모두가 함께 쓰는 바탕이다. 고칠 수 없으면 null
+ */
+export function ownerOf(
+  el: Element,
+  base: Target,
+  prop: Prop,
+  tokens: Pick<DesignTokens, "rules">
+): Target | null {
+  const isFree = (target: Target) => !isLocked(el, target, prop, tokens)
+  const variant = variantsOf(el, base)
+    .filter((v) => sets(v, prop) && isFree(v))
+    .at(-1)
+  return variant ?? (isFree(base) ? base : null)
+}
+
+/** 한 번에 바꾼 값을 저마다 적힌 문자열로 나눈다 */
+export function partsOf(
+  el: Element,
+  base: Target,
+  values: Values,
+  tokens: Pick<DesignTokens, "rules">
+): Array<[Target, Values]> {
+  const parts: Array<[Target, Values]> = []
+  for (const [prop, value] of entriesOf(values)) {
+    const owner = ownerOf(el, base, prop, tokens) ?? base
+    const part = parts.find(([target]) => isSame(target, owner))
+    if (part) part[1][prop] = value
+    else parts.push([owner, { [prop]: value }])
+  }
+  return parts
+}
+
+/** 고친 값 가운데 이 요소에 듣는 것 */
+export function valuesOn(
+  el: Element,
+  base: Target,
+  edits: Array<Edit>,
+  tokens: Pick<DesignTokens, "rules">
+): Values {
+  const own = [base, ...variantsOf(el, base)]
+  return Object.fromEntries(
+    edits
+      .filter((e) => own.some((target) => isSame(target, e.target)))
+      .flatMap(({ target, values }) =>
+        entriesOf(values).filter(([prop]) => {
+          const owner = ownerOf(el, base, prop, tokens)
+          return owner && isSame(owner, target)
+        })
+      )
+  )
 }

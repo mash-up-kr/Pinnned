@@ -88,3 +88,64 @@ const A = ({ on, cls }) => <div><p className={cls} /><p className={on ? "a" : "b
     ).toEqual(["s:p-1"])
   })
 })
+
+describe("종류·상태마다 다른 스타일", () => {
+  /** 심은 표시를 "종류:스타일"로. 위치가 고칠 문자열을 가리키고, 표시 뒤에 그 문자열이 그대로 있는지도 본다 */
+  const variants = (source) => {
+    const out = annotate(source, "a.tsx")
+    return [...out.matchAll(/(?<=["'`])ds=(\S+) /g)].map((m) => {
+      const [id, name, ...rest] = decodeURIComponent(m[1]).split("|")
+      const cls = rest.join("|")
+      const at = Number(id.split(":")[1])
+      expect(source.slice(at + 1, at + 1 + cls.length)).toBe(cls)
+      expect(
+        out.slice(m.index + m[0].length, m.index + m[0].length + cls.length)
+      ).toBe(cls)
+      return `${name}:${cls}`
+    })
+  }
+
+  it("cn 뒤쪽의 조건부 스타일은 ?, 늘 붙는 스타일은 빈 이름", () => {
+    expect(
+      variants(
+        `const A = ({ tab }) => <p className={cn("p-4", "mt-1", tab === "a" && "px-2", tab ? "a" : \`b\`)} />`
+      )
+    ).toEqual([":mt-1", "?:px-2", "?:a", "?:b"])
+  })
+
+  it("cva와 표는 피그마의 variant처럼 속성=값으로 부른다", () => {
+    expect(
+      variants(`const button = cva("p-4", {
+  variants: { variant: { primary: "bg-a", "icon-sm": "bg-b" }, size: { sm: "h-4" } },
+  defaultVariants: { variant: "primary" },
+})
+const sizes: Record<string, string> = { lg: "size-6" }
+const A = (p) => <><b className={cn(button(p), p.className)} /><i className={cn("p-1", sizes[p.size])} /></>`)
+    ).toEqual([
+      "variant=primary:bg-a",
+      "variant=icon-sm:bg-b",
+      "size=sm:h-4",
+      "size=lg:size-6",
+    ])
+  })
+
+  it("상수에 담긴 것은 상수가 있는 곳을 가리킨다", () => {
+    expect(
+      variants(`const extra = "p-1"
+const A = ({ on }) => <><p className={cn("p-4", on && extra)} /><p className={cn("p-5", on && extra)} /></>`)
+    ).toEqual(["?:p-1"])
+  })
+
+  it("스타일이 아닌 데도 쓰이는 상수와 빈 문자열은 건드리지 않는다", () => {
+    expect(
+      variants(`const extra = "p-1"
+const sizes = { sm: "size-4" }
+const A = ({ on, s }) => <p id={extra} title={sizes[s]} className={cn("p-4", on && extra, sizes[s], on ? "" : "p-2")} />`)
+    ).toEqual(["?:p-2"])
+  })
+
+  it("따옴표가 든 스타일도 코드를 깨뜨리지 않는다", () => {
+    const code = `const A = ({ on }) => <p className={cn('p-4', on && 'before:content-["it\\'s"]')} />`
+    expect(annotate(code, "it's.tsx")).not.toMatch(/(?<=["'`])ds=[^ ]*'/)
+  })
+})

@@ -159,6 +159,12 @@ export function SizeFields({
           <span className="size-6 shrink-0" />
         )}
       </div>
+      {panel.only(
+        ...(["w", "h"] as const),
+        ...(["minw", "maxw", "minh", "maxh"] as const).filter(
+          (prop) => now[prop] !== "none"
+        )
+      )}
       {off.map((axis) => (
         <Hint key={axis}>
           화면에서는 {axis.toUpperCase()} {shown[axis]}이에요. 자리가 모자라거나

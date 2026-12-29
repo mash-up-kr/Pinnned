@@ -1,5 +1,5 @@
 import { hexOf } from "./color"
-import { LENGTHS, classFor, cssOf, isAuto, isLimit } from "./edits"
+import { LENGTHS, classFor, cssOf, isAuto, isLimit, ownerOf } from "./edits"
 import { round } from "./number"
 import { STYLES, WEIGHTS, readStyle } from "./styles"
 import type { LengthProp, Target, TokenProp, Values } from "./edits"
@@ -18,12 +18,14 @@ export const readFontSize = (el: Element): number =>
  */
 export function readValues(
   el: Element,
-  { cls }: Target,
-  { texts, colors }: Pick<DesignTokens, "texts" | "colors">
+  target: Target,
+  tokens: Pick<DesignTokens, "texts" | "colors" | "rules">
 ): Values {
+  const { texts, colors } = tokens
   const style = styleIn(el)
   const values: Values = {}
   for (const prop of Object.keys(LENGTHS) as Array<LengthProp>) {
+    const { cls } = ownerOf(el, target, prop, tokens) ?? target
     const text = style?.getPropertyValue(cssOf(cls, prop)[0]) ?? ""
     const px = round(parseFloat(text) || 0)
     if (isAuto(el, prop) || (prop === "leading" && text === "normal"))

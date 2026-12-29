@@ -5,10 +5,15 @@ import { MousePointer2, Play, RotateCcw } from "lucide-react"
 import {
   MAIN,
   OWN,
+  isSame,
+  kindName,
   mergeValues,
   parseTarget,
+  partsOf,
   previewCss,
   selectorOf,
+  valuesOn,
+  variantsOf,
 } from "../model/edits"
 import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
@@ -256,7 +261,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     draw()
     sheets.preview.disabled = showBefore
     // 뒤에 붙어 이기는 스타일은 화면에 새로 나온 요소마다 다르다
-    if (!edits.some((e) => e.target.kind === "c")) return
+    if (!edits.some((e) => /[cv]/.test(e.target.kind))) return
     const observer = new MutationObserver(draw)
     observer.observe(doc, {
       childList: true,
@@ -346,8 +351,9 @@ export function DesignEditorPage({ css }: { css: string }) {
       const el = on && doc && findLayer(doc, on)
       if (!el) return
       wanted.current = null
-      const { id } = parseTarget(el.getAttribute(OWN) ?? "")
-      select(el, id === on.id ? OWN : MAIN)
+      const own = parseTarget(el.getAttribute(OWN) ?? "")
+      const isOwn = [own, ...variantsOf(el, own)].some((t) => isSame(t, on))
+      select(el, isOwn ? OWN : MAIN)
       el.scrollIntoView({ block: "center" })
     },
     [select]
@@ -497,47 +503,60 @@ export function DesignEditorPage({ css }: { css: string }) {
     otherMark && otherMark !== selected?.getAttribute(mark)
       ? parseTarget(otherMark)
       : undefined
-  const isSame = (a: Target, b: Target) => a.id === b.id && a.cls === b.cls
+  /** 고른 레이어에 지금 붙어 있는 문자열들. 종류마다 다른 스타일까지 */
+  const stringsOf = (on?: Target | null | false) =>
+    selected && on ? [on, ...variantsOf(selected, on)] : []
+  const own = [...stringsOf(target), ...stringsOf(isMain && other)]
   /** 고른 레이어의 원래 값에 이미 들어 있는 변경. 원본 값에는 쓰는 곳에서 고친 것이 들지 않는다 */
-  const beneath = edits.filter(
-    (e) =>
-      ![target, isMain && other].some((own) => own && isSame(e.target, own))
-  )
+  const beneath = edits.filter((e) => !own.some((t) => isSame(e.target, t)))
 
   const change = (
     el: Element,
-    on: Target,
+    from: Target,
     next: Values,
     original: Values,
     step?: number
   ) => {
-    const screen = el.ownerDocument.location.pathname
-    const same = el.ownerDocument.querySelectorAll(selectorOf(on)).length
+    const doc = el.ownerDocument
+    const screen = doc.location.pathname
+    const parts = partsOf(el, from, next, tokens)
     // 되돌린 뒤 다시 고치면 다른 화면일 수 있어 새로 뜬다
-    if (!(on.id in snapshots) || !edits.some((e) => isSame(e.target, on)))
-      setSnapshots({ ...snapshots, [on.id]: takeSnapshot(el.ownerDocument) })
-    const props = Object.keys(next) as Array<Prop>
+    const unseen = parts.filter(
+      ([on]) =>
+        !(on.id in snapshots) || !edits.some((e) => isSame(e.target, on))
+    )
+    if (unseen.length > 0) {
+      const now = takeSnapshot(doc)
+      setSnapshots({
+        ...snapshots,
+        ...Object.fromEntries(unseen.map(([on]) => [on.id, now])),
+      })
+    }
     const flow = flowOf(el)
     // 색·글자 스타일은 하나씩, 숫자는 한 번 잡고 바꾼 만큼 한 번에 되돌린다
     const key =
-      step === undefined ? undefined : `${on.id} ${props.join()} ${step}`
-    setEdits((prev) => {
+      step === undefined
+        ? undefined
+        : `${from.id} ${Object.keys(next).join()} ${step}`
+    const changeOne = (prev: Array<Edit>, [on, part]: [Target, Values]) => {
+      const props = Object.keys(part) as Array<Prop>
       const old = prev.find((e) => isSame(e.target, on))
       // 그사이 원본이나 바깥이 바뀌었을 수 있어, 지금 고치는 값은 새로 읽은 것과 견준다
       const fresh = Object.fromEntries(props.map((p) => [p, original[p]]))
       const before = { ...original, ...old?.before, ...fresh }
-      const values = mergeValues(old?.values ?? {}, next, before, tokens.texts)
+      const values = mergeValues(old?.values ?? {}, part, before, tokens.texts)
+      const same = doc.querySelectorAll(selectorOf(on)).length
+      const name =
+        component && isMain
+          ? component
+          : describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : "")
       const edit = {
         target: on,
-        label:
-          old?.label ??
-          (component && isMain
-            ? component
-            : describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : "")),
+        label: old?.label ?? [name, kindName(on)].filter(Boolean).join(" · "),
         values,
         before,
         // 같은 스타일이 다른 방향으로 놓인 곳도 있어, 크기를 고친 곳의 방향을 따른다
-        flow: old?.flow && !next.w && !next.h ? old.flow : flow,
+        flow: old?.flow && !part.w && !part.h ? old.flow : flow,
         screen: old?.screen ?? screen,
         path: old
           ? old.path
@@ -548,7 +567,8 @@ export function DesignEditorPage({ css }: { css: string }) {
       const rest = prev.filter((e) => e !== old)
       if (Object.keys(values).length === 0) return rest
       return old ? prev.map((e) => (e === old ? edit : e)) : [...prev, edit]
-    }, key)
+    }
+    setEdits((prev) => parts.reduce(changeOne, prev), key)
   }
 
   const changeToken = (next: Vars, step?: number) => {
@@ -795,7 +815,11 @@ export function DesignEditorPage({ css }: { css: string }) {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {selected && target ? (
             <EditPanel
-              key={`${target.id} ${JSON.stringify([vars, ...beneath.map((e) => e.values)])}`}
+              key={JSON.stringify([
+                stringsOf(target),
+                vars,
+                beneath.map((e) => e.values),
+              ])}
               element={selected}
               target={target}
               label={describe(selected)}
@@ -814,7 +838,7 @@ export function DesignEditorPage({ css }: { css: string }) {
                   .length
               }
               tokens={tokens}
-              values={edits.find((e) => isSame(e.target, target))?.values ?? {}}
+              values={valuesOn(selected, target, edits, tokens)}
               readOriginal={readOriginal}
               onOpenScreen={openScreen}
               onSelectParent={() => {
@@ -831,7 +855,7 @@ export function DesignEditorPage({ css }: { css: string }) {
               {!openToken && (
                 <p className="p-4 text-fg-neutral-solid">
                   {hidden
-                    ? `"${hidden.label}"은(는) 메뉴나 창을 열어야 보여요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 눌러 연` : "직접 연"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
+                    ? `"${hidden.label}"은(는) 지금 화면에 없어요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 누른` : "메뉴나 창을 열거나 상태를 바꾼"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
                     : picking
                       ? "고칠 레이어를 화면에서 선택해 주세요."
                       : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}

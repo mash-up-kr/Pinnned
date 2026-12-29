@@ -193,6 +193,15 @@ export function TypeSection({
           )}
         </div>
       )}
+      {panel.only(
+        "text",
+        "weight",
+        "leading",
+        "tracking",
+        "align",
+        "wrap",
+        "clamp"
+      )}
     </Section>
   )
 }

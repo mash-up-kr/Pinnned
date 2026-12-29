@@ -107,38 +107,41 @@ export function AlignmentFields({
     <LengthField panel={panel} prop="gap" icon="]·[" />
   )
   return (
-    <div className="grid grid-cols-2 gap-2 pr-8">
-      {own && (
-        <Field label="Alignment">
-          <AlignmentBox panel={panel} own={own} />
+    <>
+      <div className="grid grid-cols-2 gap-2 pr-8">
+        {own && (
+          <Field label="Alignment">
+            <AlignmentBox panel={panel} own={own} />
+          </Field>
+        )}
+        <Field label="Gap">
+          <div className="flex">
+            {gap}
+            {own && !locked("justify") && (
+              <ModeSelect
+                label="Gap mode"
+                short={isSpread ? "" : "Fixed"}
+                value={isSpread ? "auto" : "fixed"}
+                changed={isChanged}
+                onChange={(mode) =>
+                  set({
+                    justify:
+                      mode === "auto"
+                        ? "between"
+                        : original.justify === "between"
+                          ? "start"
+                          : original.justify,
+                  })
+                }
+              >
+                <option value="fixed">Fixed gap</option>
+                <option value="auto">Auto (양끝 배치)</option>
+              </ModeSelect>
+            )}
+          </div>
         </Field>
-      )}
-      <Field label="Gap">
-        <div className="flex">
-          {gap}
-          {own && !locked("justify") && (
-            <ModeSelect
-              label="Gap mode"
-              short={isSpread ? "" : "Fixed"}
-              value={isSpread ? "auto" : "fixed"}
-              changed={isChanged}
-              onChange={(mode) =>
-                set({
-                  justify:
-                    mode === "auto"
-                      ? "between"
-                      : original.justify === "between"
-                        ? "start"
-                        : original.justify,
-                })
-              }
-            >
-              <option value="fixed">Fixed gap</option>
-              <option value="auto">Auto (양끝 배치)</option>
-            </ModeSelect>
-          )}
-        </div>
-      </Field>
-    </div>
+      </div>
+      {panel.only(...(own ? (["items", "justify"] as const) : []), "gap")}
+    </>
   )
 }

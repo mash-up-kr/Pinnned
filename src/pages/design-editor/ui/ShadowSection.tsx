@@ -19,7 +19,7 @@ const SIZES = [
 ] as const
 
 export function ShadowSection({
-  panel: { original, now, values, locked, set },
+  panel: { original, now, values, locked, only, set },
   colors,
 }: {
   panel: Panel
@@ -128,6 +128,7 @@ export function ShadowSection({
           onPick={(c) => change({ hex: c.value.toLowerCase() })}
         />
       )}
+      {only("shadow")}
     </Section>
   )
 }

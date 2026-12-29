@@ -1,8 +1,8 @@
 import * as React from "react"
 import { Component, Plus } from "lucide-react"
 
-import { TOKENS, baseOf, isLocked, isSafeArea } from "../model/edits"
-import { colorText } from "../model/changes"
+import { TOKENS, baseOf, isSafeArea, kindName, ownerOf } from "../model/edits"
+import { colorText, labelsOf } from "../model/changes"
 import { pathOf } from "../model/pr"
 import { readFontSize, readValues } from "../model/read"
 import { flowOf } from "../model/styles"
@@ -130,17 +130,33 @@ export function EditPanel({
   const switchName = component?.isMain
     ? "Return to instance"
     : "Go to main component"
+  const owner = (prop: Prop) => ownerOf(element, target, prop, tokens)
   const locked = (prop: Prop) => {
-    if (!isLocked(element, target, prop, tokens)) return undefined
-    return other && !isLocked(element, other, prop, tokens)
+    if (owner(prop)) return undefined
+    return other && ownerOf(element, other, prop, tokens)
       ? `${switchName}를 누르면 고칠 수 있어요`
       : LOCKED
+  }
+  const only = (...props: Array<Prop>) => {
+    const kinds = new Map<string, Array<Prop>>()
+    for (const prop of props) {
+      const on = owner(prop)
+      const name = on && kindName(on)
+      if (name) kinds.set(name, [...(kinds.get(name) ?? []), prop])
+    }
+    return [...kinds].map(([name, own]) => (
+      <Hint key={name}>
+        {own.length < props.length && `${labelsOf(own).join(", ")}: `}
+        {name}에서만 바뀌어요.
+      </Hint>
+    ))
   }
   const panel: Panel = {
     original,
     now,
     values,
     locked,
+    only,
     set: (next, step) => onChange(next, original, step),
   }
 
@@ -198,7 +214,7 @@ export function EditPanel({
 
   const safeAreaHint = (props: Array<keyof typeof SAFE_AREA_HINT>) =>
     props
-      .filter((prop) => isSafeArea(target.cls, prop))
+      .filter((prop) => isSafeArea((owner(prop) ?? target).cls, prop))
       .map((prop) => <Hint key={prop}>{SAFE_AREA_HINT[prop]}</Hint>)
 
   const colorRow = (prop: ColorProp) => {
@@ -232,6 +248,7 @@ export function EditPanel({
             </span>
           </button>
         )}
+        {(color || open) && only(prop)}
         {open && (
           <TokenList
             tokens={tokens.colors.filter(
@@ -342,11 +359,13 @@ export function EditPanel({
         {!isImage && (
           <Field label="Padding">
             {box("padding")}
+            {only("pt", "pr", "pb", "pl")}
             {safeAreaHint(["pt", "pb"])}
           </Field>
         )}
         <Field label="Margin">
           {box("margin")}
+          {only("mt", "mr", "mb", "ml")}
           {safeAreaHint(["mt"])}
         </Field>
       </Section>
@@ -356,6 +375,7 @@ export function EditPanel({
           <div className="grid grid-cols-2 gap-2 pr-8">
             <LengthField panel={panel} prop="radius" icon="◜" />
           </div>
+          {only("radius")}
         </Field>
       </Section>
 
@@ -381,6 +401,7 @@ export function EditPanel({
             <div className="grid grid-cols-2 gap-2 pr-8">
               <LengthField panel={panel} prop="border" icon="☰" />
             </div>
+            {only("border")}
           </Field>
         )
       ) : (
