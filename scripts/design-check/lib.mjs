@@ -118,6 +118,13 @@ function contextFor(parent, child, ctx, styles = new Map()) {
     if (name === "t") return "copy"
     return null
   }
+  // openModal(…, { className: "…" })처럼 요소 밖에서 넘기는 스타일
+  if (ts.isPropertyAssignment(parent)) {
+    if (child === parent.name) return null
+    return CLASS_NAME.test(parent.name.getText()) && ctx !== "condClass"
+      ? "class"
+      : ctx
+  }
   if (ctx === null) return null
   const isClass = ctx === "class" || ctx === "condClass"
   if (ts.isConditionalExpression(parent)) {
@@ -134,7 +141,6 @@ function contextFor(parent, child, ctx, styles = new Map()) {
       ? "condClass"
       : null
   }
-  if (ts.isPropertyAssignment(parent)) return child === parent.name ? null : ctx
   if (ts.isTemplateExpression(parent) || ts.isTemplateSpan(parent)) {
     if (!isClass) return null
     return ts.isTemplateSpan(parent) && child === unwrap(parent.expression)

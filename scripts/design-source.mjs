@@ -12,6 +12,8 @@
 //
 // 종류·상태마다 다른 스타일은 화면에서만 어느 것이 쓰였는지 알 수 있어, 그 문자열 맨 앞에
 // 표시를 적는다. ds=<위치>|<size=sm 같은 종류, 상태면 ?, 늘 붙으면 빈 값>|<문자열> (인코딩한 한 단어)
+// openModal(…, { className })이나 inputClassName으로 넘긴 문자열은 종류 자리에 p를 적고,
+// 받은 컴포넌트가 이것을 자기 data-ds로 내보여 className으로 넘긴 것과 똑같이 다룬다.
 import { relative } from "node:path"
 import ts from "typescript"
 
@@ -123,6 +125,24 @@ function stringsOf(e, { constants, styles }, name = "") {
   return isText(found) ? inside(found) : []
 }
 
+/** 요소에 바로 적지 않고 넘긴 스타일. 그런 자리가 아니면 빈 값 */
+function passedOf(node) {
+  if (ts.isPropertyAssignment(node))
+    return (
+      node.name.getText() === "className" &&
+      ts.isCallExpression(node.parent.parent) &&
+      node.initializer
+    )
+  return (
+    ts.isJsxAttribute(node) &&
+    /.ClassName$/.test(node.name.getText()) &&
+    (node.initializer?.expression ?? node.initializer)
+  )
+}
+
+/** 받은 className에서 p 표시를 꺼내는 코드. 여럿이면 뒤의 것이 이긴다 */
+const PASSED = String.raw`decodeURIComponent(/.*\bds=(\S+?%7Cp%7C\S*)/.exec(className)?.[1] ?? "")`
+
 /** 받은 className을 뒤에 붙이고 props를 펼치는 요소의 컴포넌트 이름. 그런 요소가 아니면 null */
 function componentOf(node, attr) {
   if (
@@ -157,6 +177,10 @@ export function annotate(source, path) {
   /** 같은 상수를 여러 요소가 쓰기도 한다 */
   const extras = new Map()
   const visit = (node) => {
+    const passed = passedOf(node)
+    if (passed)
+      for (const extra of stringsOf(passed, { constants, styles }, "p"))
+        extras.set(extra.literal, extra.name)
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const attr = node.attributes.properties.find(
         (a) => ts.isJsxAttribute(a) && a.name.getText() === "className"
@@ -166,16 +190,21 @@ export function annotate(source, path) {
         const isHost = /^[a-z]/.test(node.tagName.getText())
         const kind = target.mixed ? "c" : isHost ? "s" : "p"
         const id = `${path}:${target.literal.getStart()}`
-        const mark = `{${JSON.stringify(`${id}|${kind}|${target.literal.text}`)}}`
+        const mark = JSON.stringify(`${id}|${kind}|${target.literal.text}`)
         const name = target.mixed && componentOf(node, attr)
+        const isReceiver =
+          name &&
+          attr.initializer.expression.arguments.some(
+            (a) => a.getText() === "className"
+          )
         // 태그 이름 바로 뒤에 넣어야 뒤따르는 {...props}가 덮어쓸 수 있다
         inserts.push({
           at: node.typeArguments
             ? node.typeArguments.end + 1
             : node.tagName.end,
           text:
-            ` data-ds=${mark}` +
-            (name ? ` data-ds-name="${name}" data-ds-main=${mark}` : ""),
+            ` data-ds={${isReceiver ? `${PASSED} || ` : ""}${mark}}` +
+            (name ? ` data-ds-name="${name}" data-ds-main={${mark}}` : ""),
         })
         if (target.mixed)
           for (const extra of stringsOf(attr.initializer.expression, {

@@ -144,6 +144,36 @@ const A = ({ on, s }) => <p id={extra} title={sizes[s]} className={cn("p-4", on 
     ).toEqual(["?:p-2"])
   })
 
+  it("함수나 다른 이름의 속성으로 넘긴 스타일은 p로 부른다", () => {
+    expect(
+      variants(`const cardClassName = "p-4"
+const open = () => openModal("p-1", { className: cardClassName, title: "p-2" })
+const list = [{ className: "p-3" }]
+const A = () => <Field inputClassName="rounded-xl" label="p-5" />`)
+    ).toEqual(["p:p-4", "p:rounded-xl"])
+  })
+
+  it("넘겨받은 부품은 그 스타일을 쓰는 쪽의 표시로 내보인다", () => {
+    const [, passed] = /inputClassName="(.*?)"/.exec(
+      annotate(
+        `const A = () => <Field inputClassName="p-3 text-h6" />`,
+        "a.tsx"
+      )
+    )
+    const [, mark] = /data-ds=\{(.*?)\} data-ds-name/.exec(
+      annotate(
+        `const Input = ({ className, ...p }) => <input className={cn("p-1", className)} {...p} />`,
+        "b.tsx"
+      )
+    )
+    const markFor = (className) =>
+      new Function("className", `return ${mark}`)(className)
+    expect(markFor(passed)).toMatch(/^a\.tsx:\d+\|p\|p-3 text-h6$/)
+    expect(markFor(`ds=c.tsx%3A1%7C%3F%7Cp-9 p-9 ${passed}`)).toMatch(/^a/)
+    for (const className of [undefined, "p-3", "ds=c.tsx%3A1%7C%3F%7Cp-9 p-9"])
+      expect(markFor(className)).toMatch(/^b\.tsx:\d+\|c\|p-1$/)
+  })
+
   it("따옴표가 든 스타일도 코드를 깨뜨리지 않는다", () => {
     const code = `const A = ({ on }) => <p className={cn('p-4', on && 'before:content-["it\\'s"]')} />`
     expect(annotate(code, "it's.tsx")).not.toMatch(/(?<=["'`])ds=[^ ]*'/)

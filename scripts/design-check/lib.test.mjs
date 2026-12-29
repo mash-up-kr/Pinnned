@@ -47,6 +47,13 @@ describe("스타일 값만 바뀌면 통과", () => {
     expect(verdict(`const rowCls = "p-2"`, `const rowCls =\n  "p-3"`)).toBe(
       "pass"
     ))
+  it("함수에 className으로 넘긴 문자열", () =>
+    expect(
+      verdict(
+        `openModal(body, { className: "p-2" })`,
+        `openModal(body, { className: "p-3" })`
+      )
+    ).toBe("pass"))
   it("prettier 줄바꿈만 달라진 경우", () =>
     expect(
       verdict(
