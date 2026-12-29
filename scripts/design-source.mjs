@@ -280,7 +280,7 @@ export function designSource() {
       if (isDev)
         return `${answer}import { readProject } from ${at("design-project.mjs")}
 export const respond = (request) =>
-  answer(request, { project: () => readProject(${JSON.stringify(src)}), isOpen: true })`
+  answer(request, () => readProject(${JSON.stringify(src)}))`
       const { sources, css } = readProject(src)
       const { plugins, tailwindStylesheet, tailwindFunctions, ...style } =
         JSON.parse(readFileSync(`${root}/.prettierrc`, "utf8"))
@@ -294,7 +294,7 @@ const project = {
   format: (code) => format(code, { ...${JSON.stringify(style)}, parser: "typescript", plugins: [estree, typescript] }),
 }
 export const respond = (request) =>
-  answer(request, { project: () => project, password: process.env.DESIGN_PASSWORD })`
+  answer(request, () => project)`
     },
     transform(code, id) {
       const [file, query = ""] = id.split("?")

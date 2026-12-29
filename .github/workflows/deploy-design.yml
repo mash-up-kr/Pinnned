@@ -1,6 +1,6 @@
 name: Deploy Design Editor to Vercel
 
-# 디자이너용 편집기(/design). 목 데이터로만 돌고 비밀번호가 있어야 열린다.
+# 디자이너용 편집기(/design). 목 데이터로만 돈다.
 # 고칠 코드를 빌드에 담으므로 dev가 바뀔 때마다 새로 올린다.
 on:
   push:
@@ -45,9 +45,6 @@ jobs:
         env:
           NITRO_PRESET: vercel
       - name: Deploy
-        env:
-          DESIGN_PASSWORD: ${{ secrets.DESIGN_PASSWORD }}
         run: |
-          test -n "$DESIGN_PASSWORD" || { echo "::error::DESIGN_PASSWORD 시크릿이 없습니다"; exit 1; }
-          url=$(vercel deploy --prebuilt --env DESIGN_PASSWORD="$DESIGN_PASSWORD" --token="$VERCEL_TOKEN")
+          url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")
           vercel alias set "$url" pinnned-design.vercel.app --token="$VERCEL_TOKEN"

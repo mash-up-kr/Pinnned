@@ -8,6 +8,11 @@ import server from "./server"
 delete process.env.NOTION_TOKEN
 
 export default createServerEntry({
-  fetch: async (request, ...rest) =>
-    (await respond(request)) ?? server.fetch(request, ...rest),
+  fetch: async (request, ...rest) => {
+    const response =
+      (await respond(request)) ?? (await server.fetch(request, ...rest))
+    // 목 데이터로 도는 화면이 검색에 걸리지 않게 한다
+    response.headers.set("X-Robots-Tag", "noindex")
+    return response
+  },
 })
