@@ -9,6 +9,8 @@ export type Direction = "row" | "col" | ""
 export interface Flow {
   parent: Direction
   own: Direction
+  /** 부모가 줄바꿈을 정해 두었는지. 지울 클래스가 없어 푸는 클래스를 적어야 한다 */
+  hasWrap?: boolean
 }
 
 /** 저장해 둔 옛 변경처럼 방향을 모를 때 */
@@ -147,7 +149,7 @@ function sizeStyle(axis: Axis, value: string, place: Place): Style {
     return {
       add: isLimited ? "flex-1" : `${min}-0 flex-1`,
       drop: new RegExp(`^${axis}-`),
-      css: `${name}:auto;flex:1${isLimited ? "" : `;min-${name}:0`}`,
+      css: `${name}:auto;flex-grow:1;flex-shrink:1;flex-basis:0%${isLimited ? "" : `;min-${name}:0`}`,
     }
   }
   // 가로 묶음 안에서는 부모 높이가 정해져 있지 않으면 100%가 듣지 않는다
@@ -156,7 +158,11 @@ function sizeStyle(axis: Axis, value: string, place: Place): Style {
     : { add: `${axis}-full`, css: `${name}:100%` }
 }
 
-function wrapStyle(value: string, { list }: Place): Style {
+/** 부모나 부품이 한 줄로 묶었을 수 있으면, 여러 줄이 되게 푸는 클래스 */
+const unwrapFor = ({ flow, isPart }: Place) =>
+  flow.hasWrap || isPart ? " whitespace-normal" : ""
+
+function wrapStyle(value: string, place: Place): Style {
   if (value === "nowrap")
     return {
       add: "whitespace-nowrap",
@@ -164,24 +170,25 @@ function wrapStyle(value: string, { list }: Place): Style {
       css: "white-space:nowrap;word-break:normal;overflow-wrap:normal",
     }
   // 문구에 적힌 줄바꿈을 살리는 설정은 그대로 둔다
-  const space = list.some((c) => c.startsWith("whitespace-pre"))
-    ? ""
-    : "white-space:normal;"
+  const isPre = place.list.some((c) => c.startsWith("whitespace-pre"))
+  const space = isPre ? "" : "white-space:normal;"
+  const unwrap = isPre ? "" : unwrapFor(place)
   return value === "keep"
     ? {
-        add: "break-keep",
+        add: `break-keep${unwrap}`,
         drop: /^whitespace-(?:nowrap|normal)$/,
         css: `${space}word-break:keep-all;overflow-wrap:normal`,
       }
     : {
-        add: "",
+        add: unwrap && `break-normal${unwrap}`,
         drop: /^(?:whitespace-(?:nowrap|normal)|break-keep)$/,
         css: `${space}word-break:normal`,
       }
 }
 
 /** 몇 줄까지 보이고 말줄임할지. 한 줄은 truncate, 여러 줄은 line-clamp */
-function clampStyle(value: string, { list }: Place): Style {
+function clampStyle(value: string, place: Place): Style {
+  const { list } = place
   const wasLines = list.some((c) => c.startsWith("line-clamp-"))
   const unclamp = wasLines ? ";display:revert;-webkit-line-clamp:none" : ""
   if (value === "1")
@@ -191,18 +198,23 @@ function clampStyle(value: string, { list }: Place): Style {
       css: `overflow:hidden;text-overflow:ellipsis;white-space:nowrap${unclamp}`,
     }
   // 줄바꿈을 따로 정해 둔 글자는 말줄임을 꺼도 그대로다
-  const flowUnless = (kept: RegExp) =>
-    `text-overflow:clip${list.some((c) => kept.test(c)) ? "" : ";white-space:normal"}`
+  const kept =
+    value === "none" ? /^whitespace-(?:pre|nowrap)/ : /^whitespace-pre/
+  const isKept = list.some((c) => kept.test(c))
+  const unwrap = isKept ? "" : unwrapFor(place)
+  const flow =
+    (list.includes("truncate") ? ";text-overflow:clip" : "") +
+    (isKept ? "" : ";white-space:normal")
   if (value === "none")
     return {
-      add: "",
+      add: unwrap.trim(),
       drop: /^(?:truncate$|line-clamp-)/,
-      css: `overflow:visible;${flowUnless(/^whitespace-(?:pre|nowrap)/)}${unclamp}`,
+      css: `overflow:visible${flow}${unclamp}`,
     }
   return {
-    add: `line-clamp-${value}`,
+    add: `line-clamp-${value}${unwrap}`,
     drop: /^(?:truncate|whitespace-nowrap)$/,
-    css: `overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${value};${flowUnless(/^whitespace-pre/)}`,
+    css: `overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${value}${flow}`,
   }
 }
 
@@ -285,10 +297,16 @@ function holderOf(el: Element): Element | null {
 const isFloating = (el: Element) =>
   /absolute|fixed/.test(styleIn(el)?.position ?? "")
 
-export const flowOf = (el: Element): Flow => ({
-  parent: isFloating(el) ? "" : directionOf(holderOf(el)),
-  own: directionOf(el),
-})
+export function flowOf(el: Element): Flow {
+  const outer = el.parentElement && styleIn(el.parentElement)
+  const hasWrap =
+    outer?.whiteSpace === "nowrap" || outer?.wordBreak === "keep-all"
+  return {
+    parent: isFloating(el) ? "" : directionOf(holderOf(el)),
+    own: directionOf(el),
+    ...(hasWrap && { hasWrap }),
+  }
+}
 
 const isInGrid = (el: Element) => {
   const holder = holderOf(el)

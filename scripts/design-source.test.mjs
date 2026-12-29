@@ -55,6 +55,33 @@ const A = ({ on, cls }) => <div><p className={cls} /><p className={on ? "a" : "b
     ).toMatch(/<div data-ds=.* \{\.\.\.p\}/)
   })
 
+  it("쓰는 쪽의 표시가 덮어쓰는 부품에는 부품 자신의 표시와 이름을 따로 남긴다", () => {
+    const mainOf = (code) => {
+      const [, name, mark = '""'] =
+        /data-ds-name="(\w+)" data-ds-main=\{("[^}]*")\}/.exec(
+          annotate(`const v = cva("p-4")\n${code}`, "a.tsx")
+        ) ?? []
+      return [name, JSON.parse(mark).split("|").slice(1).join("|")]
+    }
+    expect(
+      mainOf(`function Title({ className, ...p }) {
+        return <b className={cn("p-1", className)} {...p} />
+      }`)
+    ).toEqual(["Title", "c|p-1"])
+    expect(
+      mainOf(
+        `const Button = ({ className, ...p }) => <b className={cn(v({ className }))} {...p} />`
+      )
+    ).toEqual(["Button", "c|p-4"])
+    // 덮어쓰지 않거나, 스타일을 통째로 갈아 끼우는 곳에는 필요 없다
+    for (const jsx of [
+      `({ className }) => <b className={cn("p-1", className)} />`,
+      `(p) => <b className={cn("p-1", p.on && "p-2")} {...p} />`,
+      `(p) => <b className="p-1" {...p} />`,
+    ])
+      expect(mainOf(`const A = ${jsx}`)).toEqual([undefined, ""])
+  })
+
   it("줄바꿈이 CRLF여도 LF 기준 위치를 쓴다", () => {
     expect(
       marks(`const a = 1\r\nconst A = () => <b className="p-1" />`)

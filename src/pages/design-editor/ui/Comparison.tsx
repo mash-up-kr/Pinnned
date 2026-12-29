@@ -7,7 +7,7 @@ import type { DesignTokens } from "../model/tokens"
 /** 고칠 때의 화면을 그대로 떠 둔 것. 스크립트 없이 모양만 다시 그린다 */
 export interface Snapshot {
   html: string
-  marks: Array<string>
+  root: Element
 }
 
 export function takeSnapshot(doc: Document): Snapshot {
@@ -16,16 +16,8 @@ export function takeSnapshot(doc: Document): Snapshot {
     `script,iframe,link[rel*=preload],[data-testid="tanstack_devtools"]`
   ))
     el.remove()
-  return {
-    html: `<!doctype html>${root.outerHTML}`,
-    marks: [...doc.querySelectorAll("[data-ds]")].map(
-      (el) => el.getAttribute("data-ds") ?? ""
-    ),
-  }
+  return { html: `<!doctype html>${root.outerHTML}`, root }
 }
-
-const markMatches = (mark: string, { target }: Edit) =>
-  mark.startsWith(`${target.id}|`) && mark.endsWith(`|${target.cls}`)
 
 const SCALE = 0.62
 
@@ -49,7 +41,7 @@ function groupShots(
   const missing: Array<string> = []
   for (const edit of edits) {
     const shown = shots.find(({ snapshot }) =>
-      snapshot.marks.some((m) => markMatches(m, edit))
+      snapshot.root.querySelector(selectorOf(edit.target))
     )
     const snapshot = snapshots[edit.target.id]
     if (shown) shown.labels.push(edit.label)
@@ -68,7 +60,6 @@ export async function checkLayout(
   tokens: DesignTokens,
   snapshots: Record<string, Snapshot>
 ): Promise<Array<string>> {
-  const css = previewCss(edits, tokens)
   const { missing } = groupShots(edits, snapshots)
   // 공통 요소는 화면마다 다르게 깨질 수 있어 떠 둔 화면을 모두 본다
   const pages = [
@@ -99,7 +90,7 @@ export async function checkLayout(
         await doc.fonts.ready
         const before = measure()
         const style = doc.createElement("style")
-        style.textContent = css
+        style.textContent = previewCss(edits, tokens, doc)
         doc.head.append(style)
         // 굵기가 바뀌면 글꼴을 새로 받을 수 있다
         doc.body.getBoundingClientRect()
@@ -185,7 +176,6 @@ export function Comparison({
   snapshots: Record<string, Snapshot>
 }) {
   const { shots, missing } = groupShots(edits, snapshots)
-  const after = previewCss(edits, tokens)
 
   return (
     <div className="flex flex-col gap-4">
@@ -194,7 +184,12 @@ export function Comparison({
           <p className="pb-2 font-semibold">{labels.join(", ")}</p>
           <div className="flex gap-4">
             <Shot snapshot={snapshot} edit={edit} css="" title="Before" />
-            <Shot snapshot={snapshot} edit={edit} css={after} title="After" />
+            <Shot
+              snapshot={snapshot}
+              edit={edit}
+              css={previewCss(edits, tokens, snapshot.root)}
+              title="After"
+            />
           </div>
         </div>
       ))}

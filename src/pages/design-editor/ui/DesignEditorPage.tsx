@@ -3,6 +3,8 @@ import { createPortal } from "react-dom"
 import { MousePointer2, Play, RotateCcw } from "lucide-react"
 
 import {
+  MAIN,
+  OWN,
   mergeValues,
   parseTarget,
   previewCss,
@@ -137,6 +139,8 @@ export function DesignEditorPage({ css }: { css: string }) {
   /** 고친 요소마다 그때의 화면. 올리기 전 비교에 쓴다 */
   const [snapshots, setSnapshots] = React.useState<Record<string, Snapshot>>({})
   const [selected, setSelected] = React.useState<Element | null>(null)
+  /** 고를 표시. 공통 컴포넌트는 쓰는 곳(OWN)과 원본(MAIN)을 오갈 수 있다 */
+  const [mark, setMark] = React.useState(OWN)
 
   const frameRef = React.useRef<HTMLIFrameElement>(null)
   const mainRef = React.useRef<HTMLElement>(null)
@@ -177,7 +181,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     preview: CSSStyleSheet
   } | null>(null)
 
-  const select = React.useCallback((el: Element | null) => {
+  const select = React.useCallback((el: Element | null, attr = OWN) => {
     const doc = frameRef.current?.contentDocument
     doc?.querySelector(`[${SELECTED}]`)?.removeAttribute(SELECTED)
     for (const e of doc?.querySelectorAll(`[${SAME}]`) ?? [])
@@ -185,12 +189,13 @@ export function DesignEditorPage({ css }: { css: string }) {
     if (el) {
       wanted.current = null
       setHidden(null)
-      const on = parseTarget(el.getAttribute("data-ds") ?? "")
+      const on = parseTarget(el.getAttribute(attr) ?? "")
       for (const e of doc?.querySelectorAll(selectorOf(on)) ?? [])
         e.setAttribute(SAME, "")
       el.setAttribute(SELECTED, "")
     }
     setSelected(el)
+    setMark(attr)
   }, [])
 
   const handleLoad = () => {
@@ -207,9 +212,25 @@ export function DesignEditorPage({ css }: { css: string }) {
   }
 
   React.useLayoutEffect(() => {
-    if (!sheets) return
-    sheets.preview.replaceSync(previewCss(edits, tokens))
+    const doc = frameRef.current?.contentDocument
+    if (!sheets || !doc) return
+    let shown: string | null = null
+    const draw = () => {
+      const next = previewCss(edits, tokens, doc)
+      if (next !== shown) sheets.preview.replaceSync(next)
+      shown = next
+    }
+    draw()
     sheets.preview.disabled = showBefore
+    // 뒤에 붙어 이기는 스타일은 화면에 새로 나온 요소마다 다르다
+    if (!edits.some((e) => e.target.kind === "c")) return
+    const observer = new MutationObserver(draw)
+    observer.observe(doc, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["class"],
+    })
+    return () => observer.disconnect()
   }, [sheets, edits, tokens, showBefore])
 
   React.useEffect(() => {
@@ -285,10 +306,12 @@ export function DesignEditorPage({ css }: { css: string }) {
 
   const showWanted = React.useCallback(
     (doc: Document | null | undefined) => {
-      const el = wanted.current && doc && findLayer(doc, wanted.current)
+      const on = wanted.current
+      const el = on && doc && findLayer(doc, on)
       if (!el) return
       wanted.current = null
-      select(el)
+      const { id } = parseTarget(el.getAttribute(OWN) ?? "")
+      select(el, id === on.id ? OWN : MAIN)
       el.scrollIntoView({ block: "center" })
     },
     [select]
@@ -428,11 +451,22 @@ export function DesignEditorPage({ css }: { css: string }) {
   }, [sheets, picking, select])
 
   const target = React.useMemo(
-    () =>
-      selected ? parseTarget(selected.getAttribute("data-ds") ?? "") : null,
-    [selected]
+    () => (selected ? parseTarget(selected.getAttribute(mark) ?? "") : null),
+    [selected, mark]
   )
+  const component = selected?.getAttribute("data-ds-name")
+  const isMain = selected?.getAttribute(MAIN) === selected?.getAttribute(mark)
+  const otherMark = selected?.getAttribute(isMain ? OWN : MAIN)
+  const other =
+    otherMark && otherMark !== selected?.getAttribute(mark)
+      ? parseTarget(otherMark)
+      : undefined
   const isSame = (a: Target, b: Target) => a.id === b.id && a.cls === b.cls
+  /** 고른 레이어의 원래 값에 이미 들어 있는 변경. 원본 값에는 쓰는 곳에서 고친 것이 들지 않는다 */
+  const beneath = edits.filter(
+    (e) =>
+      ![target, isMain && other].some((own) => own && isSame(e.target, own))
+  )
 
   const change = (
     el: Element,
@@ -453,12 +487,17 @@ export function DesignEditorPage({ css }: { css: string }) {
       step === undefined ? undefined : `${on.id} ${props.join()} ${step}`
     setEdits((prev) => {
       const old = prev.find((e) => isSame(e.target, on))
-      const before = { ...original, ...old?.before }
+      // 그사이 원본이나 바깥이 바뀌었을 수 있어, 지금 고치는 값은 새로 읽은 것과 견준다
+      const fresh = Object.fromEntries(props.map((p) => [p, original[p]]))
+      const before = { ...original, ...old?.before, ...fresh }
       const values = mergeValues(old?.values ?? {}, next, before, tokens.texts)
       const edit = {
         target: on,
         label:
-          old?.label ?? describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : ""),
+          old?.label ??
+          (component && isMain
+            ? component
+            : describe(el) + (same > 1 ? ` 외 ${same - 1}곳` : "")),
         values,
         before,
         // 같은 스타일이 다른 방향으로 놓인 곳도 있어, 크기를 고친 곳의 방향을 따른다
@@ -476,15 +515,19 @@ export function DesignEditorPage({ css }: { css: string }) {
     }, key)
   }
 
-  /** 미리보기를 잠깐 끄고 원래 값을 읽는다. */
+  /** 고른 레이어에서 고친 것만 잠깐 빼고 원래 값을 읽는다. */
   const readOriginal = <T,>(read: () => T): T => {
-    if (!sheets) return read()
-    const { disabled } = sheets.preview
-    sheets.preview.disabled = true
+    const doc = frameRef.current?.contentDocument
+    if (!sheets || !doc) return read()
+    const { preview } = sheets
+    const { disabled } = preview
+    preview.replaceSync(previewCss(beneath, tokens, doc))
+    preview.disabled = false
     try {
       return read()
     } finally {
-      sheets.preview.disabled = disabled
+      preview.replaceSync(previewCss(edits, tokens, doc))
+      preview.disabled = disabled
     }
   }
 
@@ -675,10 +718,20 @@ export function DesignEditorPage({ css }: { css: string }) {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {selected && target ? (
             <EditPanel
-              key={target.id}
+              key={`${target.id} ${JSON.stringify(beneath.map((e) => e.values))}`}
               element={selected}
               target={target}
               label={describe(selected)}
+              component={
+                component
+                  ? {
+                      name: component,
+                      isMain,
+                      other,
+                      onSwitch: () => select(selected, isMain ? OWN : MAIN),
+                    }
+                  : undefined
+              }
               sameCount={
                 selected.ownerDocument.querySelectorAll(selectorOf(target))
                   .length

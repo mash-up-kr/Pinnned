@@ -1,4 +1,4 @@
-import { Field, LOCKED, LengthField, ModeSelect, ReadOnly } from "./fields"
+import { Field, LengthField, ModeSelect, ReadOnly } from "./fields"
 import type { Direction } from "../model/styles"
 import type { Panel } from "./fields"
 import { cn } from "@/shared/lib/utils"
@@ -22,7 +22,7 @@ function AlignmentBox({ panel, own }: { panel: Panel; own: Direction }) {
   const { original, now, values, locked, set } = panel
   const isRow = own === "row"
   const isSpread = now.justify === "between"
-  const off = locked("items") || locked("justify")
+  const off = locked("items") ?? locked("justify")
   const main = isSpread ? [null] : SIDES
   const [xs, ys] = isRow ? [main, SIDES] : [SIDES, main]
   // 따로 정하지 않은 정렬은 안에 든 것을 늘려 채운다. 같은 쪽을 고르면 그대로 둔다
@@ -33,7 +33,7 @@ function AlignmentBox({ panel, own }: { panel: Panel; own: Direction }) {
     <div
       role="group"
       aria-label="Alignment"
-      title={off ? LOCKED : undefined}
+      title={off}
       className={cn(
         "grid h-14 rounded-[5px] bg-bg-neutral-solid p-1",
         off && "opacity-40"
@@ -52,9 +52,9 @@ function AlignmentBox({ panel, own }: { panel: Panel; own: Direction }) {
               key={name}
               type="button"
               aria-label={name}
-              title={off ? LOCKED : name}
+              title={off ?? name}
               aria-pressed={isOn}
-              disabled={off}
+              disabled={Boolean(off)}
               className={cn(
                 "flex items-center justify-center rounded-[3px] text-fg-neutral-solid",
                 !off && "hover:bg-bg-neutral-weak",

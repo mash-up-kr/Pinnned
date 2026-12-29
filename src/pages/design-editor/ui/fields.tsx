@@ -14,7 +14,8 @@ export interface Panel {
   now: Values
   /** 고친 값만 */
   values: Values
-  locked: (prop: Prop) => boolean
+  /** 고칠 수 없으면 그 까닭 */
+  locked: (prop: Prop) => string | undefined
   /** step: 숫자 칸을 한 번 잡고 바꾼 동안 같은 번호 */
   set: (next: Values, step?: number) => void
 }
@@ -137,18 +138,17 @@ export function LengthField({
   if (now[prop] === "Auto")
     return <ReadOnly icon={icon} value="Auto" title={LOCKED} />
   const props = also ? [prop, also] : [prop]
-  const off = props.some(locked)
+  const off = props.map(locked).find(Boolean)
   return (
     <NumberField
       icon={icon}
       label={name}
       min={LENGTHS[prop].min}
       unit={unit}
-      disabled={off}
-      title={off ? LOCKED : name}
+      disabled={Boolean(off)}
+      title={off ?? name}
       changed={props.some((p) => values[p] !== undefined)}
-      // rounded-full은 아주 큰 값으로 읽힌다
-      value={Math.min(999, Number(now[prop]))}
+      value={Number(now[prop])}
       onChange={(n, step) =>
         set(Object.fromEntries(props.map((p) => [p, String(n)])), step)
       }

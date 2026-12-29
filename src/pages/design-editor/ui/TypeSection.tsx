@@ -7,7 +7,6 @@ import {
   Field,
   Hint,
   IconButton,
-  LOCKED,
   LengthField,
   ReadOnly,
   Section,
@@ -38,8 +37,8 @@ function Select({
   return (
     <select
       aria-label={label}
-      title={off ? LOCKED : label}
-      disabled={off}
+      title={off ?? label}
+      disabled={Boolean(off)}
       className={cn(
         "h-6 w-full min-w-0 rounded-[5px] bg-bg-neutral-solid px-1.5 disabled:opacity-40",
         values[prop] !== undefined && "font-semibold text-[#0d99ff]"
@@ -75,7 +74,7 @@ export function TypeSection({
   return (
     <Section title="Typography">
       {locked("text") ? (
-        <Hint>{LOCKED}</Hint>
+        <Hint>{locked("text")}</Hint>
       ) : (
         <Select label="Text style" panel={panel} prop="text">
           {!texts.some((t) => t.name === original.text) && (

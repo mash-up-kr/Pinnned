@@ -65,3 +65,16 @@ it("색은 토큰 이름을, 없으면 화면에 나온 색을 적는다", () =>
   ).toMatchObject({ bg: "neutral-0", color: "#010203" })
   expect(read("", "background-color:rgba(0,0,0,0)").bg).toBe("")
 })
+
+it("부품이 정한 스타일도 이름으로 적는다", () => {
+  document.body.innerHTML = `<p class="text-b6 bg-neutral-0 mt-1" style="font-size:14px">글자</p>`
+  expect(
+    readValues(document.body.children[0], parseTarget("a.tsx:1|p|mt-1"), tokens)
+  ).toMatchObject({ text: "b6", bg: "neutral-0" })
+})
+
+it("끝까지 둥근 모서리는 999로 읽는다", () => {
+  expect(read("rounded-full", "border-top-left-radius:33554400px").radius).toBe(
+    "999"
+  )
+})

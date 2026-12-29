@@ -108,7 +108,11 @@ const entriesOf = (values: Values) =>
     return value === undefined ? [] : [[prop, value]]
   })
 
-/** data-ds 하나 = 코드에 적힌 스타일 문자열 하나 (scripts/design-source.mjs) */
+/** 요소에 심긴 표시. 공통 컴포넌트는 쓰는 쪽의 표시(OWN)와 원본의 표시(MAIN)가 다를 수 있다 */
+export const OWN = "data-ds"
+export const MAIN = "data-ds-main"
+
+/** 표시 하나 = 코드에 적힌 스타일 문자열 하나 (scripts/design-source.mjs) */
 export interface Target {
   id: string
   kind: "s" | "c" | "p"
@@ -133,11 +137,14 @@ export function parseTarget(mark: string): Target {
   return { id, kind: kind as Target["kind"], cls: cls.join("|") }
 }
 
+const quote = (s: string) => `"${s.replace(/["\\]/g, "\\$&")}"`
+
+const markedBy = (attr: string, { id, cls }: Target): string =>
+  `[${attr}^=${quote(`${id}|`)}][${attr}$=${quote(`|${cls}`)}]`
+
 /** 코드가 바뀌어 위치나 내용이 달라지면 아무 요소에도 맞지 않는다. */
-export function selectorOf({ id, cls }: Target): string {
-  const quote = (s: string) => s.replace(/["\\]/g, "\\$&")
-  return `[data-ds^="${quote(id)}|"][data-ds$="|${quote(cls)}"]`
-}
+export const selectorOf = (target: Target): string =>
+  `${markedBy(OWN, target)},${markedBy(MAIN, target)}`
 
 export const isLength = (prop: Prop): prop is LengthProp => prop in LENGTHS
 
@@ -301,52 +308,143 @@ export function applyToClass(
     : next
 }
 
+/** 이 값을 적는 클래스의 보기. 다른 클래스와 부딪히는지 볼 때 쓴다 */
+const sampleOf = (prop: Prop): string =>
+  classFor(
+    prop,
+    isStyle(prop)
+      ? STYLES[prop].sample
+      : prop === "text"
+        ? "b6"
+        : isLength(prop)
+          ? "4"
+          : "neutral-0"
+  )
+
+/** CSS 속성마다 그것을 정하는 클래스의 보기. 뒤에 붙은 클래스가 이기는지 볼 때 쓴다 */
+const SETTERS: Partial<Record<string, string>> = {
+  width: "w-4",
+  height: "h-4",
+  "flex-grow": "grow",
+  "flex-shrink": "shrink",
+  "flex-basis": "basis-4",
+  "align-self": "self-start",
+  "align-items": "items-start",
+  "justify-content": "justify-start",
+  "row-gap": "gap-y-4",
+  "column-gap": "gap-x-4",
+  "font-size": "text-b6",
+  "font-weight": "font-normal",
+  "text-align": "text-left",
+  overflow: "overflow-hidden truncate",
+  "text-overflow": "truncate",
+  "white-space": "whitespace-normal truncate",
+  "word-break": "break-normal",
+  "overflow-wrap": "break-normal",
+  display: "block",
+  "-webkit-box-orient": "line-clamp-2",
+  "-webkit-line-clamp": "line-clamp-2",
+  "--tw-shadow": "shadow-sm",
+  "box-shadow": "shadow-sm",
+  color: "text-neutral-0",
+  "background-color": "bg-neutral-0",
+}
+
+function settersOf(name: string): Array<string> {
+  const length = Object.entries(LENGTHS).find(
+    ([, l]) => "css" in l && l.css === name
+  )
+  if (length) return [lengthClass(length[0] as LengthProp, 4)]
+  const edge = name
+    .replace(/^border-(.)\w+-(.)\w+-radius$/, "rounded-$1$2-lg")
+    .replace(/^border-(.)\w+-width$/, "border-$1-4")
+    .replace(/^border-(.)\w+-color$/, "border-$1-neutral-0")
+  return (SETTERS[name] ?? edge).split(" ")
+}
+
+/** 고친 값 하나가 바꾸는 CSS. 세미콜론으로 잇는다 */
+function cssFor(
+  prop: Prop,
+  value: string,
+  { target, values, flow = NO_FLOW }: Edit,
+  { texts, colors }: DesignTokens
+): string {
+  const list = target.cls.split(/\s+/)
+  const isPart = target.kind === "p"
+  if (isStyle(prop))
+    return styleOf(prop, value, { list, flow, values, isPart }).css
+  if (prop === "text") {
+    const token = texts.find((t) => t.name === value)
+    return token
+      ? `font-size:${token.size};line-height:${token.lineHeight};font-weight:${token.weight};letter-spacing:${token.letterSpacing}`
+      : ""
+  }
+  // 지운 클래스 대신 이미지의 max-width: 100% 같은 바탕 스타일로 돌아간다
+  const shown =
+    isLimit(prop) && value === "none"
+      ? isErasable(list, prop, isPart)
+        ? "revert-layer"
+        : UNLIMITED[prop]
+      : isLength(prop)
+        ? `${value}px`
+        : colors.find((c) => c.name === value)?.value
+  return shown
+    ? cssOf(target.cls, prop)
+        .map((name) => `${name}:${shown}`)
+        .join(";")
+    : ""
+}
+
 /**
  * 코드에 반영하기 전 화면에 보여줄 CSS. 실제로 바뀔 클래스와 같은 세기로 넣어,
  * 꺼진 버튼처럼 코드에서 다른 스타일이 이기는 곳은 여기서도 진다.
+ * @param root 뒤에 붙은 스타일은 요소마다 달라, 보여줄 화면에서 찾아 비켜 간다
  */
 export function previewCss(
   edits: Array<Edit>,
-  { texts, colors }: DesignTokens
+  tokens: DesignTokens,
+  root: ParentNode
 ): string {
-  return edits
-    .map(({ target, values, flow = NO_FLOW }) => {
-      const list = target.cls.split(/\s+/)
-      const isPart = target.kind === "p"
-      const lines: Array<string> = []
-      for (const [prop, value] of entriesOf(values)) {
-        if (isStyle(prop)) {
-          const place = { list, flow, values, isPart }
-          lines.push(styleOf(prop, value, place).css)
-          continue
-        }
-        if (prop === "text") {
-          const token = texts.find((t) => t.name === value)
-          if (token)
-            lines.push(
-              `font-size:${token.size}`,
-              `line-height:${token.lineHeight}`,
-              `font-weight:${token.weight}`,
-              `letter-spacing:${token.letterSpacing}`
-            )
-          continue
-        }
-        // 지운 클래스 대신 이미지의 max-width: 100% 같은 바탕 스타일로 돌아간다
-        const shown =
-          isLimit(prop) && value === "none"
-            ? isErasable(list, prop, isPart)
-              ? "revert-layer"
-              : UNLIMITED[prop]
-            : isLength(prop)
-              ? `${value}px`
-              : colors.find((c) => c.name === value)?.value
-        if (shown)
-          for (const name of cssOf(target.cls, prop))
-            lines.push(`${name}:${shown}`)
+  const rulesIn = (attr: string) => (edit: Edit) => {
+    const { target } = edit
+    const marked = markedBy(attr, target)
+    const own = target.cls.split(/\s+/)
+    const later =
+      target.kind === "c"
+        ? [...root.querySelectorAll(marked)].flatMap((el) =>
+            [...el.classList].filter((c) => !own.includes(c))
+          )
+        : []
+    const rules: Array<{ except: string; lines: Array<string> }> = []
+    for (const [prop, value] of entriesOf(edit.values))
+      for (const line of cssFor(prop, value, edit, tokens).split(";")) {
+        if (!line) continue
+        // 글자 스타일이 통째로 바뀌면 그 안의 굵기·행간·자간도 바뀐다
+        const setters = [
+          ...settersOf(line.slice(0, line.indexOf(":"))),
+          ...(prop === "text" ? [sampleOf(prop)] : []),
+        ]
+        const winners = [...new Set(later)].filter((c) =>
+          setters.some((setter) => cn(setter, c) === c)
+        )
+        const except =
+          winners.length > 0
+            ? `:not(${winners.map((c) => `[class~=${quote(c)}]`).join()})`
+            : ""
+        const last = rules.at(-1)
+        if (last?.except === except) last.lines.push(line)
+        else rules.push({ except, lines: [line] })
       }
-      return `@layer utilities{[data-ds]:where(${selectorOf(target)}){${lines.join(";")}}}`
-    })
-    .join("\n")
+    return rules.map(
+      ({ except, lines }) =>
+        `@layer utilities{[data-ds]:where(${marked}${except}){${lines.join(";")}}}`
+    )
+  }
+  // 코드에서처럼 쓰는 쪽에서 고친 것이 원본에서 고친 것을 이기게 뒤에 넣는다
+  return [
+    ...edits.filter((e) => e.target.kind === "c").flatMap(rulesIn(MAIN)),
+    ...edits.flatMap(rulesIn(OWN)),
+  ].join("\n")
 }
 
 /**
@@ -419,16 +517,7 @@ export function isLocked(
   if (cssOf(cls, prop).some((name) => fixed.includes(name))) return true
 
   // 뒤에 붙는 조건부 스타일과 꺼진 버튼의 스타일도 이긴다
-  const next = classFor(
-    prop,
-    isStyle(prop)
-      ? STYLES[prop].sample
-      : prop === "text"
-        ? "b6"
-        : isLength(prop)
-          ? "4"
-          : "neutral-0"
-  )
+  const next = sampleOf(prop)
   const stronger = [
     ...(kind === "c" ? others : []),
     ...list

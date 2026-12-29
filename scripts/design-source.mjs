@@ -6,6 +6,9 @@
 //   c  cn("...", 조건)이나 cva("...")처럼 뒤에 다른 스타일이 더 붙음
 //   p  컴포넌트에 넘기는 className. 컴포넌트가 props를 펼치면 안쪽 요소의 data-ds를 덮어쓴다
 // 같은 상수를 쓰는 요소들은 위치가 같으므로 편집기에서 함께 바뀌는 한 묶음이 된다.
+//
+// data-ds-main·data-ds-name = 공통 컴포넌트 자신의 data-ds와 이름. 쓰는 쪽에서 className을
+// 넘기면 data-ds가 그쪽 것으로 덮이므로, 원본도 찾아갈 수 있게 따로 남긴다.
 import { relative } from "node:path"
 import ts from "typescript"
 
@@ -67,6 +70,22 @@ function editable(initializer, constants) {
   return literal ? { literal, mixed: isCn && e.arguments.length > 1 } : null
 }
 
+/** 받은 className을 뒤에 붙이고 props를 펼치는 요소의 컴포넌트 이름. 그런 요소가 아니면 null */
+function componentOf(node, attr) {
+  if (
+    !/\bclassName\b/.test(attr.initializer.getText()) ||
+    !node.attributes.properties.some(ts.isJsxSpreadAttribute)
+  )
+    return null
+  for (let n = node.parent; n; n = n.parent)
+    if (
+      (ts.isFunctionDeclaration(n) || ts.isVariableDeclaration(n)) &&
+      /^[A-Z]\w*$/.test(n.name?.getText() ?? "")
+    )
+      return n.name.getText()
+  return null
+}
+
 /** @param {string} source @param {string} path src 기준 경로 */
 export function annotate(source, path) {
   // GitHub의 파일은 LF다. 위치를 그 기준으로 맞춘다.
@@ -91,12 +110,16 @@ export function annotate(source, path) {
         const isHost = /^[a-z]/.test(node.tagName.getText())
         const kind = target.mixed ? "c" : isHost ? "s" : "p"
         const id = `${path}:${target.literal.getStart()}`
+        const mark = `{${JSON.stringify(`${id}|${kind}|${target.literal.text}`)}}`
+        const name = target.mixed && componentOf(node, attr)
         // 태그 이름 바로 뒤에 넣어야 뒤따르는 {...props}가 덮어쓸 수 있다
         inserts.push({
           at: node.typeArguments
             ? node.typeArguments.end + 1
             : node.tagName.end,
-          text: ` data-ds={${JSON.stringify(`${id}|${kind}|${target.literal.text}`)}}`,
+          text:
+            ` data-ds=${mark}` +
+            (name ? ` data-ds-name="${name}" data-ds-main=${mark}` : ""),
         })
       }
     }

@@ -7,7 +7,6 @@ import {
   Field,
   Hint,
   IconButton,
-  LOCKED,
   LengthField,
   ModeSelect,
   ReadOnly,
@@ -68,7 +67,11 @@ export function SizeFields({
     return (
       <div className="flex min-w-0 flex-col gap-1">
         {locked(axis) ? (
-          <ReadOnly icon={icon} value={String(shown[axis])} title={LOCKED} />
+          <ReadOnly
+            icon={icon}
+            value={String(shown[axis])}
+            title={locked(axis)}
+          />
         ) : (
           <div className="flex">
             <NumberField

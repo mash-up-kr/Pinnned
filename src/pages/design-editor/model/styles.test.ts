@@ -105,6 +105,20 @@ it.each<[string, Values, string, string]>([
   expect(applyToClass(cls, values, BLOCK, "p")).toBe(part)
 })
 
+// 지울 클래스가 없으니 푸는 클래스를 적어야 한다
+it.each<[string, Values, string]>([
+  ["p-1", { wrap: "normal" }, "p-1 break-normal whitespace-normal"],
+  ["p-1", { wrap: "keep" }, "p-1 break-keep whitespace-normal"],
+  ["p-1", { clamp: "2" }, "p-1 line-clamp-2 whitespace-normal"],
+  ["truncate", { clamp: "none" }, "whitespace-normal"],
+  ["whitespace-pre-line", { wrap: "keep" }, "whitespace-pre-line break-keep"],
+  // 말줄임을 끄면서 한 줄로 정해 둔 것은 남긴다
+  ["truncate whitespace-nowrap", { clamp: "none" }, "whitespace-nowrap"],
+])("부모나 부품이 한 줄로 묶은 글자를 푼다: %s + %o", (cls, values, next) => {
+  expect(applyToClass(cls, values, { ...BLOCK, hasWrap: true })).toBe(next)
+  expect(applyToClass(cls, values, BLOCK, "p")).toBe(next)
+})
+
 it("미리보기도 놓인 방향에 맞게 늘리고 줄인다", () => {
   const css = (cls: string, values: Values, flow?: Flow) =>
     previewCss(
@@ -117,13 +131,16 @@ it("미리보기도 놓인 방향에 맞게 늘리고 줄인다", () => {
           flow,
         },
       ],
-      { texts: [], colors: [], rules: [] }
+      { texts: [], colors: [], rules: [] },
+      document
     )
   expect(css("flex-1", { w: "120" }, ROW)).toContain(
     "width:120px;flex-grow:0;flex-basis:auto"
   )
   expect(css("flex-1", { w: "120" }, COL)).not.toContain("flex-grow")
-  expect(css("w-20", { w: "fill" }, ROW)).toContain("flex:1")
+  expect(css("w-20", { w: "fill" }, ROW)).toContain(
+    "flex-grow:1;flex-shrink:1;flex-basis:0%"
+  )
   expect(css("w-20", { w: "fill" }, COL)).toContain("width:100%")
   // 지운 것은 이미지가 원래 갖던 max-width: 100%로 돌아가고, 없던 것은 없음으로 덮는다
   expect(css("max-w-20", { maxw: "none" })).toContain("max-width:revert-layer")
@@ -334,6 +351,15 @@ describe("지금 크기가 어떻게 정해지는지 읽는다", () => {
     })
     expect(flowOf(place(FLEX_ROW, "", "position:absolute"))).toEqual(BLOCK)
   })
+
+  it.each(["white-space:nowrap", "word-break:keep-all"])(
+    "부모가 줄바꿈을 정해 두었는지도 읽는다: %s",
+    (style) => {
+      expect(flowOf(place(style, ""))).toEqual({ ...BLOCK, hasWrap: true })
+      // 자신이 정한 것은 지우면 되니 부모 것만 본다
+      expect(flowOf(place("", "", style))).toEqual(BLOCK)
+    }
+  )
 })
 
 it.each<[StyleProp, string, string]>([

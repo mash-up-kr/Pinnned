@@ -30,12 +30,13 @@ export function readValues(
       values[prop] = "Auto"
     else if (isLimit(prop))
       values[prop] = text.endsWith("px") && px > 0 ? String(px) : "none"
-    else values[prop] = String(px)
+    // rounded-full은 아주 큰 값으로 읽힌다
+    else values[prop] = String(prop === "radius" ? Math.min(999, px) : px)
   }
   for (const prop of Object.keys(STYLES) as Array<StyleProp>)
     values[prop] = readStyle(el, prop)
 
-  const list = cls.split(/\s+/)
+  const list = [...el.classList]
   const named = (prop: TokenProp, names: Array<{ name: string }>) =>
     names.find((t) => list.includes(classFor(prop, t.name)))?.name ?? ""
   const { weight = "", leading } = values

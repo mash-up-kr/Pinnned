@@ -3,7 +3,7 @@ import { Minus, Plus } from "lucide-react"
 
 import { joinShadow, parseShadow } from "../model/styles"
 import { NumberField } from "./NumberField"
-import { ColorList, Field, Hint, IconButton, LOCKED, Section } from "./fields"
+import { ColorList, Field, Hint, IconButton, Section } from "./fields"
 import type { Shadow } from "../model/styles"
 import type { ColorToken } from "../model/tokens"
 import type { Panel } from "./fields"
@@ -30,7 +30,7 @@ export function ShadowSection({
   if (locked("shadow"))
     return (
       <Section title="Effects">
-        <Hint>{LOCKED}</Hint>
+        <Hint>{locked("shadow")}</Hint>
       </Section>
     )
   if (value === "none")

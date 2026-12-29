@@ -75,6 +75,7 @@ export function EditPanel({
   element,
   target,
   label,
+  component,
   sameCount,
   tokens,
   values,
@@ -86,6 +87,13 @@ export function EditPanel({
   element: Element
   target: Target
   label: string
+  component?: {
+    name: string
+    isMain: boolean
+    /** 원본이면 쓰는 곳, 쓰는 곳이면 원본. 덧붙인 스타일이 없으면 둘이 같다 */
+    other?: Target
+    onSwitch: () => void
+  }
   sameCount: number
   tokens: DesignTokens
   values: Values
@@ -128,7 +136,16 @@ export function EditPanel({
     ...baseOf(original, values, tokens.texts),
     ...values,
   }
-  const locked = (prop: Prop) => isLocked(element, target, prop, tokens)
+  const other = component?.other
+  const switchName = component?.isMain
+    ? "Return to instance"
+    : "Go to main component"
+  const locked = (prop: Prop) => {
+    if (!isLocked(element, target, prop, tokens)) return undefined
+    return other && !isLocked(element, other, prop, tokens)
+      ? `${switchName}를 누르면 고칠 수 있어요`
+      : LOCKED
+  }
   const panel: Panel = {
     original,
     now,
@@ -199,7 +216,7 @@ export function EditPanel({
     // 토큰을 쓰지 않은 색은 화면에 나온 값으로 보여준다
     const color = token?.value ?? now[prop]
     const open = openPicker === prop
-    if (locked(prop)) return <Hint>{LOCKED}</Hint>
+    if (locked(prop)) return <Hint>{locked(prop)}</Hint>
     return (
       <>
         {(color || open) && (
@@ -281,11 +298,33 @@ export function EditPanel({
           Select parent
         </button>
       </div>
-      {(sameCount > 1 || everywhere || isWide || isShared) && (
+      {(component || sameCount > 1 || everywhere || isWide || isShared) && (
         <div className="mx-4 mb-3 flex gap-2 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
           <Component className="mt-0.5 size-3.5 shrink-0" />
           <div>
-            {sameCount > 1 && (
+            {component && (
+              <>
+                <p className="font-semibold">
+                  {component.name}
+                  {component.isMain && " · Main component"}
+                </p>
+                <p>
+                  {component.isMain
+                    ? "이 컴포넌트를 쓰는 곳이 모두 함께 바뀌어요."
+                    : "여기서 고치면 원본은 그대로 있어요."}
+                </p>
+              </>
+            )}
+            {other && (
+              <button
+                type="button"
+                className="my-1 h-6 rounded-[5px] border border-current px-2 hover:underline"
+                onClick={component.onSwitch}
+              >
+                {switchName}
+              </button>
+            )}
+            {sameCount > 1 && !component?.isMain && (
               <p>같은 스타일을 쓰는 레이어 {sameCount}개가 함께 바뀌어요.</p>
             )}
             {isWide && (
@@ -296,7 +335,7 @@ export function EditPanel({
                 <ScreenList screens={named} onOpen={onOpenScreen} />
               </>
             )}
-            {everywhere && (
+            {everywhere && !component?.isMain && (
               <p>
                 앱 공통 요소예요. 이 요소가 보이는 모든 화면에서 함께 바뀌어요.
               </p>

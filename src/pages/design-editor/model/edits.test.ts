@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import {
   classReason,
@@ -19,7 +19,7 @@ import {
   selectorOf,
 } from "./edits"
 import { parseTokens } from "./tokens"
-import type { LengthProp, Prop } from "./edits"
+import type { Edit, LengthProp, Prop, Values } from "./edits"
 
 const css = readFileSync("src/app/styles.css", "utf8")
 const tokens = parseTokens(css)
@@ -144,8 +144,129 @@ it("같은 스타일을 쓰는 요소를 한꺼번에 고른다", () => {
   }
   expect(document.querySelectorAll(selectorOf(target))).toHaveLength(2)
   expect(
-    previewCss([{ target, label: "", before: {}, values: { pb: "4" } }], tokens)
+    previewCss(
+      [{ target, label: "", before: {}, values: { pb: "4" } }],
+      tokens,
+      document
+    )
   ).toContain("padding-bottom:4px")
+})
+
+describe("공통 컴포넌트의 원본을 고치면", () => {
+  const MAIN = "b.tsx:1|c|p-4 rounded-full text-h6"
+  /** 화면에 나온 버튼. own은 쓰는 쪽에서 덧붙인 스타일 */
+  const button = (own = "", now = "p-4 rounded-full text-h6") => {
+    const el = document.createElement("button")
+    el.setAttribute("data-ds", own ? `page.tsx:9|p|${own}` : MAIN)
+    el.setAttribute("data-ds-main", MAIN)
+    el.className = now
+    document.body.append(el)
+    return el
+  }
+  const edit = (mark: string, values: Values): Edit => ({
+    target: parseTarget(mark),
+    label: "",
+    before: {},
+    values,
+  })
+  /** 미리보기 CSS가 이 요소에 마지막으로 남기는 값 */
+  const shown = (el: Element, edits: Array<Edit>) => {
+    const now: Record<string, string> = {}
+    for (const [, selector, lines] of previewCss(
+      edits,
+      tokens,
+      document
+    ).matchAll(/\[data-ds\]:where\((.*)\)\{(.*?)\}\}/g))
+      if (el.matches(selector))
+        for (const line of lines.split(";")) {
+          const [name, value] = line.split(":")
+          now[name] = value
+        }
+    return now
+  }
+  beforeEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("쓰는 쪽에서 스타일을 덧붙인 것까지 모두 고른다", () => {
+    button()
+    button("mt-1", "p-4 rounded-full text-h6 mt-1")
+    const count = (mark: string) =>
+      document.querySelectorAll(selectorOf(parseTarget(mark))).length
+    expect(count(MAIN)).toBe(2)
+    expect(count("page.tsx:9|p|mt-1")).toBe(1)
+  })
+
+  it("쓰는 쪽에서 따로 정한 값은 그대로 둔다", () => {
+    const plain = button()
+    const own = button("p-2", "rounded-full text-h6 p-2")
+    const edits = [edit(MAIN, { pt: "20", radius: "12" })]
+    expect(shown(plain, edits)).toMatchObject({
+      "padding-top": "20px",
+      "border-top-left-radius": "12px",
+    })
+    expect(shown(own, edits)).toMatchObject({
+      "border-top-left-radius": "12px",
+    })
+    expect(shown(own, edits)).not.toHaveProperty("padding-top")
+  })
+
+  it("글자 스타일을 바꿔도 따로 정한 굵기는 남는다", () => {
+    const own = button("font-bold", "p-4 rounded-full text-h6 font-bold")
+    const now = shown(own, [edit(MAIN, { text: "b6" })])
+    expect(now).toMatchObject({ "font-size": "14px", "line-height": "20px" })
+    expect(now).not.toHaveProperty("font-weight")
+  })
+
+  it("쓰는 쪽에서 정한 크기는 그 속성에서만 이긴다", () => {
+    const sized = (own: string, w: string) => {
+      const el = button(own, `p-4 rounded-full text-h6 ${own}`)
+      const flow = { parent: "row", own: "" } as const
+      return shown(el, [{ ...edit(MAIN, { w }), flow }])
+    }
+    // 원본의 폭을 정해도 늘어나게 둔 곳은 계속 늘어난다
+    expect(sized("flex-1", "200")).toEqual({ width: "200px" })
+    expect(sized("w-10", "200")).toEqual({
+      "flex-grow": "0",
+      "flex-basis": "auto",
+    })
+    const { "flex-shrink": shrink, ...rest } = sized("shrink-0", "fill")
+    expect(shrink).toBeUndefined()
+    expect(rest).toMatchObject({ "flex-grow": "1", "flex-basis": "0%" })
+  })
+
+  it("쓰는 쪽에서 한쪽만 정한 간격·테두리·둥글기는 그쪽에서만 이긴다", () => {
+    const own = "gap-x-2 border-b-0 rounded-t-none"
+    const el = button(own, `p-4 rounded-full text-h6 ${own}`)
+    const edits = [edit(MAIN, { gap: "12", border: "3", radius: "8" })]
+    expect(shown(el, edits)).toEqual({
+      "row-gap": "12px",
+      "border-top-width": "3px",
+      "border-right-width": "3px",
+      "border-left-width": "3px",
+      "border-bottom-left-radius": "8px",
+      "border-bottom-right-radius": "8px",
+    })
+  })
+
+  it("쓰는 쪽에서 한 줄로 말줄임한 글자는 원본을 여러 줄로 바꿔도 한 줄이다", () => {
+    const el = button("truncate", "p-4 rounded-full text-h6 truncate")
+    const now = shown(el, [edit(MAIN, { clamp: "2" })])
+    expect(now).toMatchObject({ "-webkit-line-clamp": "2" })
+    expect(now).not.toHaveProperty("white-space")
+  })
+
+  it("쓰는 쪽에서 고친 값이 먼저 고쳤어도 이긴다", () => {
+    const own = button("mt-1", "p-4 rounded-full text-h6 mt-1")
+    const edits = [
+      edit("page.tsx:9|p|mt-1", { pt: "2" }),
+      edit(MAIN, { pt: "20", pb: "20" }),
+    ]
+    expect(shown(own, edits)).toMatchObject({
+      "padding-top": "2px",
+      "padding-bottom": "20px",
+    })
+  })
 })
 
 it("한쪽 테두리·둥글기는 그쪽만 읽고 그쪽만 미리 보여준다", () => {
@@ -162,7 +283,8 @@ it("한쪽 테두리·둥글기는 그쪽만 읽고 그쪽만 미리 보여준�
   const target = parseTarget("a.tsx:1|s|border-b")
   const preview = previewCss(
     [{ target, label: "", before: {}, values: { border: "2" } }],
-    tokens
+    tokens,
+    document
   )
   expect(preview).toContain("border-bottom-width:2px")
   expect(preview).not.toContain("border-top-width")
