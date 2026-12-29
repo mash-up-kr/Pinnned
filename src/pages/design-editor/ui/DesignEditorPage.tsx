@@ -10,6 +10,7 @@ import {
   mergeValues,
   parseTarget,
   partsOf,
+  pathOf,
   previewCss,
   selectorOf,
   valuesOn,
@@ -533,6 +534,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       })
     }
     const flow = flowOf(el)
+    const under = el.getAttribute(MAIN)
     // 색·글자 스타일은 하나씩, 숫자는 한 번 잡고 바꾼 만큼 한 번에 되돌린다
     const key =
       step === undefined
@@ -557,6 +559,7 @@ export function DesignEditorPage({ css }: { css: string }) {
         before,
         // 같은 스타일이 다른 방향으로 놓인 곳도 있어, 크기를 고친 곳의 방향을 따른다
         flow: old?.flow && !part.w && !part.h ? old.flow : flow,
+        main: under ? pathOf({ target: parseTarget(under) }) : undefined,
         screen: old?.screen ?? screen,
         path: old
           ? old.path

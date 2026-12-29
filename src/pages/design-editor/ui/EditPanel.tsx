@@ -1,9 +1,15 @@
 import * as React from "react"
 import { Component, Plus } from "lucide-react"
 
-import { TOKENS, baseOf, isSafeArea, kindName, ownerOf } from "../model/edits"
+import {
+  TOKENS,
+  baseOf,
+  isSafeArea,
+  kindName,
+  ownerOf,
+  pathOf,
+} from "../model/edits"
 import { colorText, labelsOf } from "../model/changes"
-import { pathOf } from "../model/pr"
 import { readFontSize, readValues } from "../model/read"
 import { flowOf } from "../model/styles"
 import { isSemantic } from "../model/tokens"

@@ -11,6 +11,8 @@ export interface Flow {
   own: Direction
   /** 부모가 줄바꿈을 정해 두었는지. 지울 클래스가 없어 푸는 클래스를 적어야 한다 */
   hasWrap?: boolean
+  /** 함께 고친 원본이 늘어나게 바뀌었는지. 마찬가지로 되돌리는 클래스를 적어야 한다 */
+  isGrown?: boolean
 }
 
 /** 저장해 둔 옛 변경처럼 방향을 모를 때 */
@@ -125,13 +127,15 @@ interface Place {
 }
 
 function sizeStyle(axis: Axis, value: string, place: Place): Style {
-  const { list, flow, values } = place
+  const { list, flow, values, isPart } = place
   const name = AXES[axis].css
   const main = isMain(axis, flow)
   if (value !== "fill") {
     const isHug = value === "hug"
     return {
-      add: `${axis}-${isHug ? "fit" : spacing(Number(value))}`,
+      add:
+        `${axis}-${isHug ? "fit" : spacing(Number(value))}` +
+        (main && isPart && flow.isGrown ? " grow-0 basis-auto" : ""),
       drop: main ? GROW : undefined,
       css:
         `${name}:${isHug ? "fit-content" : `${value}px`}` +

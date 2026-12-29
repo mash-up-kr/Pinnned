@@ -1,5 +1,5 @@
 import { groupChanges } from "./changes"
-import { applyToClass } from "./edits"
+import { codeOf, pathOf } from "./edits"
 import { tokenChanges } from "./tokens"
 import type { Edit } from "./edits"
 import type { Changes, DesignTokens } from "./tokens"
@@ -30,9 +30,6 @@ export interface PrForm {
   reason: string
   figma: boolean
 }
-
-export const pathOf = (edit: Pick<Edit, "target">): string =>
-  edit.target.id.slice(0, edit.target.id.lastIndexOf(":"))
 
 /** PR에 적을 변경 하나. 고친 레이어이거나 토큰 */
 export interface PrItem {
@@ -103,12 +100,7 @@ export const fetchPreview = (
         path: pathOf(edit),
         at: Number(edit.target.id.slice(edit.target.id.lastIndexOf(":") + 1)),
         from: edit.target.cls,
-        to: applyToClass(
-          edit.target.cls,
-          edit.values,
-          edit.flow,
-          edit.target.kind
-        ),
+        to: codeOf(edit, edits),
         label: edit.label,
       })),
     }),

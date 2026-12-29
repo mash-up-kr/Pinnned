@@ -129,6 +129,8 @@ export interface Edit {
   before: Values
   /** 고친 요소가 놓인 방향. 크기를 어떤 클래스로 적을지 정한다 */
   flow?: Flow
+  /** 이 스타일 밑에 깔린 컴포넌트의 파일 */
+  main?: string
   /** 고친 화면의 주소. 목록에서 눌러 돌아갈 때 쓴다 */
   screen?: string
   /** 고치기 전에 그 화면에서 누른 것들. 메뉴나 창 안의 레이어를 다시 찾는 길이다 */
@@ -139,6 +141,10 @@ export function parseTarget(mark: string): Target {
   const [id, kind, ...cls] = mark.split("|")
   return { id, kind: kind as Target["kind"], cls: cls.join("|") }
 }
+
+/** 이 스타일이 적힌 파일 */
+export const pathOf = ({ target }: Pick<Edit, "target">): string =>
+  target.id.slice(0, target.id.lastIndexOf(":"))
 
 const quote = (s: string) => `"${s.replace(/["\\]/g, "\\$&")}"`
 
@@ -167,7 +173,7 @@ export const kindName = ({ name = "" }: Target): string =>
 export function variantsOf(el: Element, base: Target): Array<Target> {
   // 쓰는 쪽에서 넘긴 문자열 하나에는 종류가 없다. 있어 보이는 것은 원본의 것이다
   if (base.kind !== "c") return []
-  const file = base.id.slice(0, base.id.lastIndexOf(":") + 1)
+  const file = `${pathOf({ target: base })}:`
   return [...el.classList].flatMap((c) => {
     if (!c.startsWith(MARKER)) return []
     const [id, name, ...cls] = decodeURIComponent(c.slice(MARKER.length)).split(
@@ -351,6 +357,21 @@ export function applyToClass(
   return values.w && values.h
     ? next.replace(/(^| )w-(\S+) h-\2(?= |$)/, "$1size-$2")
     : next
+}
+
+/** 이 변경으로 코드에 적힐 문자열. 함께 고친 원본에 지지 않게 적는다 */
+export function codeOf(edit: Edit, edits: Array<Edit>): string {
+  const { target, values, flow = NO_FLOW, main = pathOf(edit) } = edit
+  const axis = flow.parent === "col" ? "h" : "w"
+  const isGrown =
+    isMain(axis, flow) &&
+    edits.some(
+      (e) =>
+        /[cv]/.test(e.target.kind) &&
+        pathOf(e) === main &&
+        e.values[axis] === "fill"
+    )
+  return applyToClass(target.cls, values, { ...flow, isGrown }, target.kind)
 }
 
 /** 이 값을 적는 클래스의 보기. 다른 클래스와 부딪히는지 볼 때 쓴다 */

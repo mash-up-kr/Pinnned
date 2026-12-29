@@ -11,6 +11,7 @@ import {
   LENGTHS,
   applyToClass,
   classFor,
+  codeOf,
   cssOf,
   isAuto,
   isLimit,
@@ -217,6 +218,24 @@ describe("공통 컴포넌트의 원본을 고치면", () => {
       document.querySelectorAll(selectorOf(parseTarget(mark))).length
     expect(count(MAIN)).toBe(2)
     expect(count("page.tsx:9|p|mt-1")).toBe(1)
+  })
+
+  it("원본을 Fill로 함께 바꿔도 쓰는 쪽에서 정한 크기가 코드에서 이긴다", () => {
+    const row = { flow: { parent: "row", own: "" }, main: "b.tsx" } as const
+    const own = { ...edit("page.tsx:9|p|mt-1", { w: "120" }), ...row }
+    const main = { ...edit(MAIN, { w: "fill" }), ...row }
+    const size = { ...edit("b.tsx:5|v|size-4", { w: "fill" }), ...row }
+    const code = (e: Edit, edits: Array<Edit>) => codeOf(e, [e, ...edits])
+    expect(code(own, [main])).toBe("mt-1 w-30 grow-0 basis-auto")
+    expect(code(own, [size])).toBe("mt-1 w-30 grow-0 basis-auto")
+    expect(code({ ...size, values: { w: "hug" } }, [main])).toBe(
+      "h-4 w-fit grow-0 basis-auto"
+    )
+    // 부딪힐 것이 없으면 더 적지 않는다
+    expect(code(own, [])).toBe("mt-1 w-30")
+    expect(code(own, [{ ...main, values: { h: "fill" } }])).toBe("mt-1 w-30")
+    expect(code({ ...own, main: "c.tsx" }, [main])).toBe("mt-1 w-30")
+    expect(code(main, [own])).toBe("p-4 rounded-full text-h6 min-w-0 flex-1")
   })
 
   it("쓰는 쪽에서 따로 정한 값은 그대로 둔다", () => {
