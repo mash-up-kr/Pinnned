@@ -121,3 +121,36 @@ describe("차단", () => {
         .verdict
     ).toBe("blocked"))
 })
+
+describe("이름에 className이 없는 상수", () => {
+  const base = (c) => `const base = "${c}"`
+  const sizes = (c) => `const sizes = { sm: "${c}", lg: "p-9" }`
+  /** 상수만 고치고 쓰는 곳은 그대로 둔다 */
+  const change = (declare, ...uses) =>
+    verdict(...["p-2", "p-3"].map((c) => [declare(c), ...uses].join("\n")))
+
+  it.each([
+    [el("className={base}")],
+    [el(`className={cn(base, "mt-1")}`), el(`className={cn("mt-1", base)}`)],
+  ])("스타일에만 쓰이면 스타일로 본다: %s", (...uses) =>
+    expect(change(base, ...uses)).toBe("pass")
+  )
+
+  it.each([
+    [base, el(`className={cn("mt-1", on && base)}`)],
+    [sizes, el(`className={cn("mt-1", sizes[size])}`)],
+  ])("종류나 상태에 따라 골라 쓰면 FE 리뷰: %s", (declare, use) =>
+    expect(change(declare, use)).toBe("review")
+  )
+
+  it.each([
+    ["다른 데도 쓰임", base, el("className={base}"), "fetch(base)"],
+    ["값을 견주는 데 쓰임", sizes, el("className={cn(sizes[a] === b)}")],
+    ["묶어서 넘김", base, el("className={base}"), "save({ base })"],
+    ["쓰는 곳이 없음", base],
+    ["밖으로 내보냄", (c) => `export ${base(c)}`, el("className={base}")],
+    ["따로 내보냄", base, el("className={base}"), "export { base }"],
+  ])("스타일인지 알 수 없으면 차단: %s", (_, declare, ...uses) =>
+    expect(change(declare, ...uses)).toBe("blocked")
+  )
+})

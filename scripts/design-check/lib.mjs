@@ -91,8 +91,11 @@ function childrenOf(node, sf) {
   })
 }
 
-/** 문자열이 어떤 맥락에 있는지 자식에게 물려준다: class | condClass | copy | size | style | null */
-function contextFor(parent, child, ctx) {
+/**
+ * 문자열이 어떤 맥락에 있는지 자식에게 물려준다: class | condClass | copy | size | style | null
+ * @param styles 이름에 className이 없어도 스타일인 상수 (styleConstants)
+ */
+function contextFor(parent, child, ctx, styles = new Map()) {
   if (ts.isJsxAttribute(parent)) {
     if (child === parent.name) return null
     const name = parent.name.getText()
@@ -102,10 +105,11 @@ function contextFor(parent, child, ctx) {
     if (name === "style") return "style"
     return null
   }
-  if (ts.isVariableDeclaration(parent) && child === parent.initializer)
-    return ts.isIdentifier(parent.name) && CLASS_NAME.test(parent.name.text)
-      ? "class"
-      : null
+  if (ts.isVariableDeclaration(parent) && child === parent.initializer) {
+    if (!ts.isIdentifier(parent.name)) return null
+    const { text } = parent.name
+    return CLASS_NAME.test(text) ? "class" : (styles.get(text) ?? null)
+  }
   if (ts.isCallExpression(parent)) {
     if (child === parent.expression) return null
     const name = calleeName(parent)
@@ -137,9 +141,40 @@ function contextFor(parent, child, ctx) {
       ? null
       : "condClass"
   }
-  if (ts.isElementAccessExpression(parent) || ts.isFunctionLike(parent))
-    return null
+  // sizes[size]처럼 종류마다 다른 스타일을 모아 둔 표
+  if (ts.isElementAccessExpression(parent))
+    return isClass && child === parent.expression ? "condClass" : null
+  if (ts.isFunctionLike(parent)) return null
   return ctx
+}
+
+/**
+ * 이 파일에서 className·cn()에만 쓰이는 상수와 그 맥락. 이름과 상관없이 스타일이다.
+ * 밖으로 내보낸 것은 다른 데 쓰일 수 있어 뺀다.
+ */
+function styleConstants(sf) {
+  const uses = new Map()
+  const use = (name, ctx) => uses.set(name, [...(uses.get(name) ?? []), ctx])
+  const visit = (n, ctx) => {
+    if (
+      ts.isVariableDeclaration(n) &&
+      ts.getCombinedModifierFlags(n) & ts.ModifierFlags.Export
+    )
+      use(n.name.getText(), null)
+    const owner = n.kind === ts.SyntaxKind.SyntaxList ? n.parent : n
+    for (const k of childrenOf(n, sf)) {
+      if (ts.isVariableDeclaration(n) && k === n.name) continue
+      const next = contextFor(owner, k, ctx)
+      if (ts.isIdentifier(k)) use(k.text, next)
+      else visit(k, next)
+    }
+  }
+  visit(sf, null)
+  const found = new Map()
+  for (const [name, all] of uses)
+    if (all.every((ctx) => ctx === "class" || ctx === "condClass"))
+      found.set(name, all.includes("condClass") ? "condClass" : "class")
+  return found
 }
 
 const classAttrOf = (attrs) =>
@@ -200,6 +235,7 @@ export function compareTsx(before, after, tokens) {
       }
     }
   }
+  const styles = styleConstants(A)
   const logic = (node) => add(node, "blocked", "동작·구조 코드가 바뀜")
   const shape = (n, sf) => n.getText(sf).replace(/\s+/g, " ").trim()
 
@@ -268,7 +304,7 @@ export function compareTsx(before, after, tokens) {
     ka.forEach((k, i) => {
       // SyntaxList(인자·속성 목록)는 부모의 맥락을 그대로 잇는다
       const owner = a.kind === ts.SyntaxKind.SyntaxList ? a.parent : a
-      walk(k, kb[i], contextFor(owner, k, ctx))
+      walk(k, kb[i], contextFor(owner, k, ctx, styles))
     })
   }
   walk(A, B, null)
