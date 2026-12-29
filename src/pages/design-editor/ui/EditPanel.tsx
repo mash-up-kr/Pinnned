@@ -3,24 +3,25 @@ import { Component, Plus } from "lucide-react"
 
 import { TOKENS, baseOf, isLocked, isSafeArea } from "../model/edits"
 import { colorText } from "../model/changes"
-import { fetchScreens, pathOf } from "../model/pr"
+import { pathOf } from "../model/pr"
 import { readFontSize, readValues } from "../model/read"
 import { flowOf } from "../model/styles"
+import { isSemantic } from "../model/tokens"
 import { AlignmentFields } from "./AlignmentFields"
 import { ScreenList } from "./PrDialog"
 import { ShadowSection } from "./ShadowSection"
 import { SizeFields } from "./SizeFields"
 import { TypeSection } from "./TypeSection"
 import {
-  ColorList,
   Field,
   Hint,
   IconButton,
   LOCKED,
   LengthField,
   Section,
+  TokenList,
 } from "./fields"
-import type { AppScreen } from "../model/pr"
+import { useScreens } from "./useScreens"
 import type { Prop, Target, TokenProp, Values } from "../model/edits"
 import type { DesignTokens } from "../model/tokens"
 import type { Panel } from "./fields"
@@ -119,18 +120,7 @@ export function EditPanel({
     margin: original.ml !== original.mr || original.mt !== original.mb,
   })
   const [openPicker, setOpenPicker] = React.useState<ColorProp | null>(null)
-  const path = pathOf({ target })
-  const [screens, setScreens] = React.useState<Array<AppScreen>>([])
-  React.useEffect(() => {
-    let stale = false
-    fetchScreens(path)
-      .then((found) => !stale && setScreens(found))
-      // 목록을 못 받아도 고치는 데는 지장이 없다. 올리기 단계에서 다시 확인한다
-      .catch(() => undefined)
-    return () => {
-      stale = true
-    }
-  }, [path])
+  const screens = useScreens("path", pathOf({ target })) ?? []
 
   const now = {
     ...baseOf(original, values, tokens.texts),
@@ -243,11 +233,10 @@ export function EditPanel({
           </button>
         )}
         {open && (
-          <ColorList
-            colors={tokens.colors.filter(
+          <TokenList
+            tokens={tokens.colors.filter(
               (c) =>
-                c.name.startsWith(COLOR_GROUPS[prop]) ||
-                !/^(?:bg|fg|stroke)-/.test(c.name)
+                c.name.startsWith(COLOR_GROUPS[prop]) || !isSemantic(c.name)
             )}
             selected={now[prop]}
             onPick={(c) => panel.set({ [prop]: c.name })}

@@ -12,10 +12,7 @@
 import { relative } from "node:path"
 import ts from "typescript"
 
-import { previewPr, screensFor } from "./design-pr.mjs"
-
-// 편집기 자신과, 앱 화면을 감싸는 데스크톱 틀은 고칠 대상이 아니다
-const SKIP = /^(?:pages\/design-editor|widgets\/desktop-guide)\//
+import { SKIP, previewPr, screensFor } from "./design-pr.mjs"
 
 const isText = (n) => n && ts.isStringLiteralLike(n)
 
@@ -153,7 +150,10 @@ export function designSource() {
         try {
           const url = new URL(req.url ?? "/", "http://localhost")
           if (url.pathname === "/screens")
-            return reply(200, screensFor(src, url.searchParams.get("path")))
+            return reply(
+              200,
+              screensFor(src, Object.fromEntries(url.searchParams))
+            )
           if (url.pathname !== "/pr" || req.method !== "POST")
             return reply(404, { message: "없는 주소" })
           let body = ""

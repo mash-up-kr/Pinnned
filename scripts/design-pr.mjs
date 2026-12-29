@@ -40,10 +40,16 @@ const SCREENS = {
   __root: { name: "앱 공통 (보이는 모든 화면)", everywhere: true },
 }
 
+// 편집기 자신과, 앱 화면을 감싸는 데스크톱 틀은 고칠 대상이 아니다
+export const SKIP = /^(?:pages\/design-editor|widgets\/desktop-guide)\//
+
 const lf = (text) => text.replace(/\r\n/g, "\n")
 
-/** @param {Record<string, string>} sources src 기준 경로 → 코드 */
-export function screensUsing(path, sources) {
+/**
+ * @param {string | Array<string>} paths
+ * @param {Record<string, string>} sources src 기준 경로 → 코드
+ */
+export function screensUsing(paths, sources) {
   const usedBy = new Map()
   const resolve = (from, spec) => {
     const base = spec.startsWith("@/")
@@ -65,7 +71,7 @@ export function screensUsing(path, sources) {
       const to = resolve(file, spec)
       if (to) usedBy.set(to, [...(usedBy.get(to) ?? []), file])
     }
-  const seen = new Set([path])
+  const seen = new Set([paths].flat())
   for (const file of seen) for (const up of usedBy.get(file) ?? []) seen.add(up)
   return [...seen]
     .filter((f) => f.startsWith("app/routes/"))
@@ -108,6 +114,114 @@ export function applyEdits(source, edits) {
   return code
 }
 
+/** 편집기가 고치거나 새로 만드는 토큰의 이름과 값 (model/tokens.ts) */
+const PALETTE = /^color-(?!(?:bg|fg|stroke|chart)-)[a-z]+-\d{1,3}$/
+const SEMANTIC = /^color-(?:bg|fg|stroke)(?:-[a-z0-9]+)+$/
+const ALIAS =
+  /^(?:var\(--(color-[a-z0-9-]+)\)|color-mix\(in srgb, var\(--(color-[a-z0-9-]+)\) \d{1,3}%, transparent\))$/
+const TEXT =
+  /^text-[hbe]\d{1,2}(?:-\d)?(|--line-height|--font-weight|--letter-spacing)$/
+const TEXT_VALUE = {
+  "": /^\d{1,3}(?:\.\d{1,2})?px$/,
+  "--line-height": /^\d{1,3}(?:\.\d{1,2})?px$/,
+  "--font-weight": /^[1-9]00$/,
+  "--letter-spacing": /^-?\d{1,2}(?:\.\d{1,2})?px$/,
+}
+
+/** 다른 코드가 끼어들 수 없게 정해진 모양만 받는다. 쓰임새 색은 있는 팔레트만 가리킨다 */
+function isToken(name, value, has) {
+  if (PALETTE.test(name)) return /^#[\da-f]{6}$/.test(value)
+  if (SEMANTIC.test(name)) {
+    const to = ALIAS.exec(value)?.slice(1).find(Boolean)
+    return to !== undefined && PALETTE.test(to) && has(to)
+  }
+  const part = TEXT.exec(name)?.[1]
+  return part !== undefined && TEXT_VALUE[part].test(value)
+}
+
+const groupOf = (name) =>
+  PALETTE.test(name)
+    ? "palette"
+    : /^(?:text|color-(?:bg|fg|stroke))-/.exec(name)?.[0]
+
+/** 새 토큰을 넣을 줄. 이름 앞부분이 가장 많이 겹치는 것들 사이에서 숫자 순서를 따른다 */
+function placeFor(name, declared) {
+  const partsOf = (text) => text.match(/[a-z]+|\d+/g)
+  const parts = partsOf(name)
+  const near = declared.map(({ at, name: other }) => {
+    const theirs = partsOf(other)
+    const diff = parts.findIndex((part, i) => part !== theirs[i])
+    const same = diff < 0 ? parts.length : diff
+    return { at, same, isAfter: Number(theirs[same]) > Number(parts[same]) }
+  })
+  const most = Math.max(...near.map((n) => n.same))
+  const family = near.filter((n) => n.same === most)
+  const last = family.findLast((n) => !n.isAfter)
+  return { at: last ? last.at + 1 : family[0].at, isFirst: most === 1 }
+}
+
+/** styles.css에서 토큰 값만 바꾼다. 없던 토큰은 비슷한 이름 곁에 넣는다. */
+export function applyVars(css, vars) {
+  const lines = lf(css).split("\n")
+  // 토큰은 `@theme {` 안에 있다. 그 앞의 `@theme inline`과 다크 모드 값은 두고 간다
+  const start = lines.indexOf("@theme {")
+  const declared = () =>
+    lines.slice(0, lines.indexOf("}", start)).flatMap((line, at) => {
+      const name = at > start && /^\s*--([a-z0-9-]+):/.exec(line)?.[1]
+      return name ? [{ name, at }] : []
+    })
+  const known = new Set([
+    ...declared().map((d) => d.name),
+    ...Object.keys(vars),
+  ])
+  for (const [name, value] of Object.entries(vars)) {
+    if (!isToken(name, value, (to) => known.has(to)))
+      throw new Error("토큰으로 쓸 수 없는 이름이나 값이 있어요.")
+    const now = declared()
+    const own = now.find((d) => d.name === name)
+    if (own) {
+      lines[own.at] = lines[own.at].replace(/:.*;/, () => `: ${value};`)
+      continue
+    }
+    const { at, isFirst } = placeFor(
+      name,
+      now.filter((d) => groupOf(d.name) === groupOf(name))
+    )
+    // 팔레트는 색 계열마다 한 줄씩 띄어 둔다
+    const gap = isFirst && PALETTE.test(name) ? [""] : []
+    lines.splice(at, 0, ...gap, `    --${name}: ${value};`)
+  }
+  return lines.join("\n")
+}
+
+/** 토큰을 쓰는 파일들. 이 토큰을 가리키는 토큰과 styles.css에 직접 적은 클래스까지 따라간다 */
+export function filesUsing(id, sources, css) {
+  if (!/^[a-z0-9-]+$/.test(id)) return []
+  const names = new Set([id])
+  for (const name of names)
+    for (const [, user] of css.matchAll(
+      new RegExp(`--([a-z0-9-]+):[^;]*var\\(--${name}\\)`, "g")
+    ))
+      names.add(user)
+  const isIn = (body) =>
+    [...names].some((name) =>
+      new RegExp(`var\\(--${name}(?:\\)|--)`).test(body)
+    )
+  const written = [...css.matchAll(/^\s*\.([a-z][\w-]*) \{([^}]*)\}/gm)]
+    .filter(([, , body]) => isIn(body))
+    .map(([, name]) => `\\b${name}`)
+  // bg-blue-500처럼 앞에 쓰임새가 붙는다
+  const used = [...names]
+    .map((name) =>
+      name.startsWith("color-") ? name.replace("color", "[a-z]") : `\\b${name}`
+    )
+    .concat(written)
+    .map((pattern) => new RegExp(`${pattern}(?![\\w-])`))
+  return Object.keys(sources).filter(
+    (path) => !SKIP.test(path) && used.some((re) => re.test(sources[path]))
+  )
+}
+
 function diffOf(before, after) {
   const dir = mkdtempSync(join(tmpdir(), "design-pr-"))
   try {
@@ -131,15 +245,15 @@ function diffOf(before, after) {
   }
 }
 
-function bodyOf({ edits, screens, reasons, summary, reason, figma }) {
+function bodyOf({ items, screens, reasons, summary, reason, figma }) {
   return [
     "## 📝 작업 내용",
     "",
     `- **${summary}**`,
-    ...edits.flatMap((e) => [
-      `- **${e.label}**`,
-      ...e.changes.map((c) => `  - ${c}`),
-      `  - 쓰는 화면: ${screens[e.path].map((x) => x.name).join(", ")}`,
+    ...items.flatMap(({ key, label, changes }) => [
+      `- **${label}**`,
+      ...changes.map((c) => `  - ${c}`),
+      `  - 쓰는 화면: ${screens[key].map((x) => x.name).join(", ") || "아직 없음"}`,
     ]),
     "",
     "<br/>",
@@ -179,7 +293,16 @@ function readSources(src) {
   return sources
 }
 
-export const screensFor = (src, path) => screensUsing(path, readSources(src))
+const readCss = (src) => lf(readFileSync(`${src}/app/styles.css`, "utf8"))
+
+/** 파일이나 토큰 하나를 쓰는 화면들 */
+export function screensFor(src, { path, token }) {
+  const sources = readSources(src)
+  return screensUsing(
+    token ? filesUsing(token, sources, readCss(src)) : path,
+    sources
+  )
+}
 
 /** 코드 검사에 화면 검사를 더한다. 깨지거나 앱 전체에 퍼지면 안전하다고 하지 않는다. */
 export function verdictOf({ verdict, findings }, screens, warnings) {
@@ -201,11 +324,11 @@ export function verdictOf({ verdict, findings }, screens, warnings) {
 
 /**
  * @param {string} src src 폴더의 절대 경로
- * @param request warnings: 편집기가 화면을 재서 찾은 깨진 곳
+ * @param request vars: 고친 토큰, items: PR에 적을 변경 목록, warnings: 편집기가 화면을 재서 찾은 깨진 곳
  */
 export async function previewPr(
   src,
-  { edits, summary, reason, figma, warnings = [] }
+  { edits, vars = {}, items, summary, reason, figma, warnings = [] }
 ) {
   const sources = readSources(src)
   const paths = [...new Set(edits.map((e) => e.path))]
@@ -230,25 +353,39 @@ export async function previewPr(
       diff: diffOf(before, after),
     })
   }
+  // 글자 스타일 하나는 변수 네 개다
+  const ids = [...new Set(Object.keys(vars).map((v) => v.replace(/--.*/, "")))]
+  const after = {
+    ...sources,
+    ...Object.fromEntries(paths.map((path, i) => [path, files[i].after])),
+  }
+  const before = readCss(src)
+  const css = applyVars(before, vars)
+  // 토큰 파일은 줄을 맞춰 두지 않아, 다듬으면 고치지 않은 줄까지 바뀐다
+  if (ids.length > 0)
+    files.push({
+      path: "src/app/styles.css",
+      status: "M",
+      before,
+      after: css,
+      diff: diffOf(before, css),
+    })
   const lines = files
     .flatMap((f) => f.diff)
     .filter((l) => l.startsWith("+")).length
-  const checked = judge({
-    files,
-    lines,
-    css: readFileSync(`${src}/app/styles.css`, "utf8"),
-  })
-  const screens = Object.fromEntries(
-    paths.map((p) => [p, screensUsing(p, sources)])
-  )
+  const checked = judge({ files, lines, css })
+  const screens = Object.fromEntries([
+    ...paths.map((p) => [p, screensUsing(p, sources)]),
+    ...ids.map((id) => [id, screensUsing(filesUsing(id, after, css), sources)]),
+  ])
   const { verdict, reasons } = verdictOf(checked, screens, warnings)
   const date = new Date().toISOString().slice(0, 10).replaceAll("-", "")
-  const area = paths[0].split("/")[1] ?? "ui"
+  const area = paths.length > 0 ? paths[0].split("/")[1] : "tokens"
   return {
     title: `style: ${summary}`,
     branch: `design/${date}-${area}`,
     base: "dev",
-    body: bodyOf({ edits, screens, reasons, summary, reason, figma }),
+    body: bodyOf({ items, screens, reasons, summary, reason, figma }),
     verdict,
     reasons,
     screens,

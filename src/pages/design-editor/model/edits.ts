@@ -440,8 +440,14 @@ export function previewCss(
         `@layer utilities{[data-ds]:where(${marked}${except}){${lines.join(";")}}}`
     )
   }
+  // 아직 쓰지 않아 화면에 없는 토큰을 가리킬 수도 있어 실제 값으로 넣는다
+  const vars = Object.entries(tokens.vars).map(
+    ([name, raw]) =>
+      `--${name}:${tokens.colors.find((c) => `color-${c.name}` === name)?.value ?? raw}`
+  )
   // 코드에서처럼 쓰는 쪽에서 고친 것이 원본에서 고친 것을 이기게 뒤에 넣는다
   return [
+    ...(vars.length > 0 ? [`:root{${vars.join(";")}}`] : []),
     ...edits.filter((e) => e.target.kind === "c").flatMap(rulesIn(MAIN)),
     ...edits.flatMap(rulesIn(OWN)),
   ].join("\n")

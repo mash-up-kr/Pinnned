@@ -20,6 +20,7 @@ import {
 } from "./edits"
 import { parseTokens } from "./tokens"
 import type { Edit, LengthProp, Prop, Values } from "./edits"
+import type { Vars } from "./tokens"
 
 const css = readFileSync("src/app/styles.css", "utf8")
 const tokens = parseTokens(css)
@@ -150,6 +151,21 @@ it("같은 스타일을 쓰는 요소를 한꺼번에 고른다", () => {
       document
     )
   ).toContain("padding-bottom:4px")
+})
+
+it("고친 토큰은 실제 값으로 풀어 화면 전체에 넣는다", () => {
+  const preview = (vars: Vars) =>
+    previewCss([], parseTokens(css, vars), document)
+  expect(
+    preview({
+      "color-mint-500": "#00c2a8",
+      "color-bg-brand-solid": "var(--color-mint-500)",
+      "text-h5": "19px",
+    })
+  ).toBe(
+    ":root{--color-mint-500:#00c2a8;--color-bg-brand-solid:#00c2a8;--text-h5:19px}"
+  )
+  expect(preview({})).toBe("")
 })
 
 describe("공통 컴포넌트의 원본을 고치면", () => {

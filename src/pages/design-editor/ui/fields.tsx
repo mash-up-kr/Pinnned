@@ -1,9 +1,9 @@
+import * as React from "react"
 import { ChevronDown } from "lucide-react"
+
 import { LENGTHS } from "../model/edits"
 import { NumberField } from "./NumberField"
-import type * as React from "react"
 import type { LengthProp, Prop, Values } from "../model/edits"
-import type { ColorToken } from "../model/tokens"
 import { cn } from "@/shared/lib/utils"
 
 export const LOCKED = "상황에 따라 달라지는 값이라 FE에게 요청해 주세요"
@@ -194,33 +194,58 @@ export function ModeSelect({
   )
 }
 
-export function ColorList({
-  colors,
+/** 색이나 글자 스타일 가운데 하나를 고르는 목록 */
+export function TokenList<T extends { name: string; value?: string }>({
+  tokens,
   selected,
+  noteOf,
+  isChanged,
   onPick,
 }: {
-  colors: Array<ColorToken>
+  tokens: Array<T>
   selected?: string
-  onPick: (color: ColorToken) => void
+  noteOf?: (token: T) => string
+  isChanged?: (token: T) => boolean
+  onPick: (token: T) => void
 }) {
+  const currentRef = React.useRef<HTMLButtonElement>(null)
+  // 지금 쓰는 것이 목록 아래쪽에 있어도 바로 보이게 한다
+  React.useEffect(() => {
+    currentRef.current?.scrollIntoView({ block: "nearest" })
+  }, [])
   return (
     <ul className="max-h-56 overflow-y-auto rounded-[5px] border border-stroke-neutral-weak py-1">
-      {colors.map((c) => (
-        <li key={c.name}>
+      {tokens.map((token) => (
+        <li key={token.name}>
           <button
+            ref={selected === token.name ? currentRef : undefined}
             type="button"
-            aria-pressed={selected === c.name}
+            aria-pressed={selected ? selected === token.name : undefined}
             className={cn(
               "flex h-7 w-full items-center gap-2 px-2 text-left hover:bg-bg-neutral-solid",
-              selected === c.name && "bg-[#e5f4ff]"
+              selected === token.name && "bg-[#e5f4ff]"
             )}
-            onClick={() => onPick(c)}
+            onClick={() => onPick(token)}
           >
+            {token.value && (
+              <span
+                className="size-4 shrink-0 rounded-full border border-stroke-neutral-weak"
+                style={{ backgroundColor: token.value }}
+              />
+            )}
             <span
-              className="size-4 shrink-0 rounded-full border border-stroke-neutral-weak"
-              style={{ backgroundColor: c.value }}
-            />
-            <span className="truncate">{c.name}</span>
+              className={cn(
+                "truncate",
+                isChanged?.(token) && "font-semibold text-[#0d99ff]"
+              )}
+            >
+              {token.name}
+            </span>
+            {noteOf && (
+              <span className="ml-auto shrink-0 text-fg-neutral-solid">
+                {noteOf(token)}
+              </span>
+            )}
           </button>
         </li>
       ))}

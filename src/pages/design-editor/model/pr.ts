@@ -1,6 +1,8 @@
 import { groupChanges } from "./changes"
 import { applyToClass } from "./edits"
+import { tokenChanges } from "./tokens"
 import type { Edit } from "./edits"
+import type { Changes, DesignTokens } from "./tokens"
 
 export interface AppScreen {
   name: string
@@ -18,7 +20,7 @@ export interface PrPreview {
   body: string
   verdict: "pass" | "review" | "blocked"
   reasons: Array<string>
-  /** 고친 파일 → 그 스타일을 쓰는 화면 */
+  /** 고친 파일이나 토큰 → 그것을 쓰는 화면 */
   screens: Record<string, Array<AppScreen>>
   files: Array<{ path: string; diff: Array<string> }>
 }
@@ -32,8 +34,39 @@ export interface PrForm {
 export const pathOf = (edit: Pick<Edit, "target">): string =>
   edit.target.id.slice(0, edit.target.id.lastIndexOf(":"))
 
-export const changesOf = (edit: Edit): Array<string> =>
-  groupChanges(edit).map(({ label, from, to }) => `${label} ${from} → ${to}`)
+/** PR에 적을 변경 하나. 고친 레이어이거나 토큰 */
+export interface PrItem {
+  id: string
+  /** screens에서 쓰는 화면을 찾는 이름 */
+  key: string
+  label: string
+  changes: Array<string>
+}
+
+export function itemsOf(
+  edits: Array<Edit>,
+  tokens: DesignTokens,
+  base: DesignTokens
+): Array<PrItem> {
+  const lines = (changes: Array<{ label: string; from: string; to: string }>) =>
+    changes.map(({ label, from, to }) =>
+      [label, ...(from ? [from, "→"] : []), to].join(" ")
+    )
+  return [
+    ...edits.map((edit) => ({
+      id: edit.target.id,
+      key: pathOf(edit),
+      label: edit.label,
+      changes: lines(groupChanges(edit)),
+    })),
+    ...tokenChanges(tokens, base).map(({ id, name, changes }) => ({
+      id,
+      key: id,
+      label: name,
+      changes: lines(changes),
+    })),
+  ]
+}
 
 async function read<T>(res: Response): Promise<T> {
   const data = await res.json()
@@ -41,13 +74,18 @@ async function read<T>(res: Response): Promise<T> {
   return data
 }
 
-export const fetchScreens = (path: string): Promise<Array<AppScreen>> =>
-  fetch(`/__design/screens?path=${encodeURIComponent(path)}`).then((res) =>
+/** 파일이나 토큰 하나를 쓰는 화면들 */
+export const fetchScreens = (
+  by: "path" | "token",
+  id: string
+): Promise<Array<AppScreen>> =>
+  fetch(`/__design/screens?${by}=${encodeURIComponent(id)}`).then((res) =>
     read<Array<AppScreen>>(res)
   )
 
 export const fetchPreview = (
-  edits: Array<Edit>,
+  { edits, vars }: Changes,
+  items: Array<PrItem>,
   form: PrForm,
   warnings: Array<string>
 ): Promise<PrPreview> =>
@@ -59,6 +97,8 @@ export const fetchPreview = (
       warnings,
       summary: form.summary.trim(),
       reason: form.reason.trim(),
+      items,
+      vars,
       edits: edits.map((edit) => ({
         path: pathOf(edit),
         at: Number(edit.target.id.slice(edit.target.id.lastIndexOf(":") + 1)),
@@ -70,7 +110,6 @@ export const fetchPreview = (
           edit.target.kind
         ),
         label: edit.label,
-        changes: changesOf(edit),
       })),
     }),
   }).then((res) => read<PrPreview>(res))

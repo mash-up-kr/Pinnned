@@ -1,10 +1,9 @@
 import * as React from "react"
 
+import { nextStep } from "../model/history"
 import { parseLength, round } from "../model/number"
 import { cn } from "@/shared/lib/utils"
 
-// 한 번 잡고 바꾼 것마다 다른 번호. 실행 취소 한 번으로 함께 돌아간다
-let lastStep = 0
 const ARROW_MS = 800
 
 /** 피그마의 숫자 칸: 직접 입력(12.5, 8+4, 10px), ↑↓(Shift는 10씩), 아이콘을 좌우로 끌어 조절 */
@@ -37,7 +36,7 @@ export function NumberField({
   const drag = React.useRef<{ x: number; from: number } | null>(null)
   const step = React.useRef(0)
   const arrowAt = React.useRef(0)
-  const begin = () => (step.current = ++lastStep)
+  const begin = () => (step.current = nextStep())
   const commit = (n: number) =>
     onChange(Math.min(max, Math.max(min, round(n))), step.current)
   // "8+", "10p"처럼 쓰는 중인 것은 틀린 것으로 보지 않는다

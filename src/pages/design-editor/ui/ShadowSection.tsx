@@ -3,7 +3,7 @@ import { Minus, Plus } from "lucide-react"
 
 import { joinShadow, parseShadow } from "../model/styles"
 import { NumberField } from "./NumberField"
-import { ColorList, Field, Hint, IconButton, Section } from "./fields"
+import { Field, Hint, IconButton, Section, TokenList } from "./fields"
 import type { Shadow } from "../model/styles"
 import type { ColorToken } from "../model/tokens"
 import type { Panel } from "./fields"
@@ -122,8 +122,8 @@ export function ShadowSection({
         </div>
       </div>
       {open && (
-        <ColorList
-          colors={solid}
+        <TokenList
+          tokens={solid}
           selected={token?.name}
           onPick={(c) => change({ hex: c.value.toLowerCase() })}
         />

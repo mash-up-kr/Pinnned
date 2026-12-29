@@ -13,7 +13,7 @@ const edits = (label: string): Array<Edit> => [
 ]
 
 it("변경을 하나씩 되돌리고 다시 적용한다", () => {
-  let h = record(startHistory([]), edits("색"))
+  let h = record(startHistory<Array<Edit>>([]), edits("색"))
   h = record(h, edits("여백"))
   expect(undo(h).now).toEqual(edits("색"))
   expect(undo(undo(undo(h))).now).toEqual([])
@@ -22,7 +22,7 @@ it("변경을 하나씩 되돌리고 다시 적용한다", () => {
 })
 
 it("한 번에 입력하거나 끈 값은 오래 걸려도 한 번에 되돌린다", () => {
-  let h = startHistory([])
+  let h = startHistory<Array<Edit>>([])
   for (const v of ["1", "12", "125"]) h = record(h, edits(v), "pt 1")
   expect(undo(h).now).toEqual([])
   // 다시 잡았거나 다른 값을 바꾸면 따로 돌아간다
@@ -33,6 +33,22 @@ it("한 번에 입력하거나 끈 값은 오래 걸려도 한 번에 되돌린�
 })
 
 it("되돌린 뒤 새로 고치면 다시 적용할 것이 없다", () => {
-  const h = record(undo(record(startHistory([]), edits("1"))), edits("2"))
+  const h = record(
+    undo(record(startHistory<Array<Edit>>([]), edits("1"))),
+    edits("2")
+  )
   expect(redo(h).now).toEqual(edits("2"))
+})
+
+it("고친 레이어와 토큰을 한 기록에서 순서대로 되돌린다", () => {
+  let h = record(startHistory({ edits: edits("처음"), vars: {} }), {
+    edits: edits("처음"),
+    vars: { "text-h5": "19px" },
+  })
+  h = record(h, { edits: edits("색"), vars: { "text-h5": "19px" } })
+  expect(undo(h).now).toEqual({
+    edits: edits("처음"),
+    vars: { "text-h5": "19px" },
+  })
+  expect(undo(undo(h)).now.vars).toEqual({})
 })

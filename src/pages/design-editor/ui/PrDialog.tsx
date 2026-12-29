@@ -1,12 +1,12 @@
 import * as React from "react"
 import { Check, GitPullRequest, TriangleAlert, X } from "lucide-react"
 
-import { changesOf, fetchPreview, pathOf } from "../model/pr"
+import { fetchPreview, itemsOf } from "../model/pr"
 import { Comparison, checkLayout } from "./Comparison"
 import type { Edit } from "../model/edits"
 import type { AppScreen, PrForm, PrPreview } from "../model/pr"
 import type { DesignTokens } from "../model/tokens"
-import type { Snapshot } from "./Comparison"
+import type { Snapshot, Subject } from "./Comparison"
 import { cn } from "@/shared/lib/utils"
 
 const STEPS = ["변경 확인", "설명 쓰기", "자동 검사", "PR 미리보기"]
@@ -64,11 +64,38 @@ export function ScreenList({
   )
 }
 
+/** 고친 파일이나 토큰을 쓰는 화면. 눌러서 바뀐 모습을 볼 수 있다 */
+export function Usage({
+  screens,
+  children,
+  onOpen,
+}: {
+  screens: Array<AppScreen>
+  children?: React.ReactNode
+  onOpen: (path: string) => void
+}) {
+  const named = screens.filter((s) => !s.everywhere)
+  return (
+    <div className="flex flex-col gap-1.5 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
+      {children}
+      {named.length < screens.length && (
+        <p>앱 공통 요소가 보이는 모든 화면도 함께 바뀌어요.</p>
+      )}
+      {named.length > 0 && (
+        <>
+          <p>쓰는 화면 {named.length}개</p>
+          <ScreenList screens={named} onOpen={onOpen} />
+        </>
+      )}
+    </div>
+  )
+}
+
 function Diff({ files }: { files: PrPreview["files"] }) {
   return files.map(({ path, diff }) => (
     <div
       key={path}
-      className="overflow-hidden rounded-lg border border-stroke-neutral-weak"
+      className="mb-3 overflow-hidden rounded-lg border border-stroke-neutral-weak last:mb-0"
     >
       <p className="border-b border-stroke-neutral-weak bg-bg-neutral-solid px-3 py-2 font-mono">
         {path}
@@ -112,9 +139,9 @@ function Body({
           </h4>
           {lines
             .filter((l) => /^\s*- /.test(l))
-            .map((l) => (
+            .map((l, i) => (
               <p
-                key={l}
+                key={i}
                 className={cn(
                   l.startsWith(" ") ? "pl-7" : "pl-3",
                   l.includes("**") && "font-semibold"
@@ -130,16 +157,21 @@ function Body({
 }
 
 export function PrDialog({
+  subjects,
   edits,
   tokens,
+  base,
   snapshots,
   form,
   onFormChange: setForm,
   onOpenScreen,
   onClose,
 }: {
+  subjects: Array<Subject>
   edits: Array<Edit>
   tokens: DesignTokens
+  /** 고치기 전 토큰 */
+  base: DesignTokens
   snapshots: Record<string, Snapshot>
   /** 창을 닫았다 열어도 쓰던 설명이 남도록 바깥에서 들고 있다 */
   form: PrForm
@@ -153,23 +185,27 @@ export function PrDialog({
   /** 고친 뒤 깨진 곳. 다 재기 전에는 null */
   const [warnings, setWarnings] = React.useState<Array<string> | null>(null)
   const dialogRef = React.useRef<HTMLDialogElement>(null)
+  const items = React.useMemo(
+    () => itemsOf(edits, tokens, base),
+    [edits, tokens, base]
+  )
 
   React.useEffect(() => dialogRef.current?.showModal(), [])
 
   React.useEffect(() => {
     let stale = false
-    checkLayout(edits, tokens, snapshots)
+    checkLayout(subjects, edits, tokens, snapshots)
       .catch(() => ["화면이 깨지는지 확인하지 못했어요"])
       .then((found) => !stale && setWarnings(found))
     return () => {
       stale = true
     }
-  }, [edits, tokens, snapshots])
+  }, [subjects, edits, tokens, snapshots])
 
   React.useEffect(() => {
     if (!warnings) return
     let stale = false
-    fetchPreview(edits, form, warnings)
+    fetchPreview({ edits, vars: tokens.vars }, items, form, warnings)
       .then((data) => {
         if (stale) return
         setPreview(data)
@@ -181,10 +217,15 @@ export function PrDialog({
     return () => {
       stale = true
     }
-  }, [edits, form, warnings])
+  }, [edits, tokens, items, form, warnings])
 
   const comparison = (
-    <Comparison edits={edits} tokens={tokens} snapshots={snapshots} />
+    <Comparison
+      subjects={subjects}
+      edits={edits}
+      tokens={tokens}
+      snapshots={snapshots}
+    />
   )
   const canNext =
     preview !== null &&
@@ -203,33 +244,19 @@ export function PrDialog({
           들어가야 해요.
         </p>
         <ul className="flex flex-col gap-3">
-          {edits.map((edit) => {
-            const screens = preview?.screens[pathOf(edit)] ?? []
-            const named = screens.filter((s) => !s.everywhere)
+          {items.map(({ id, key, label, changes }) => {
+            const screens = preview?.screens[key] ?? []
             return (
               <li
-                key={edit.target.id}
-                className="rounded-lg border border-stroke-neutral-weak p-3"
+                key={id}
+                className="flex flex-col gap-2 rounded-lg border border-stroke-neutral-weak p-3"
               >
-                <p className="font-semibold">{edit.label}</p>
-                <p className="text-fg-neutral-solid">
-                  {changesOf(edit).join(", ")}
-                </p>
+                <div>
+                  <p className="font-semibold">{label}</p>
+                  <p className="text-fg-neutral-solid">{changes.join(", ")}</p>
+                </div>
                 {screens.length > 0 && (
-                  <div className="mt-2 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
-                    {named.length < screens.length && (
-                      <p>
-                        앱 공통 요소예요. 이 요소가 보이는 모든 화면에서 함께
-                        바뀌어요.
-                      </p>
-                    )}
-                    {named.length > 0 && (
-                      <>
-                        <p className="pb-1.5">쓰는 화면 {named.length}개</p>
-                        <ScreenList screens={named} onOpen={onOpenScreen} />
-                      </>
-                    )}
-                  </div>
+                  <Usage screens={screens} onOpen={onOpenScreen} />
                 )}
               </li>
             )

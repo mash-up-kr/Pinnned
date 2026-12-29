@@ -2,6 +2,7 @@ import * as React from "react"
 import { AlignCenter, AlignLeft, AlignRight } from "lucide-react"
 
 import { WEIGHTS, WRAPS } from "../model/styles"
+import { textNote } from "../model/tokens"
 import { NumberField } from "./NumberField"
 import {
   Field,
@@ -82,7 +83,7 @@ export function TypeSection({
           )}
           {texts.map((t) => (
             <option key={t.name} value={t.name}>
-              {`${t.name} · ${WEIGHTS[t.weight] ?? t.weight} · ${parseFloat(t.size)}/${parseFloat(t.lineHeight)}`}
+              {`${t.name} · ${textNote(t)}`}
             </option>
           ))}
         </Select>

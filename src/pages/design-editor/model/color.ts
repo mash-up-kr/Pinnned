@@ -28,3 +28,11 @@ export function hexOf(color = ""): string {
     .padStart(2, "0")
   return alpha < 1 ? hex + suffix : hex
 }
+
+/** 직접 적은 색 코드를 #rrggbb로 맞춘다. 색 코드가 아니면 null */
+export function parseHex(text: string): string | null {
+  const [, hex] = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(text.trim()) ?? []
+  if (!hex) return null
+  const full = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex
+  return `#${full.toLowerCase()}`
+}

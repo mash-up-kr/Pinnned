@@ -1,8 +1,38 @@
 import { previewCss, selectorOf } from "../model/edits"
 import { FRAME } from "../model/frame"
 import { findBreaks, findEscapes, readBoxes, readShapes } from "../model/layout"
+import { tokenChanges, usageOf } from "../model/tokens"
 import type { Edit } from "../model/edits"
 import type { DesignTokens } from "../model/tokens"
+
+/** 비교 화면에서 찾아 보여줄 것. 고친 레이어이거나 토큰 */
+export interface Subject {
+  id: string
+  label: string
+  selector: string
+  isToken?: boolean
+}
+
+export const subjectsOf = (
+  edits: Array<Edit>,
+  tokens: DesignTokens,
+  base: DesignTokens
+): Array<Subject> => [
+  ...edits.map(({ target, label }) => ({
+    id: target.id,
+    label,
+    selector: selectorOf(target),
+  })),
+  // 새로 만든 토큰은 그것을 쓴 레이어와 함께 보인다
+  ...tokenChanges(tokens, base)
+    .filter(({ id }) => id in base.all)
+    .map(({ id, name }) => ({
+      id,
+      label: name,
+      selector: usageOf(id, tokens),
+      isToken: true,
+    })),
+]
 
 /** 고칠 때의 화면을 그대로 떠 둔 것. 스크립트 없이 모양만 다시 그린다 */
 export interface Snapshot {
@@ -30,23 +60,24 @@ const pageOf = (snapshot: Snapshot, css: string) =>
 
 /** 한 화면에서 고친 것들은 한 장으로 묶는다. 떠 둔 화면이 없으면 missing */
 function groupShots(
-  edits: Array<Edit>,
+  subjects: Array<Subject>,
   snapshots: Partial<Record<string, Snapshot>>
 ) {
   const shots: Array<{
     snapshot: Snapshot
-    edit: Edit
+    subject: Subject
     labels: Array<string>
   }> = []
-  const missing: Array<string> = []
-  for (const edit of edits) {
+  const missing: Array<Subject> = []
+  for (const subject of subjects) {
     const shown = shots.find(({ snapshot }) =>
-      snapshot.root.querySelector(selectorOf(edit.target))
+      snapshot.root.querySelector(subject.selector)
     )
-    const snapshot = snapshots[edit.target.id]
-    if (shown) shown.labels.push(edit.label)
-    else if (snapshot) shots.push({ snapshot, edit, labels: [edit.label] })
-    else missing.push(edit.label)
+    const snapshot = snapshots[subject.id]
+    if (shown) shown.labels.push(subject.label)
+    else if (snapshot)
+      shots.push({ snapshot, subject, labels: [subject.label] })
+    else missing.push(subject)
   }
   return { shots, missing }
 }
@@ -56,17 +87,16 @@ const WIDTHS = [FRAME.width, 360]
 
 /** 고치기 전후 화면을 휴대폰 너비마다 보이지 않게 그려 보고, 깨진 곳을 찾는다. */
 export async function checkLayout(
+  subjects: Array<Subject>,
   edits: Array<Edit>,
   tokens: DesignTokens,
   snapshots: Record<string, Snapshot>
 ): Promise<Array<string>> {
-  const { missing } = groupShots(edits, snapshots)
+  const { missing } = groupShots(subjects, snapshots)
   // 공통 요소는 화면마다 다르게 깨질 수 있어 떠 둔 화면을 모두 본다
   const pages = [
     ...new Set(
-      edits.flatMap((e) =>
-        e.target.id in snapshots ? [snapshots[e.target.id]] : []
-      )
+      subjects.flatMap(({ id }) => (id in snapshots ? [snapshots[id]] : []))
     ),
   ]
   const found = await Promise.all(
@@ -113,22 +143,25 @@ export async function checkLayout(
   return [
     ...new Set([
       ...found.flat(),
-      ...missing.map(
-        (label) =>
-          `${label}: 편집기를 다시 열어서 화면이 깨지는지 확인하지 못했어요. 그 화면을 연 뒤 다시 눌러 주세요`
-      ),
+      // 토큰은 쓰는 화면이 많아 다 열어 보라고 하지 않는다
+      ...missing
+        .filter((subject) => !subject.isToken)
+        .map(
+          ({ label }) =>
+            `${label}: 편집기를 다시 열어서 화면이 깨지는지 확인하지 못했어요. 그 화면을 연 뒤 다시 눌러 주세요`
+        ),
     ]),
   ]
 }
 
 function Shot({
   snapshot,
-  edit,
+  selector,
   css,
   title,
 }: {
   snapshot: Snapshot
-  edit: Edit
+  selector: string
   css: string
   title: string
 }) {
@@ -154,7 +187,7 @@ function Shot({
           onLoad={(e) => {
             const win = e.currentTarget.contentWindow
             const rect = win?.document
-              .querySelector(selectorOf(edit.target))
+              .querySelector(selector)
               ?.getBoundingClientRect()
             // scrollIntoView는 바깥 창까지 움직인다
             if (rect && rect.bottom > FRAME.height)
@@ -167,26 +200,33 @@ function Shot({
 }
 
 export function Comparison({
+  subjects,
   edits,
   tokens,
   snapshots,
 }: {
+  subjects: Array<Subject>
   edits: Array<Edit>
   tokens: DesignTokens
   snapshots: Record<string, Snapshot>
 }) {
-  const { shots, missing } = groupShots(edits, snapshots)
+  const { shots, missing } = groupShots(subjects, snapshots)
 
   return (
     <div className="flex flex-col gap-4">
-      {shots.map(({ snapshot, edit, labels }) => (
-        <div key={edit.target.id}>
+      {shots.map(({ snapshot, subject: { id, selector }, labels }) => (
+        <div key={id}>
           <p className="pb-2 font-semibold">{labels.join(", ")}</p>
           <div className="flex gap-4">
-            <Shot snapshot={snapshot} edit={edit} css="" title="Before" />
             <Shot
               snapshot={snapshot}
-              edit={edit}
+              selector={selector}
+              css=""
+              title="Before"
+            />
+            <Shot
+              snapshot={snapshot}
+              selector={selector}
               css={previewCss(edits, tokens, snapshot.root)}
               title="After"
             />
@@ -195,8 +235,8 @@ export function Comparison({
       ))}
       {missing.length > 0 && (
         <p className="text-fg-neutral-solid">
-          편집기를 다시 열어서 비교 화면이 없어요: {missing.join(", ")}. 해당
-          화면을 연 뒤 다시 수정 PR 올리기를 누르면 보여요.
+          비교 화면이 아직 없어요: {missing.map((s) => s.label).join(", ")}.
+          쓰는 화면을 연 뒤 다시 수정 PR 올리기를 누르면 보여요.
         </p>
       )}
     </div>

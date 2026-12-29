@@ -13,24 +13,34 @@ import {
 import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
 import { record, redo, startHistory, undo } from "../model/history"
-import { parseTokens } from "../model/tokens"
+import {
+  idOf,
+  mergeVars,
+  parseTokens,
+  tokenChanges,
+  usageOf,
+  withoutMissing,
+} from "../model/tokens"
 import { describe, findLayer, readLayers } from "../model/layers"
 import { flowOf } from "../model/styles"
-import { takeSnapshot } from "./Comparison"
+import { subjectsOf, takeSnapshot } from "./Comparison"
 import { ChangeList } from "./ChangeList"
 import { EditPanel } from "./EditPanel"
 import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
+import { TokenPanel } from "./TokenPanel"
 import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
 import type { Layer } from "../model/layers"
 import type { PrForm } from "../model/pr"
+import type { Changes, DesignTokens, Vars } from "../model/tokens"
 import { cn } from "@/shared/lib/utils"
 
 // 로그인한 사용자가 처음 만나는 화면. 여기서부터는 앱 안에서 직접 눌러 이동한다
 const START = "/map-google"
 
 const STORAGE_KEY = "design-editor-edits"
+const VARS_KEY = "design-editor-tokens"
 const SCREEN_KEY = "design-editor-screen"
 const FORM_KEY = "design-editor-form"
 /** 창보다 크면 줄여서 맞춘다. 숫자는 고른 배율 */
@@ -100,10 +110,19 @@ function upgrade(edit: Edit): Edit {
     : edit
 }
 
-const loadEdits = () => load<Array<Edit>>(STORAGE_KEY, []).map(upgrade)
+/** 그사이 코드에 반영된 토큰과, 없어진 토큰을 쓰는 변경은 뺀다 */
+const loadChanges = (css: string, base: DesignTokens): Changes =>
+  withoutMissing(
+    {
+      edits: load<Array<Edit>>(STORAGE_KEY, []).map(upgrade),
+      vars: mergeVars(load<Vars>(VARS_KEY, {}), {}, base),
+    },
+    css
+  )
 
 export function DesignEditorPage({ css }: { css: string }) {
-  const tokens = React.useMemo(() => parseTokens(css), [css])
+  /** 코드에 적힌 토큰 */
+  const base = React.useMemo(() => parseTokens(css), [css])
   const [startUrl] = React.useState(() => {
     seedSampleData()
     // 새로고침하거나 탭을 닫았다 열어도 보던 화면에서 이어간다
@@ -114,15 +133,24 @@ export function DesignEditorPage({ css }: { css: string }) {
   })
   const [picking, setPicking] = React.useState(false)
   const [showBefore, setShowBefore] = React.useState(false)
-  const [history, setHistory] = React.useState(() => startHistory(loadEdits()))
-  const edits = history.now
+  const [history, setHistory] = React.useState(() =>
+    startHistory(loadChanges(css, base))
+  )
+  const { edits, vars } = history.now
+  /** 고치거나 새로 만든 것까지 더한 토큰 */
+  const tokens = React.useMemo(() => parseTokens(css, vars), [css, vars])
   /** key가 같은 변경이 이어지면 실행 취소 한 번으로 묶인다 */
+  const setChanges = (update: (prev: Changes) => Changes, key?: string) => {
+    setHistory((h) => record(h, update(h.now), key))
+  }
   const setEdits = (
     update: (prev: Array<Edit>) => Array<Edit>,
     key?: string
   ) => {
-    setHistory((h) => record(h, update(h.now), key))
+    setChanges((prev) => ({ ...prev, edits: update(prev.edits) }), key)
   }
+  /** 오른쪽 패널에 열어 둔 토큰의 CSS 변수 이름 */
+  const [openToken, setOpenToken] = React.useState<string | null>(null)
   const [form, setForm] = React.useState(() =>
     load<PrForm>(FORM_KEY, { summary: "", reason: "", figma: false })
   )
@@ -136,8 +164,12 @@ export function DesignEditorPage({ css }: { css: string }) {
   const [hidden, setHidden] = React.useState<Edit | null>(null)
   const pressed = React.useRef({ screen: "", names: [] as Array<string> })
   const [submitting, setSubmitting] = React.useState(false)
-  /** 고친 요소마다 그때의 화면. 올리기 전 비교에 쓴다 */
+  /** 고친 요소나 토큰마다 그때의 화면. 올리기 전 비교에 쓴다 */
   const [snapshots, setSnapshots] = React.useState<Record<string, Snapshot>>({})
+  const subjects = React.useMemo(
+    () => subjectsOf(edits, tokens, base),
+    [edits, tokens, base]
+  )
   const [selected, setSelected] = React.useState<Element | null>(null)
   /** 고를 표시. 공통 컴포넌트는 쓰는 곳(OWN)과 원본(MAIN)을 오갈 수 있다 */
   const [mark, setMark] = React.useState(OWN)
@@ -189,6 +221,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     if (el) {
       wanted.current = null
       setHidden(null)
+      setOpenToken(null)
       const on = parseTarget(el.getAttribute(attr) ?? "")
       for (const e of doc?.querySelectorAll(selectorOf(on)) ?? [])
         e.setAttribute(SAME, "")
@@ -234,17 +267,20 @@ export function DesignEditorPage({ css }: { css: string }) {
   }, [sheets, edits, tokens, showBefore])
 
   React.useEffect(() => {
+    // 다른 탭이 새 토큰을 모르는 채로 그것을 쓰는 변경부터 받지 않게 토큰을 먼저 적는다
+    localStorage.setItem(VARS_KEY, JSON.stringify(vars))
     localStorage.setItem(STORAGE_KEY, JSON.stringify(edits))
-  }, [edits])
+  }, [edits, vars])
 
   // 다른 탭에서 고친 것도 받아 온다. 받지 않으면 나중에 고친 탭이 먼저 고친 것을 지운다
   React.useEffect(() => {
     const sync = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setHistory((h) => record(h, loadEdits()))
+      if (e.key === STORAGE_KEY || e.key === VARS_KEY)
+        setHistory((h) => record(h, loadChanges(css, base)))
     }
     window.addEventListener("storage", sync)
     return () => window.removeEventListener("storage", sync)
-  }, [])
+  }, [css, base])
 
   // 화면을 옮기거나 창이 닫혀 사라진 레이어는 선택을 푼다
   React.useEffect(() => {
@@ -275,15 +311,14 @@ export function DesignEditorPage({ css }: { css: string }) {
   /** 편집기를 다시 열어 사라진 비교 화면은 지금 보이는 화면에서 다시 뜬다. */
   const submit = () => {
     const doc = frameRef.current?.contentDocument
-    const found = edits.filter(
-      ({ target: t }) =>
-        !(t.id in snapshots) && doc?.querySelector(selectorOf(t))
+    const found = subjects.filter(
+      ({ id, selector }) => !(id in snapshots) && doc?.querySelector(selector)
     )
     if (doc && found.length > 0) {
       const now = takeSnapshot(doc)
       setSnapshots({
         ...snapshots,
-        ...Object.fromEntries(found.map((e) => [e.target.id, now])),
+        ...Object.fromEntries(found.map(({ id }) => [id, now])),
       })
     }
     setSubmitting(true)
@@ -294,6 +329,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     const el = doc && findLayer(doc, edit.target)
     if (!el && edit.screen) openScreen(edit.screen)
     setHidden(null)
+    setOpenToken(null)
     setPicking(true)
     wanted.current = edit.target
     // 이미 Edit이면 바로, 아니면 레이어를 읽은 뒤 고른다
@@ -515,6 +551,23 @@ export function DesignEditorPage({ css }: { css: string }) {
     }, key)
   }
 
+  const changeToken = (next: Vars, step?: number) => {
+    const names = Object.keys(next)
+    const id = idOf(names[0])
+    const doc = frameRef.current?.contentDocument
+    const isFirst = !Object.keys(vars).some((name) => idOf(name) === id)
+    if (
+      (isFirst || !(id in snapshots)) &&
+      doc?.querySelector(usageOf(id, tokens))
+    )
+      setSnapshots({ ...snapshots, [id]: takeSnapshot(doc) })
+    setShowBefore(false)
+    setChanges(
+      (prev) => ({ ...prev, vars: mergeVars(prev.vars, next, base) }),
+      step === undefined ? undefined : `${names.join()} ${step}`
+    )
+  }
+
   /** 고른 레이어에서 고친 것만 잠깐 빼고 원래 값을 읽는다. */
   const readOriginal = <T,>(read: () => T): T => {
     const doc = frameRef.current?.contentDocument
@@ -531,7 +584,47 @@ export function DesignEditorPage({ css }: { css: string }) {
     }
   }
 
-  const changeCount = edits.reduce((n, e) => n + groupChanges(e).length, 0)
+  const items = [
+    ...edits.map((edit) => ({
+      id: edit.target.id,
+      label: edit.label,
+      title: "이 레이어로 이동",
+      onOpen: () => openEdit(edit),
+      changes: groupChanges(edit).map(({ props, ...text }) => ({
+        ...text,
+        onReset: () =>
+          setEdits((prev) =>
+            prev.flatMap((e) => {
+              if (e !== edit) return [e]
+              const left = { ...e.values }
+              for (const prop of props) delete left[prop]
+              const values = mergeValues(left, {}, e.before, tokens.texts)
+              return Object.keys(values).length > 0 ? [{ ...e, values }] : []
+            })
+          ),
+      })),
+    })),
+    ...tokenChanges(tokens, base).map(({ id, name, changes }) => ({
+      id,
+      label: name,
+      title: "이 토큰 열기",
+      onOpen: () => {
+        select(null)
+        setHidden(null)
+        setOpenToken(id)
+      },
+      changes: changes.map(({ vars: names, ...text }) => ({
+        ...text,
+        onReset: () =>
+          setChanges((prev) => {
+            const left = { ...prev.vars }
+            for (const each of names) delete left[each]
+            return withoutMissing({ ...prev, vars: left }, css)
+          }),
+      })),
+    })),
+  ]
+  const changeCount = items.reduce((n, { changes }) => n + changes.length, 0)
   const segment = "h-6 flex-1 rounded-[5px] disabled:opacity-40"
 
   return createPortal(
@@ -614,30 +707,14 @@ export function DesignEditorPage({ css }: { css: string }) {
                 className="text-fg-neutral-solid hover:text-fg-neutral-bold"
                 onClick={() => {
                   if (window.confirm("바꾼 것을 모두 되돌릴까요?"))
-                    setEdits(() => [])
+                    setChanges(() => ({ edits: [], vars: {} }))
                 }}
               >
                 Reset all changes
               </button>
             )}
           </div>
-          <ChangeList
-            edits={edits}
-            onOpen={openEdit}
-            onReset={(edit, props) =>
-              setEdits((prev) =>
-                prev.flatMap((e) => {
-                  if (e !== edit) return [e]
-                  const left = { ...e.values }
-                  for (const prop of props) delete left[prop]
-                  const values = mergeValues(left, {}, e.before, tokens.texts)
-                  return Object.keys(values).length > 0
-                    ? [{ ...e, values }]
-                    : []
-                })
-              )
-            }
-          />
+          <ChangeList items={items} />
         </section>
         <div className="border-t border-stroke-neutral-weak p-3">
           <button
@@ -718,7 +795,7 @@ export function DesignEditorPage({ css }: { css: string }) {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {selected && target ? (
             <EditPanel
-              key={`${target.id} ${JSON.stringify(beneath.map((e) => e.values))}`}
+              key={`${target.id} ${JSON.stringify([vars, ...beneath.map((e) => e.values)])}`}
               element={selected}
               target={target}
               label={describe(selected)}
@@ -750,20 +827,33 @@ export function DesignEditorPage({ css }: { css: string }) {
               }}
             />
           ) : (
-            <p className="p-4 text-fg-neutral-solid">
-              {hidden
-                ? `"${hidden.label}"은(는) 메뉴나 창을 열어야 보여요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 눌러 연` : "직접 연"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
-                : picking
-                  ? "고칠 레이어를 화면에서 선택해 주세요."
-                  : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
-            </p>
+            <>
+              {!openToken && (
+                <p className="p-4 text-fg-neutral-solid">
+                  {hidden
+                    ? `"${hidden.label}"은(는) 메뉴나 창을 열어야 보여요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 눌러 연` : "직접 연"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
+                    : picking
+                      ? "고칠 레이어를 화면에서 선택해 주세요."
+                      : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
+                </p>
+              )}
+              <TokenPanel
+                tokens={tokens}
+                open={openToken}
+                onOpen={setOpenToken}
+                onOpenScreen={openScreen}
+                onChange={changeToken}
+              />
+            </>
           )}
         </div>
       </aside>
       {submitting && (
         <PrDialog
+          subjects={subjects}
           edits={edits}
           tokens={tokens}
+          base={base}
           snapshots={snapshots}
           form={form}
           onFormChange={setForm}

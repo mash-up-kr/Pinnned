@@ -10,6 +10,7 @@ import {
   previewCss,
 } from "./edits"
 import { canFill, flowOf, readShadow, readStyle } from "./styles"
+import { parseTokens } from "./tokens"
 import type { Prop, Values } from "./edits"
 import type { Flow, StyleProp } from "./styles"
 
@@ -131,7 +132,7 @@ it("미리보기도 놓인 방향에 맞게 늘리고 줄인다", () => {
           flow,
         },
       ],
-      { texts: [], colors: [], rules: [] },
+      parseTokens(""),
       document
     )
   expect(css("flex-1", { w: "120" }, ROW)).toContain(
