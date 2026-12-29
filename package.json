@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "dev:design": "vite dev --port 3100 --strictPort --mode design",
+    "build:design": "vite build --mode design",
     "storybook": "storybook dev -p 6006",
     "build": "vite build",
     "build-storybook": "storybook build",

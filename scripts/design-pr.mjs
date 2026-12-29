@@ -1,15 +1,6 @@
 // 디자인 편집기에서 고친 값으로 만들어질 PR을 미리 계산한다. 파일·git은 바꾸지 않는다.
-import { execFileSync } from "node:child_process"
-import {
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
-import { tmpdir } from "node:os"
-import { join, posix } from "node:path"
-import prettier from "prettier"
+// 배포된 서버에는 레포가 없으므로 파일을 직접 읽지 않고 project로 받는다. (design-server.mjs)
+import { posix } from "node:path"
 
 import { judge } from "./design-check/lib.mjs"
 
@@ -43,7 +34,7 @@ const SCREENS = {
 // 편집기 자신과, 앱 화면을 감싸는 데스크톱 틀은 고칠 대상이 아니다
 export const SKIP = /^(?:pages\/design-editor|widgets\/desktop-guide)\//
 
-const lf = (text) => text.replace(/\r\n/g, "\n")
+export const lf = (text) => text.replace(/\r\n/g, "\n")
 
 /**
  * @param {string | Array<string>} paths
@@ -222,27 +213,62 @@ export function filesUsing(id, sources, css) {
   )
 }
 
-function diffOf(before, after) {
-  const dir = mkdtempSync(join(tmpdir(), "design-pr-"))
-  try {
-    writeFileSync(join(dir, "a"), before)
-    writeFileSync(join(dir, "b"), after)
-    execFileSync("git", ["diff", "--no-index", "--no-color", "-U2", "a", "b"], {
-      cwd: dir,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-    return []
-  } catch (e) {
-    // 차이가 있으면 git이 1로 끝난다
-    if (e.status !== 1) throw e
-    return e.stdout
-      .slice(e.stdout.indexOf("@@"))
-      .split("\n")
-      .filter((l) => l && !l.startsWith("\\"))
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+/** 바뀐 줄과 위아래 두 줄씩. git diff -U2와 같은 모양이다 */
+export function diffOf(before, after) {
+  const [a, b] = [before, after].map((text) => text.split("\n"))
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (
+    tail < Math.min(a.length, b.length) - head &&
+    a.at(-1 - tail) === b.at(-1 - tail)
+  )
+    tail++
+  const old = a.slice(head, a.length - tail)
+  const now = b.slice(head, b.length - tail)
+  // same[i][j]: old의 i줄부터, now의 j줄부터 끝까지 같은 줄의 최대 개수
+  const same = old.map(() => new Uint16Array(now.length + 1))
+  same.push(new Uint16Array(now.length + 1))
+  for (let i = old.length - 1; i >= 0; i--)
+    for (let j = now.length - 1; j >= 0; j--)
+      same[i][j] =
+        old[i] === now[j]
+          ? same[i + 1][j + 1] + 1
+          : Math.max(same[i + 1][j], same[i][j + 1])
+  const lines = a.slice(0, head).map((l) => ` ${l}`)
+  for (let i = 0, j = 0; i < old.length || j < now.length; ) {
+    if (i < old.length && j < now.length && old[i] === now[j]) {
+      lines.push(` ${old[i]}`)
+      i++
+      j++
+    } else if (
+      i < old.length &&
+      (j === now.length || same[i + 1][j] >= same[i][j + 1])
+    )
+      lines.push(`-${old[i++]}`)
+    else lines.push(`+${now[j++]}`)
   }
+  lines.push(...a.slice(a.length - tail).map((l) => ` ${l}`))
+
+  const near = lines.map((_, at) =>
+    lines.slice(Math.max(0, at - 2), at + 3).some((l) => l[0] !== " ")
+  )
+  const found = []
+  let [from, to] = [1, 1]
+  lines.forEach((line, at) => {
+    if (near[at]) {
+      if (!near[at - 1]) {
+        const end = near.indexOf(false, at)
+        const hunk = lines.slice(at, end < 0 ? undefined : end)
+        const count = (skip) => hunk.filter((l) => l[0] !== skip).length
+        found.push(`@@ -${from},${count("+")} +${to},${count("-")} @@`)
+      }
+      found.push(line)
+    }
+    if (line[0] !== "+") from++
+    if (line[0] !== "-") to++
+  })
+  return found
 }
 
 function bodyOf({ items, screens, reasons, summary, reason, figma }) {
@@ -282,27 +308,9 @@ function bodyOf({ items, screens, reasons, summary, reason, figma }) {
   ].join("\n")
 }
 
-function readSources(src) {
-  /** @type {Record<string, string>} */
-  const sources = {}
-  for (const entry of readdirSync(src, { recursive: true })) {
-    const path = String(entry).replaceAll("\\", "/")
-    if (/\.tsx?$/.test(path) && !/\.(?:test|stories)\.|\.gen\./.test(path))
-      sources[path] = lf(readFileSync(`${src}/${path}`, "utf8"))
-  }
-  return sources
-}
-
-const readCss = (src) => lf(readFileSync(`${src}/app/styles.css`, "utf8"))
-
 /** 파일이나 토큰 하나를 쓰는 화면들 */
-export function screensFor(src, { path, token }) {
-  const sources = readSources(src)
-  return screensUsing(
-    token ? filesUsing(token, sources, readCss(src)) : path,
-    sources
-  )
-}
+export const screensFor = ({ sources, css }, { path, token }) =>
+  screensUsing(token ? filesUsing(token, sources, css) : path, sources)
 
 /** 코드 검사에 화면 검사를 더한다. 깨지거나 앱 전체에 퍼지면 안전하다고 하지 않는다. */
 export function verdictOf({ verdict, findings }, screens, warnings) {
@@ -323,34 +331,36 @@ export function verdictOf({ verdict, findings }, screens, warnings) {
 }
 
 /**
- * @param {string} src src 폴더의 절대 경로
+ * @param {{
+ *   sources: Record<string, string>
+ *   css: string
+ *   format: (code: string, path: string) => Promise<string>
+ * }} project src 기준 경로 → 코드, styles.css, 코드 정리
  * @param request vars: 고친 토큰, items: PR에 적을 변경 목록, warnings: 편집기가 화면을 재서 찾은 깨진 곳
  */
 export async function previewPr(
-  src,
+  { sources, css: before, format },
   { edits, vars = {}, items, summary, reason, figma, warnings = [] }
 ) {
-  const sources = readSources(src)
   const paths = [...new Set(edits.map((e) => e.path))]
   const files = []
   for (const path of paths) {
     // 목록에 있는 파일만 연다. 요청에 담긴 경로를 그대로 믿지 않는다
     if (!Object.hasOwn(sources, path)) throw new Error(`없는 파일: ${path}`)
-    const before = sources[path]
-    const filepath = `${src}/${path}`
-    const after = await prettier.format(
+    const code = sources[path]
+    const after = await format(
       applyEdits(
-        before,
+        code,
         edits.filter((e) => e.path === path)
       ),
-      { ...(await prettier.resolveConfig(filepath)), filepath, endOfLine: "lf" }
+      path
     )
     files.push({
       path: `src/${path}`,
       status: "M",
-      before,
+      before: code,
       after,
-      diff: diffOf(before, after),
+      diff: diffOf(code, after),
     })
   }
   // 글자 스타일 하나는 변수 네 개다
@@ -359,7 +369,6 @@ export async function previewPr(
     ...sources,
     ...Object.fromEntries(paths.map((path, i) => [path, files[i].after])),
   }
-  const before = readCss(src)
   const css = applyVars(before, vars)
   // 토큰 파일은 줄을 맞춰 두지 않아, 다듬으면 고치지 않은 줄까지 바뀐다
   if (ids.length > 0)

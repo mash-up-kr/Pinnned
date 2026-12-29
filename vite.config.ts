@@ -62,16 +62,27 @@ const config = defineConfig(({ mode }) => {
                 generatedRouteTree: "./routeTree.gen.ts",
               },
               // SSR 예외를 에러 리포트로 남기기 위해 서버 엔트리를 직접 둔다 (src/app/server.ts)
-              server: { entry: "./app/server.ts" },
-            }),
-            // Vercel 배포용 서버 번들 변환 — 없으면 SSR 함수가 생성되지 않아 404 (Vercel 공식 TanStack Start 가이드)
-            nitro({
-              // prod에서 백엔드 직접 fetch는 CORS에 막힘 — 서버사이드 프록시로 same-origin 유지
-              routeRules: {
-                "/graphql": { proxy: `${apiBaseUrl}/graphql` },
-                "/api/**": { proxy: `${apiBaseUrl}/api/**` },
+              server: {
+                entry:
+                  mode === "design"
+                    ? "./app/design-server.ts"
+                    : "./app/server.ts",
               },
             }),
+            // Vercel 배포용 서버 번들 변환 — 없으면 SSR 함수가 생성되지 않아 404 (Vercel 공식 TanStack Start 가이드)
+            nitro(
+              mode === "design"
+                ? // 목 데이터만 쓰므로 백엔드로 가는 길을 두지 않는다.
+                  // typescript는 ESM으로 합치면 깨져서 패키지 그대로 둔다
+                  { traceDeps: ["typescript"] }
+                : {
+                    // prod에서 백엔드 직접 fetch는 CORS에 막힘 — 서버사이드 프록시로 same-origin 유지
+                    routeRules: {
+                      "/graphql": { proxy: `${apiBaseUrl}/graphql` },
+                      "/api/**": { proxy: `${apiBaseUrl}/api/**` },
+                    },
+                  }
+            ),
           ]),
       viteReact(),
     ],

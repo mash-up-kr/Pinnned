@@ -15,11 +15,15 @@
 // 표시를 적는다. ds=<위치>|<size=sm 같은 종류, 상태면 ?, 늘 붙으면 빈 값>|<문자열> (인코딩한 한 단어)
 // openModal(…, { className })이나 inputClassName으로 넘긴 문자열은 종류 자리에 p를 적고,
 // 받은 컴포넌트가 이것을 자기 data-ds로 내보여 className으로 넘긴 것과 똑같이 다룬다.
+import { readFileSync } from "node:fs"
 import { relative } from "node:path"
 import ts from "typescript"
 
 import { styleConstants } from "./design-check/lib.mjs"
-import { SKIP, previewPr, screensFor } from "./design-pr.mjs"
+import { SKIP } from "./design-pr.mjs"
+import { readProject } from "./design-project.mjs"
+
+const SERVER = "virtual:design-server"
 
 const isText = (n) => n && ts.isStringLiteralLike(n)
 
@@ -254,37 +258,43 @@ export function annotate(source, path) {
 
 /** @returns {import("vite").Plugin} */
 export function designSource() {
+  let root = ""
   let src = ""
+  let isDev = false
   return {
     name: "pinnned-design-source",
     enforce: "pre",
     configResolved(config) {
-      src = `${config.root}/src`
+      root = config.root.replaceAll("\\", "/")
+      src = `${root}/src`
+      isDev = config.command === "serve"
     },
-    // 편집기가 쓰는 주소. 읽고 계산만 하며 코드나 GitHub를 바꾸지 않는다
-    configureServer(server) {
-      server.middlewares.use("/__design", async (req, res) => {
-        const reply = (status, data) => {
-          res.statusCode = status
-          res.setHeader("Content-Type", "application/json; charset=utf-8")
-          res.end(JSON.stringify(data))
-        }
-        try {
-          const url = new URL(req.url ?? "/", "http://localhost")
-          if (url.pathname === "/screens")
-            return reply(
-              200,
-              screensFor(src, Object.fromEntries(url.searchParams))
-            )
-          if (url.pathname !== "/pr" || req.method !== "POST")
-            return reply(404, { message: "없는 주소" })
-          let body = ""
-          for await (const chunk of req) body += chunk
-          reply(200, await previewPr(src, JSON.parse(body)))
-        } catch (e) {
-          reply(400, { message: e instanceof Error ? e.message : String(e) })
-        }
-      })
+    // 서버(src/app/design-server.ts)가 쓸 코드. 배포된 서버에는 레포가 없어 빌드할 때 담아 둔다
+    resolveId(id) {
+      return id === SERVER ? `\0${SERVER}` : null
+    },
+    load(id) {
+      if (id !== `\0${SERVER}`) return null
+      const at = (file) => JSON.stringify(`${root}/scripts/${file}`)
+      const answer = `import { respond as answer } from ${at("design-server.mjs")}\n`
+      if (isDev)
+        return `${answer}import { readProject } from ${at("design-project.mjs")}
+export const respond = (request) =>
+  answer(request, { project: () => readProject(${JSON.stringify(src)}), isOpen: true })`
+      const { sources, css } = readProject(src)
+      const { plugins, tailwindStylesheet, tailwindFunctions, ...style } =
+        JSON.parse(readFileSync(`${root}/.prettierrc`, "utf8"))
+      // ponytail: 배포판은 클래스 순서를 정렬하지 않는다. 결과는 같고 줄 모양만 다르다. PR을 실제로 만들 때 정리한다
+      return `${answer}import { format } from "prettier/standalone"
+import * as estree from "prettier/plugins/estree"
+import * as typescript from "prettier/plugins/typescript"
+const project = {
+  sources: ${JSON.stringify(sources)},
+  css: ${JSON.stringify(css)},
+  format: (code) => format(code, { ...${JSON.stringify(style)}, parser: "typescript", plugins: [estree, typescript] }),
+}
+export const respond = (request) =>
+  answer(request, { project: () => project, password: process.env.DESIGN_PASSWORD })`
     },
     transform(code, id) {
       const [file, query = ""] = id.split("?")

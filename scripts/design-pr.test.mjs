@@ -1,14 +1,19 @@
-import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import {
   applyEdits,
   applyVars,
+  diffOf,
   filesUsing,
   previewPr,
   screensUsing,
   verdictOf,
 } from "./design-pr.mjs"
+import { readProject } from "./design-project.mjs"
 
 describe("applyEdits", () => {
   const code = `<div className="p-4 flex"><b className="p-4 flex" /></div>`
@@ -210,7 +215,7 @@ it("토큰을 쓰는 파일을 다른 토큰과 직접 적은 클래스까지 �
 })
 
 it("토큰만 고쳐도 PR이 되고, 쓰는 화면과 FE 확인 이유를 알려 준다", async () => {
-  const pr = await previewPr("src", {
+  const pr = await previewPr(readProject("src"), {
     summary: "브랜드 색 조정",
     edits: [],
     vars: { "color-blue-500": "#5cb0f0", "color-mint-500": "#00c2a8" },
@@ -233,4 +238,33 @@ it("토큰만 고쳐도 PR이 되고, 쓰는 화면과 FE 확인 이유를 알�
   )
   expect(pr.screens["color-mint-500"]).toEqual([])
   expect(pr.body).toContain("쓰는 화면: 아직 없음")
+})
+
+it("git diff와 같은 줄을 보여 준다", () => {
+  const before = Array.from({ length: 30 }, (_, i) => `줄${i}`)
+  const after = [...before]
+  after[3] = "고침"
+  after.splice(6, 1)
+  after.splice(20, 0, "새 줄", "새 줄 2")
+  after[after.length - 1] = "끝"
+  const dir = mkdtempSync(join(tmpdir(), "diff-"))
+  let git = ""
+  try {
+    writeFileSync(join(dir, "a"), before.join("\n"))
+    writeFileSync(join(dir, "b"), after.join("\n"))
+    execFileSync("git", ["diff", "--no-index", "-U2", "--no-color", "a", "b"], {
+      cwd: dir,
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+  } catch (e) {
+    git = String(e.stdout)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+  const lines = git.slice(git.indexOf("@@")).split("\n")
+  expect(diffOf(before.join("\n"), after.join("\n"))).toEqual(
+    lines
+      .filter((l) => l && !l.startsWith("\\"))
+      .map((l) => l.replace(/^(@@ .*? @@).*/, "$1"))
+  )
 })
