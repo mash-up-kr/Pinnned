@@ -178,6 +178,12 @@ export function EditPanel({
   const everywhere = screens.some((s) => s.everywhere)
   const named = screens.filter((s) => !s.everywhere)
   const isWide = screens.length > 1 && named.length > 0
+  const { uses = 1 } = target
+  const together =
+    uses > sameCount
+      ? `지금 안 보이는 곳까지 ${uses}곳이 함께 바뀌어요.`
+      : sameCount > 1 &&
+        `같은 스타일을 쓰는 레이어 ${sameCount}개가 함께 바뀌어요.`
   const box = (name: BoxName) => {
     // 양쪽 값이 다르면 한 칸으로 보여줄 수 없다
     const same = AXES[name].every(([a, b]) => now[a] === now[b])
@@ -310,7 +316,7 @@ export function EditPanel({
           Select parent
         </button>
       </div>
-      {(component || sameCount > 1 || everywhere || isWide || isShared) && (
+      {(component || together || everywhere || isWide || isShared) && (
         <div className="mx-4 mb-3 flex gap-2 rounded-[5px] bg-[#f1e8ff] p-2 text-[#7a2ee6]">
           <Component className="mt-0.5 size-3.5 shrink-0" />
           <div>
@@ -336,9 +342,7 @@ export function EditPanel({
                 {switchName}
               </button>
             )}
-            {sameCount > 1 && !component?.isMain && (
-              <p>같은 스타일을 쓰는 레이어 {sameCount}개가 함께 바뀌어요.</p>
-            )}
+            {together && !component?.isMain && <p>{together}</p>}
             {isWide && (
               <>
                 <p className="py-1">

@@ -5,7 +5,8 @@
 //   s  이 문자열이 요소의 스타일 전부
 //   c  cn("...", 조건)이나 cva("...")처럼 뒤에 다른 스타일이 더 붙음
 //   p  컴포넌트에 넘기는 className. 컴포넌트가 props를 펼치면 안쪽 요소의 data-ds를 덮어쓴다
-// 같은 상수를 쓰는 요소들은 위치가 같으므로 편집기에서 함께 바뀌는 한 묶음이 된다.
+// 같은 상수를 쓰는 요소들은 위치가 같으므로 편집기에서 함께 바뀌는 한 묶음이 된다. 그런
+// 상수는 지금 화면에 없는 자리도 알 수 있게 종류 뒤에 쓰는 자리의 수를 적는다. (s8, p2)
 //
 // data-ds-main·data-ds-name = 공통 컴포넌트 자신의 data-ds와 이름. 쓰는 쪽에서 className을
 // 넘기면 data-ds가 그쪽 것으로 덮이므로, 원본도 찾아갈 수 있게 따로 남긴다.
@@ -125,6 +126,17 @@ function stringsOf(e, { constants, styles }, name = "") {
   return isText(found) ? inside(found) : []
 }
 
+/** 파일 안에서 이름마다 쓰인 횟수. 선언은 세지 않는다 */
+function usesIn(sf) {
+  const uses = new Map()
+  const visit = (n) => {
+    if (ts.isIdentifier(n)) uses.set(n.text, (uses.get(n.text) ?? -1) + 1)
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return uses
+}
+
 /** 요소에 바로 적지 않고 넘긴 스타일. 그런 자리가 아니면 빈 값 */
 function passedOf(node) {
   if (ts.isPropertyAssignment(node))
@@ -141,7 +153,7 @@ function passedOf(node) {
 }
 
 /** 받은 className에서 p 표시를 꺼내는 코드. 여럿이면 뒤의 것이 이긴다 */
-const PASSED = String.raw`decodeURIComponent(/.*\bds=(\S+?%7Cp%7C\S*)/.exec(className)?.[1] ?? "")`
+const PASSED = String.raw`decodeURIComponent(/.*\bds=(\S+?%7Cp\d*%7C\S*)/.exec(className)?.[1] ?? "")`
 
 /** 받은 className을 뒤에 붙이고 props를 펼치는 요소의 컴포넌트 이름. 그런 요소가 아니면 null */
 function componentOf(node, attr) {
@@ -172,6 +184,11 @@ export function annotate(source, path) {
   )
   const constants = classConstants(sf)
   const styles = styleConstants(sf)
+  const uses = usesIn(sf)
+  const kindOf = (kind, { parent }) => {
+    const n = ts.isVariableDeclaration(parent) && uses.get(parent.name.text)
+    return n > 1 ? `${kind}${n}` : kind
+  }
   /** @type {Array<{ at: number, text: string }>} */
   const inserts = []
   /** 같은 상수를 여러 요소가 쓰기도 한다 */
@@ -180,7 +197,7 @@ export function annotate(source, path) {
     const passed = passedOf(node)
     if (passed)
       for (const extra of stringsOf(passed, { constants, styles }, "p"))
-        extras.set(extra.literal, extra.name)
+        extras.set(extra.literal, kindOf(extra.name, extra.literal))
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const attr = node.attributes.properties.find(
         (a) => ts.isJsxAttribute(a) && a.name.getText() === "className"
@@ -188,7 +205,10 @@ export function annotate(source, path) {
       const target = attr && editable(attr.initializer, constants)
       if (target) {
         const isHost = /^[a-z]/.test(node.tagName.getText())
-        const kind = target.mixed ? "c" : isHost ? "s" : "p"
+        const kind = kindOf(
+          target.mixed ? "c" : isHost ? "s" : "p",
+          target.literal
+        )
         const id = `${path}:${target.literal.getStart()}`
         const mark = JSON.stringify(`${id}|${kind}|${target.literal.text}`)
         const name = target.mixed && componentOf(node, attr)

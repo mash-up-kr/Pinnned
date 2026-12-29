@@ -137,6 +137,16 @@ it("토큰을 실제 값으로 푼다", () => {
   expect(JSON.stringify([tokens.texts, tokens.colors])).not.toContain("var(")
 })
 
+it("표시에서 종류와 쓰는 자리의 수를 읽는다", () => {
+  expect(parseTarget("a.tsx:10|p2|p-4")).toEqual({
+    id: "a.tsx:10",
+    kind: "p",
+    uses: 2,
+    cls: "p-4",
+  })
+  expect(parseTarget("a.tsx:10|p|p-4").uses).toBe(1)
+})
+
 it("같은 스타일을 쓰는 요소를 한꺼번에 고른다", () => {
   const target = parseTarget("a.tsx:10|s|p-4 mt-[5px]")
   document.body.innerHTML = ""

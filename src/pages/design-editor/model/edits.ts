@@ -118,6 +118,8 @@ export interface Target {
   /** v는 종류나 상태에 따라 붙는 문자열. 나머지는 요소마다 하나씩 있는 바탕이다 */
   kind: "s" | "c" | "p" | "v"
   cls: string
+  /** 이 문자열을 코드에서 쓰는 자리의 수. 지금 화면에 없는 자리도 센다 */
+  uses?: number
   /** v의 종류(size=sm). 상태에 따라 붙으면 ?, 늘 붙으면 빈 값 */
   name?: string
 }
@@ -138,8 +140,13 @@ export interface Edit {
 }
 
 export function parseTarget(mark: string): Target {
-  const [id, kind, ...cls] = mark.split("|")
-  return { id, kind: kind as Target["kind"], cls: cls.join("|") }
+  const [id, kind = "", ...cls] = mark.split("|")
+  return {
+    id,
+    kind: kind.charAt(0) as Target["kind"],
+    uses: Number(kind.slice(1)) || 1,
+    cls: cls.join("|"),
+  }
 }
 
 /** 이 스타일이 적힌 파일 */

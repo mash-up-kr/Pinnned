@@ -26,7 +26,7 @@ const A = ({ on }) => (
     <Card<string> className="w-full" />
   </div>
 )`).sort()
-    ).toEqual(["c:px-1", "p:w-full", "s:gap-2", "s:p-4", "s:p-4"])
+    ).toEqual(["c:px-1", "p:w-full", "s2:p-4", "s2:p-4", "s:gap-2"])
   })
 
   it("부품에 넘겨도 뒤에 더 붙는 스타일은 c로 표시한다", () => {
@@ -153,6 +153,17 @@ const A = () => <Field inputClassName="rounded-xl" label="p-5" />`)
     ).toEqual(["p:p-4", "p:rounded-xl"])
   })
 
+  it("상수를 여러 자리에서 쓰면 종류 뒤에 그 수를 적는다", () => {
+    const code = `// cardCls와 rowCls
+const cardCls = "p-4"
+const rowCls = "p-5"
+const open = () => openModal({ className: cardCls })
+const close = () => openModal({ className: cardCls })
+const A = () => <p className={rowCls} />`
+    expect(variants(code)).toEqual(["p2:p-4"])
+    expect(marks(code)).toEqual(["s:p-5"])
+  })
+
   it("넘겨받은 부품은 그 스타일을 쓰는 쪽의 표시로 내보인다", () => {
     const [, passed] = /inputClassName="(.*?)"/.exec(
       annotate(
@@ -169,6 +180,7 @@ const A = () => <Field inputClassName="rounded-xl" label="p-5" />`)
     const markFor = (className) =>
       new Function("className", `return ${mark}`)(className)
     expect(markFor(passed)).toMatch(/^a\.tsx:\d+\|p\|p-3 text-h6$/)
+    expect(markFor("ds=a.tsx%3A1%7Cp12%7Cp-3 p-3")).toBe("a.tsx:1|p12|p-3")
     expect(markFor(`ds=c.tsx%3A1%7C%3F%7Cp-9 p-9 ${passed}`)).toMatch(/^a/)
     for (const className of [undefined, "p-3", "ds=c.tsx%3A1%7C%3F%7Cp-9 p-9"])
       expect(markFor(className)).toMatch(/^b\.tsx:\d+\|c\|p-1$/)
