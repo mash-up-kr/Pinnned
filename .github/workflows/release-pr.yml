@@ -1,7 +1,8 @@
 name: Release PR (dev → main)
 
-# 운영 반영 PR을 연다. 병합은 사람이 한다 (main 병합 = 웹·앱 즉시 반영).
-# 정기: 매주 월요일 10:00 KST · 수동: Actions 탭 → Run workflow
+# 운영 반영 PR을 열고, 자동 검토와 CI를 통과하면 병합한다 (main 병합 = 웹·앱 즉시 반영).
+# 로그인·업로드·데이터 저장 파일이 바뀌었으면 병합하지 않고 사람에게 남긴다. 이번 반영을 미루려면 PR에 hold 라벨을 붙인다.
+# 정기: 매주 월요일 10:00 KST · 수동: Actions 탭 → Run workflow (이미 열린 PR도 다시 검토한다)
 on:
   schedule:
     - cron: "0 1 * * 1"
@@ -9,10 +10,16 @@ on:
 
 permissions:
   contents: read
+  id-token: write
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
 
 jobs:
-  open:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -20,12 +27,38 @@ jobs:
           fetch-depth: 0
 
       - name: Open release PR
+        id: pr
         env:
-          # 기본 GITHUB_TOKEN으로 만든 PR은 CI를 트리거하지 않는다 — PAT 사용
+          # 기본 GITHUB_TOKEN으로 만든 PR은 CI를, 병합은 운영 배포를 트리거하지 않는다 — PAT 사용
           GH_TOKEN: ${{ secrets.TRIAGE_GH_TOKEN }}
         run: |
-          if [ -n "$(gh pr list --base main --head dev --state open --json number --jq '.[0].number')" ]; then
+          set -euo pipefail
+          git checkout --detach origin/dev
+          gh label create hold --color B60205 --description "운영 자동 반영 보류" --force
+
+          # 틀렸을 때 되돌리기 어려운 영역(로그인·업로드·데이터 저장)이 바뀌면 자동으로 병합하지 않는다
+          risky=$(git diff --name-only origin/main...origin/dev -- \
+            'src/shared/api/token-*' src/shared/api/auth-fetch.ts src/shared/api/client.ts src/shared/api/image-upload.ts \
+            src/features/auth src/pages/login-callback 'src/entities/*/api/*' 'src/features/*/api/*' \
+            ':!*.test.*' ':!*.mock.ts' ':!*.ut.ts' \
+            ':!src/entities/region/api/region-names.ts' ':!src/entities/feedback/api' ':!src/features/recap/api' \
+            | sed 's/.*/  - `&`/')
+          printf '%s' "$risky" > "$RUNNER_TEMP/risky.md"
+
+          # 검토할 PR을 다음 단계로 넘긴다
+          hand_over() {
+            echo "number=$1" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          }
+
+          pr=$(gh pr list --base main --head dev --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
             echo "열린 릴리스 PR이 이미 있다 — dev 커밋은 그 PR에 자동으로 쌓인다"
+            if [ "$(gh pr view "$pr" --json labels --jq 'any(.labels[]; .name == "hold")')" = "true" ]; then
+              echo "::notice::hold 라벨이 있어 검토·병합을 건너뛴다"
+              exit 0
+            fi
+            hand_over "$pr"
             exit 0
           fi
 
@@ -34,12 +67,6 @@ jobs:
             echo "main에 반영할 변경이 없다"
             exit 0
           fi
-
-          # 틀렸을 때 되돌리기 어려운 영역(로그인·업로드·데이터 저장)을 바꾼 파일은 따로 보여 준다
-          risky=$(git diff --name-only origin/main...origin/dev -- \
-            'src/shared/api/token-*' src/shared/api/auth-fetch.ts src/shared/api/client.ts src/shared/api/image-upload.ts \
-            src/features/auth src/pages/login-callback 'src/entities/*/api/*' 'src/features/*/api/*' \
-            ':!*.test.*' | sed 's/.*/  - `&`/')
 
           today=$(TZ=Asia/Seoul date +%F)
           {
@@ -59,10 +86,10 @@ jobs:
             echo "## 💬 추가 설명"
             echo
             if [ -n "$risky" ]; then
-              echo "- **주의해서 볼 파일** (로그인·업로드·데이터 저장 관련):"
+              echo "- **주의해서 볼 파일** (로그인·업로드·데이터 저장 관련, 자동 병합하지 않으니 직접 확인 후 병합):"
               echo "$risky"
             fi
-            echo "- 병합 즉시 www.pinnned.co.kr와 앱(WebView)에 반영된다. dev.pinnned.co.kr에서 확인 후 병합"
+            echo '- 병합 즉시 www.pinnned.co.kr와 앱(WebView)에 반영된다. 주의해서 볼 파일이 없으면 자동 검토와 CI 통과 후 자동으로 병합된다. 미루려면 `hold` 라벨을 붙인다'
             echo
             echo "<br/>"
             echo
@@ -71,7 +98,76 @@ jobs:
             echo "N/A"
           } > body.md
 
-          gh pr create --base main --head dev \
+          url=$(gh pr create --base main --head dev \
             --title "release: $today 운영 반영" \
             --body-file body.md \
-            --reviewer 2YH02 --assignee inhachoi
+            --reviewer 2YH02 --assignee inhachoi)
+          hand_over "${url##*/}"
+
+      # 검토가 실패하면 결과가 비어 다음 단계가 거부로 처리한다
+      # 스키마의 항목별 근거 칸을 지우지 말 것 (이유는 weekly-triage.yml의 같은 단계)
+      - name: Review release PR
+        id: review
+        if: steps.pr.outputs.number != ''
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.TRIAGE_GH_TOKEN }}
+          prompt: |
+            .github/weekly-triage/REVIEW.md 를 읽고 그 절차와 판정 기준대로 검토한다. 단, 이번 대상은 트리아지 PR이 아니라 운영 반영 PR(dev → main)이다.
+            - 비교 기준은 origin/dev가 아니라 origin/main이다: `git log origin/main..HEAD`, `git diff origin/main...HEAD`. 현재 체크아웃이 PR의 최신 커밋이다.
+            - 승인하면 사람 확인 없이 운영(www·앱)에 바로 반영된다.
+            - 새 기능과 의도한 화면·문구 변경은 거부 사유가 아니다. 그 변경이 기존 기능을 깨뜨릴 때만 거부한다.
+          claude_args: |
+            --model sonnet
+            --max-turns 80
+            --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Glob,Grep"
+            --json-schema '{"type":"object","properties":{"waits":{"type":"string"},"dataLoss":{"type":"string"},"normalPath":{"type":"string"},"environments":{"type":"string"},"maskedErrors":{"type":"string"},"blockers":{"type":"array","items":{"type":"string"}},"approved":{"type":"boolean"}},"required":["waits","dataLoss","normalPath","environments","maskedErrors","blockers","approved"]}'
+
+      # 하나라도 걸리면 이유를 댓글로 남기고 PR을 열어 둔다. 실패로 끝내야 GitHub가 메일로 알려 준다.
+      - name: Merge release PR after review and CI
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ secrets.TRIAGE_GH_TOKEN }}
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ steps.pr.outputs.sha }}
+          VERDICT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          reasons="$RUNNER_TEMP/reasons.md"
+          : > "$reasons"
+
+          if ! jq -e '.approved == true' <<<"${VERDICT:-null}" > /dev/null; then
+            jq -r '(.blockers // []) | if length == 0 then "- 자동 검토 결과를 받지 못함 (실행 로그 확인)" else .[] | "- " + . end' <<<"${VERDICT:-null}" >> "$reasons"
+          fi
+          if [ -s "$RUNNER_TEMP/risky.md" ]; then
+            {
+              echo "- 로그인·업로드·데이터 저장 파일이 바뀌어 직접 확인이 필요함:"
+              cat "$RUNNER_TEMP/risky.md"
+              echo
+            } >> "$reasons"
+          fi
+          if ! gh pr checks "$PR" --watch --fail-fast --interval 30; then
+            echo "- CI가 통과하지 못함" >> "$reasons"
+          fi
+
+          if [ ! -s "$reasons" ]; then
+            # 검토하는 동안 붙은 hold도 지킨다
+            if [ "$(gh pr view "$PR" --json labels --jq 'any(.labels[]; .name == "hold")')" = "true" ]; then
+              echo "::notice::hold 라벨이 있어 병합하지 않는다"
+              exit 0
+            fi
+            # 검토한 커밋만 병합한다. head가 dev라 --delete-branch를 붙이면 안 된다
+            if gh pr merge "$PR" --merge --match-head-commit "$SHA"; then exit 0; fi
+            echo "- 병합 실패: 검토하는 동안 dev에 새 커밋이 들어왔거나 main과 충돌함 (Actions에서 Release PR을 다시 실행)" >> "$reasons"
+          fi
+
+          {
+            echo "## 자동 병합 보류"
+            echo
+            cat "$reasons"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"
+          echo "::error::릴리스 PR #$PR 을 자동 병합하지 않았다 — 이유는 PR 댓글"
+          exit 1
