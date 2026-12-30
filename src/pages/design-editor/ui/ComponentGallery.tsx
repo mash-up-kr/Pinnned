@@ -7,7 +7,6 @@ import {
   loadStories,
   shownIn,
 } from "../model/stories"
-import { cn } from "@/shared/lib/utils"
 
 /** 토스트는 3초 뒤 사라져 고를 틈이 없다. 이 창에서만 오래 남긴다 */
 function keepToasts() {
@@ -23,7 +22,6 @@ function keepToasts() {
 /** 편집기의 가운데 창에 뜨는, 공통 컴포넌트 하나의 스토리만 그리는 화면 */
 export function ComponentGallery() {
   const [shown] = React.useState(() => shownIn(location.href))
-  const [isFull, setFull] = React.useState(false)
   const [stories, setStories] = React.useState<
     ReturnType<typeof composeStories>
   >([])
@@ -36,7 +34,6 @@ export function ComponentGallery() {
     void loadStories(shown.component).then((module) => {
       const all = composeStories(module)
       const one = all.find(({ name }) => name === shown.story) ?? all[0]
-      setFull(module.default.parameters?.layout === "fullscreen")
       setStories(opens ? [one] : all)
     })
   }, [shown, opens])
@@ -57,14 +54,18 @@ export function ComponentGallery() {
   return (
     <main
       ref={rootRef}
-      className="flex min-h-dvh flex-col gap-8 bg-bg-neutral-weak py-6"
+      className="flex min-h-dvh flex-wrap content-start gap-x-4 gap-y-8 bg-bg-neutral-weak p-4"
     >
       {stories.map(({ name, Story }) => (
-        <section key={name} className="flex flex-col gap-3">
-          <h2 className="px-4 text-[11px] leading-4 text-fg-neutral-solid">
+        // 앱에서처럼 휴대폰 너비까지만 늘린다. 예시 자체가 더 넓으면 옆과 겹치지 않게 그만큼 준다
+        <section
+          key={name}
+          className="flex max-w-[min(100%,375px)] flex-[1_1_320px] flex-col gap-3 min-[420px]:min-w-min"
+        >
+          <h2 className="border-b border-stroke-neutral-weak pb-2 text-[13px] leading-5 font-semibold text-fg-neutral-bold">
             {labelOf(name)}
           </h2>
-          <div className={cn("flex flex-col items-center", !isFull && "px-4")}>
+          <div className="flex flex-col items-center">
             <Story />
           </div>
         </section>

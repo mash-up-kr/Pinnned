@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { Still } from "./Comparison"
+import type { FRAME } from "../model/frame"
 import type { Snapshot } from "./Comparison"
 
 /** 스냅샷에서 빠지는 것(takeSnapshot)을 빼고 세어야 양쪽의 순서가 같다 */
@@ -15,10 +16,12 @@ const elementsOf = (doc: Document) => [
 export function BeforeFrame({
   snapshot,
   scale,
+  size,
   live,
 }: {
   snapshot: Snapshot
   scale: number
+  size: typeof FRAME
   live: React.RefObject<HTMLIFrameElement | null>
 }) {
   const [win, setWin] = React.useState<Window | null>(null)
@@ -50,6 +53,7 @@ export function BeforeFrame({
       snapshot={snapshot}
       title="고치기 전 화면"
       scale={scale}
+      size={size}
       onLoad={setWin}
     />
   )

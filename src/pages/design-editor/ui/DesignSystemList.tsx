@@ -29,7 +29,9 @@ function Row({
         aria-current={isOn || undefined}
         className={cn(
           "block h-7 w-full truncate rounded-[5px] px-2 text-left",
-          isOn ? "bg-[#0d99ff]/15 font-semibold" : "hover:bg-bg-neutral-solid",
+          isOn
+            ? "bg-[#0d99ff]/15 font-semibold"
+            : "text-fg-neutral-solid hover:bg-bg-neutral-solid",
           className
         )}
         onClick={onClick}
@@ -37,6 +39,15 @@ function Row({
         {children}
       </button>
     </li>
+  )
+}
+
+/** 묶음의 제목. 목록을 내려도 어느 묶음인지 보이게 위에 붙어 있다 */
+function Heading({ children }: { children: string }) {
+  return (
+    <h2 className="sticky top-0 bg-bg-neutral-weak px-4 pt-4 pb-2 text-[13px] leading-5 font-bold">
+      {children}
+    </h2>
   )
 }
 
@@ -65,12 +76,10 @@ export function DesignSystemList({
   return (
     <nav
       aria-label="Design system"
-      className="w-44 shrink-0 overflow-y-auto border-r border-stroke-neutral-weak bg-bg-neutral-weak p-2"
+      className="w-44 shrink-0 overflow-y-auto border-r border-stroke-neutral-weak bg-bg-neutral-weak"
     >
-      <h2 className="flex h-7 items-center px-2 font-semibold text-fg-neutral-solid">
-        Foundations
-      </h2>
-      <ul>
+      <Heading>Foundations</Heading>
+      <ul className="border-b border-stroke-neutral-weak px-2 pb-3">
         {FOUNDATIONS.map((name) => (
           <Row
             key={name}
@@ -81,10 +90,8 @@ export function DesignSystemList({
           </Row>
         ))}
       </ul>
-      <h2 className="mt-3 flex h-7 items-center px-2 font-semibold text-fg-neutral-solid">
-        Components
-      </h2>
-      <ul>
+      <Heading>Components</Heading>
+      <ul className="px-2 pb-3">
         {COMPONENTS.map((name) => (
           <React.Fragment key={name}>
             <Row

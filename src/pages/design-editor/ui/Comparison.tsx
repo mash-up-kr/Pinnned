@@ -173,18 +173,20 @@ export function Still({
   css = "",
   title,
   scale,
+  size = FRAME,
   onLoad,
 }: {
   snapshot: Snapshot
   css?: string
   title: string
   scale: number
+  size?: typeof FRAME
   onLoad?: (win: Window) => void
 }) {
   return (
     <div
       className="overflow-hidden"
-      style={{ width: FRAME.width * scale, height: FRAME.height * scale }}
+      style={{ width: size.width * scale, height: size.height * scale }}
     >
       <iframe
         title={title}
@@ -193,7 +195,7 @@ export function Still({
         sandbox="allow-same-origin"
         srcDoc={pageOf(snapshot, css)}
         className="pointer-events-none block max-w-none origin-top-left bg-bg-neutral-weak"
-        style={{ ...FRAME, transform: `scale(${scale})` }}
+        style={{ ...size, transform: `scale(${scale})` }}
         onLoad={(e) => {
           const win = e.currentTarget.contentWindow
           if (!win) return

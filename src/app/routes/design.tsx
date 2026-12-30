@@ -9,7 +9,19 @@ function DesignRoute() {
     if (import.meta.env.MODE !== "design") return
     void import("@/app/ui/DesignEditor").then((m) => setEditor(() => m.default))
   }, [])
-  return Editor && <Editor />
+  return (
+    <>
+      {/* 편집기는 창을 넓게 쓴다. 컴퓨터 너비에서 앱을 감싸는 휴대폰 틀을 걷어 내고 스크롤바를 보인다 */}
+      {import.meta.env.MODE === "design" && (
+        <style>{`
+html { scrollbar-width: thin !important }
+div:has(> [data-app-frame]), [data-app-frame], [data-app-screen] { display: contents !important }
+div:has(> [data-app-frame]) > aside, [data-app-screen] ~ .frame\\:flex { display: none !important }
+`}</style>
+      )}
+      {Editor && <Editor />}
+    </>
+  )
 }
 
 export const Route = createFileRoute("/design")({

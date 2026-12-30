@@ -35,6 +35,7 @@ import {
   isFoundation,
   screenOf,
   shownIn,
+  titleOf,
 } from "../model/stories"
 import { seedSampleData, seedSession } from "../model/sample"
 import { flowOf } from "../model/styles"
@@ -121,6 +122,8 @@ export function DesignEditorPage({ css }: { css: string }) {
   })
   /** Design system에서 보고 있는 것. 서비스 화면이면 null */
   const [shown, setShown] = React.useState(() => shownIn(startUrl))
+  /** 창에 실제로 열려 있는 것이 Design system인지. 새 화면이 열릴 때까지는 앞의 화면이 남아 있다 */
+  const [isSystemOpen, setSystemOpen] = React.useState(!!shown)
   const foundation =
     shown && isFoundation(shown.component) ? shown.component : undefined
   /** Design system과 Pages를 오갈 때 다시 열 화면 */
@@ -191,25 +194,33 @@ export function DesignEditorPage({ css }: { css: string }) {
   const frameRef = React.useRef<HTMLIFrameElement>(null)
   const mainRef = React.useRef<HTMLElement>(null)
   const [zoom, setZoom] = React.useState<(typeof ZOOMS)[number]>("fit")
-  const [fit, setFit] = React.useState(1)
+  /** 화면 하나를 놓을 수 있는 자리 */
+  const [room, setRoom] = React.useState(FRAME)
+  const fit = Math.max(
+    0.3,
+    Math.min(
+      1,
+      room.width / FRAME.width,
+      // 디자인 시스템은 높이가 정해져 있지 않다
+      shown ? 1 : room.height / FRAME.height
+    )
+  )
   const scale = zoom === "fit" ? fit : zoom
+  const size = shown
+    ? {
+        width: Math.max(FRAME.width, Math.floor(room.width / scale)),
+        height: Math.floor(room.height / scale),
+      }
+    : FRAME
   React.useEffect(() => {
     const main = mainRef.current
     if (!main) return
     const observer = new ResizeObserver(([{ contentRect }]) =>
-      setFit(
-        Math.max(
-          0.3,
-          Math.min(
-            1,
-            isSplit
-              ? (contentRect.width - GAP) / 2 / FRAME.width
-              : contentRect.width / FRAME.width,
-            // 화면 위에 크기와 배율을 적는 줄
-            (contentRect.height - 28) / FRAME.height
-          )
-        )
-      )
+      setRoom({
+        width: isSplit ? (contentRect.width - GAP) / 2 : contentRect.width,
+        // 화면 위에 이름과 배율을 적는 줄
+        height: contentRect.height - 28,
+      })
     )
     observer.observe(main)
     return () => observer.disconnect()
@@ -256,7 +267,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     const preview = new win.CSSStyleSheet()
     editor.replaceSync(EDITOR_CSS)
     win.document.adoptedStyleSheets = [editor, preview]
-    setShown(shownIn(win.location.href))
+    const opened = shownIn(win.location.href)
+    setShown(opened)
+    setSystemOpen(!!opened)
     setSelected(null)
     setSheets({ editor, preview })
   }
@@ -297,6 +310,13 @@ export function DesignEditorPage({ css }: { css: string }) {
     window.addEventListener("storage", sync)
     return () => window.removeEventListener("storage", sync)
   }, [css, base])
+
+  // 폭이 달라지면 자리가 바뀐다. 고치던 것이 화면 밖으로 나가지 않게 한다
+  React.useEffect(() => {
+    frameRef.current?.contentDocument
+      ?.querySelector(`[${SELECTED}]`)
+      ?.scrollIntoView({ block: "nearest" })
+  }, [size.width])
 
   // 화면을 옮기거나 창이 닫혀 사라진 레이어는 선택을 푼다
   React.useEffect(() => {
@@ -471,7 +491,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     frameRef.current?.contentDocument
       ?.querySelector(token)
       ?.scrollIntoView({ block: "nearest" })
-  }, [sheets, openToken])
+  }, [sheets, openToken, size.width])
 
   // 메뉴나 창 안의 레이어를 나중에 다시 찾을 수 있게, 무엇을 눌러 열었는지 기억한다
   React.useEffect(() => {
@@ -711,7 +731,7 @@ export function DesignEditorPage({ css }: { css: string }) {
             {(
               [
                 [true, "Design system", "색·글자 스타일·공통 컴포넌트 고치기"],
-                [false, "Pages", "서비스 화면에서 고치기"],
+                [false, "Service", "서비스 화면에서 고치기"],
               ] as const
             ).map(([value, name, title]) => (
               <button
@@ -876,7 +896,12 @@ export function DesignEditorPage({ css }: { css: string }) {
           {isSplit && (
             <div>
               <p className="flex h-7 items-center font-semibold">Before</p>
-              <BeforeFrame snapshot={still} scale={scale} live={frameRef} />
+              <BeforeFrame
+                snapshot={still}
+                scale={scale}
+                size={size}
+                live={frameRef}
+              />
             </div>
           )}
           <div>
@@ -887,7 +912,9 @@ export function DesignEditorPage({ css }: { css: string }) {
                 </span>
               ) : (
                 <span>
-                  {FRAME.width} × {FRAME.height}
+                  {shown
+                    ? titleOf(shown.component)
+                    : `${FRAME.width} × ${FRAME.height}`}
                 </span>
               )}
               <select
@@ -910,18 +937,21 @@ export function DesignEditorPage({ css }: { css: string }) {
               </select>
             </div>
             <div
-              className="overflow-hidden"
+              className="overflow-hidden bg-bg-neutral-weak"
               style={{
-                width: FRAME.width * scale,
-                height: FRAME.height * scale,
+                width: size.width * scale,
+                height: size.height * scale,
               }}
             >
               <iframe
                 ref={frameRef}
                 src={startUrl}
                 title="고칠 화면"
-                style={{ ...FRAME, transform: `scale(${scale})` }}
-                className="block max-w-none origin-top-left bg-bg-neutral-weak"
+                style={{ ...size, transform: `scale(${scale})` }}
+                className={cn(
+                  "block max-w-none origin-top-left bg-bg-neutral-weak",
+                  isSystemOpen !== !!shown && "invisible"
+                )}
                 onLoad={handleLoad}
               />
             </div>

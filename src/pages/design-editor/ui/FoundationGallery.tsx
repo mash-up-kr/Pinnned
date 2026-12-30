@@ -43,10 +43,10 @@ export function FoundationGallery({
 function Colors({ tokens }: { tokens: DesignTokens }) {
   return groupColors(tokens.colors).map(([title, colors]) => (
     <section key={title} className="flex flex-col gap-3">
-      <h2 className="text-[13px] leading-5 font-semibold capitalize">
+      <h2 className="border-b border-stroke-neutral-weak pb-2 text-[13px] leading-5 font-semibold capitalize">
         {GROUP_NAMES[title] ?? title}
       </h2>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2">
         {colors.map(({ name, value }) => (
           <div
             key={name}
