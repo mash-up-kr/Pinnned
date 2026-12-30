@@ -12,6 +12,7 @@ import {
   newVars,
   parseTokens,
   tokenChanges,
+  tokensOnly,
   usageOf,
   withoutMissing,
 } from "./tokens"
@@ -275,5 +276,25 @@ describe("groupColors", () => {
       ["neutral", ["neutral-0"]],
       ["red", ["red-500", "red-700"]],
     ])
+  })
+})
+
+describe("tokensOnly", () => {
+  it("그 토큰의 변경과, 가리킬 수 있는 새 토큰만 남긴다", () => {
+    const vars = {
+      "text-h6": "26px",
+      "text-h6--line-height": "30px",
+      "color-blue-500": "#ff0000",
+      "color-mint-500": "#00ff00",
+    }
+    expect(tokensOnly("text-h6", css, vars, base).vars).toEqual({
+      "text-h6": "26px",
+      "text-h6--line-height": "30px",
+      "color-mint-500": "#00ff00",
+    })
+    // 레이어를 고친 것이면 있던 토큰은 모두 원래 값이다
+    const layer = tokensOnly("app/a.tsx:1", css, vars, base)
+    expect(layer.vars).toEqual({ "color-mint-500": "#00ff00" })
+    expect(layer.all["color-blue-500"]).toBe(base.all["color-blue-500"])
   })
 })

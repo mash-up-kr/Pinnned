@@ -258,6 +258,22 @@ export function tokenChanges(
   })
 }
 
+/** 변경 하나만 적용한 토큰. 새로 만든 것은 그 변경이 가리킬 수 있어 남긴다 */
+export const tokensOnly = (
+  id: string,
+  css: string,
+  vars: Vars,
+  base: DesignTokens
+): DesignTokens =>
+  parseTokens(
+    css,
+    Object.fromEntries(
+      Object.entries(vars).filter(
+        ([name]) => idOf(name) === id || !(name in base.all)
+      )
+    )
+  )
+
 /** 화면에서 이 토큰을 쓰는 요소를 찾는 선택자. 이 토큰을 가리키는 토큰을 쓰는 것도 찾는다 */
 export function usageOf(id: string, { all }: DesignTokens): string {
   if (id.startsWith("text-")) return `[class~="${id}"]`

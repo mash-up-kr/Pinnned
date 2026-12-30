@@ -42,6 +42,19 @@ export interface Snapshot {
 
 export function takeSnapshot(doc: Document): Snapshot {
   const root = doc.documentElement.cloneNode(true) as HTMLElement
+  // 영상은 스크립트 없이 재생되지 않는다. 지금 장면을 그림으로 남긴다
+  const videos = root.querySelectorAll("video")
+  doc.querySelectorAll("video").forEach((video, i) => {
+    if (video.readyState < 2) return
+    const canvas = document.createElement("canvas")
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    canvas.getContext("2d")?.drawImage(video, 0, 0)
+    const img = document.createElement("img")
+    img.className = videos[i].className
+    img.src = canvas.toDataURL("image/jpeg", 0.8)
+    videos[i].replaceWith(img)
+  })
   for (const el of root.querySelectorAll(
     `script,iframe,link[rel*=preload],[data-testid="tanstack_devtools"]`
   ))
@@ -55,7 +68,7 @@ const pageOf = (snapshot: Snapshot, css: string) =>
   snapshot.html.replace(
     "</head>",
     () =>
-      `<style>*{animation:none !important}html{scrollbar-width:none}${css}</style></head>`
+      `<style>*,::before,::after{animation-delay:0s !important;animation-duration:0s !important;animation-iteration-count:1 !important}html{scrollbar-width:none}${css}</style></head>`
   )
 
 /** 한 화면에서 고친 것들은 한 장으로 묶는다. 떠 둔 화면이 없으면 missing */
@@ -154,44 +167,76 @@ export async function checkLayout(
   ]
 }
 
-function Shot({
+/** 떠 둔 화면 한 장. 눌리지 않는다 */
+export function Still({
+  snapshot,
+  css = "",
+  title,
+  scale,
+  onLoad,
+}: {
+  snapshot: Snapshot
+  css?: string
+  title: string
+  scale: number
+  onLoad?: (win: Window) => void
+}) {
+  return (
+    <div
+      className="overflow-hidden"
+      style={{ width: FRAME.width * scale, height: FRAME.height * scale }}
+    >
+      <iframe
+        title={title}
+        tabIndex={-1}
+        // 같은 출처 권한만 준다. 스크립트는 돌지 않는다
+        sandbox="allow-same-origin"
+        srcDoc={pageOf(snapshot, css)}
+        className="pointer-events-none block max-w-none origin-top-left bg-bg-neutral-weak"
+        style={{ ...FRAME, transform: `scale(${scale})` }}
+        onLoad={(e) => {
+          const win = e.currentTarget.contentWindow
+          if (!win) return
+          // 여러 장이 같은 그림을 한꺼번에 부르면 브라우저가 일부를 취소한다
+          for (const img of win.document.images)
+            if (img.complete && img.naturalWidth === 0)
+              img.setAttribute("src", img.src)
+          onLoad?.(win)
+        }}
+      />
+    </div>
+  )
+}
+
+export function Shot({
   snapshot,
   selector,
   css,
   title,
+  scale = SCALE,
 }: {
   snapshot: Snapshot
   selector: string
   css: string
   title: string
+  scale?: number
 }) {
   return (
     <figure className="flex flex-col gap-1.5">
       <figcaption className="text-fg-neutral-solid">{title}</figcaption>
-      <div
-        className="overflow-hidden border border-stroke-neutral-weak"
-        style={{ width: FRAME.width * SCALE, height: FRAME.height * SCALE }}
-      >
-        <iframe
+      <div className="w-fit border border-stroke-neutral-weak">
+        <Still
+          snapshot={snapshot}
+          css={css}
           title={title}
-          tabIndex={-1}
-          // 같은 출처 권한만 준다. 스크립트는 돌지 않는다
-          sandbox="allow-same-origin"
-          srcDoc={pageOf(snapshot, css)}
-          className="pointer-events-none origin-top-left"
-          style={{
-            width: FRAME.width,
-            height: FRAME.height,
-            transform: `scale(${SCALE})`,
-          }}
-          onLoad={(e) => {
-            const win = e.currentTarget.contentWindow
-            const rect = win?.document
+          scale={scale}
+          onLoad={(win) => {
+            const rect = win.document
               .querySelector(selector)
               ?.getBoundingClientRect()
             // scrollIntoView는 바깥 창까지 움직인다
             if (rect && rect.bottom > FRAME.height)
-              win?.scrollTo(0, rect.top - FRAME.height / 2)
+              win.scrollTo(0, rect.top - FRAME.height / 2)
           }}
         />
       </div>

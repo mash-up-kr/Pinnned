@@ -36,8 +36,11 @@ import {
   screenOf,
   shownIn,
 } from "../model/stories"
+import { seedSampleData, seedSession } from "../model/sample"
 import { flowOf } from "../model/styles"
 import { subjectsOf, takeSnapshot } from "./Comparison"
+import { BeforeFrame } from "./BeforeFrame"
+import { ChangeReview } from "./ChangeReview"
 import { ChangeList } from "./ChangeList"
 import { DesignSystemList } from "./DesignSystemList"
 import { EditPanel } from "./EditPanel"
@@ -64,6 +67,10 @@ const PICKING = "data-ds-picking"
 const HOVER = "data-ds-hover"
 const SELECTED = "data-ds-selected"
 const SAME = "data-ds-same"
+/** 고르는 동안 붙였다 떼는 표시. 화면이 바뀐 것으로 치지 않는다 */
+const MARKS = / data-ds-(?:picking|hover|selected|same)=""/g
+/** Before와 After 사이 */
+const GAP = 24
 const HIDE_DEVTOOLS = `[data-testid="tanstack_devtools"]{display:none !important}`
 // 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다. Edit에서는 꺼진 버튼, 토스트, 스켈레톤, 지도 핀도 고를 수 있어야 한다
 const EDITOR_CSS = `${HIDE_DEVTOOLS}
@@ -73,40 +80,6 @@ html{scrollbar-width:none}
 [${HOVER}]{outline:1px solid #0d99ff !important;outline-offset:-1px}
 [${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
 [${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
-
-const me = { id: "user-1", nickname: "디자이너", profileImageUrl: null }
-
-/** 가짜 로그인. 랜딩은 로그인하지 않아야 열리고 나머지는 로그인해야 열린다 */
-function seedSession(path: string) {
-  const isAuthenticated = path !== "/"
-  localStorage.setItem(
-    "photato-session-mock",
-    JSON.stringify({
-      state: { currentUser: isAuthenticated ? me : null, isAuthenticated },
-      version: 0,
-    })
-  )
-}
-
-/** 앱 화면이 읽는 가짜 여행팟. 실제 계정이나 서버와 관련 없다. */
-function seedSampleData() {
-  // 팟이 하나라도 있으면 사진이 채워진 "우두머리" 팟이 함께 생긴다 (travel-pot의 pot.store)
-  const pot = {
-    id: "pot-1",
-    name: "제주 여행팟",
-    inviteCode: "260610",
-    members: [me],
-    joinedAt: "2026-06-01",
-  }
-  localStorage.setItem(
-    "photato-pots-mock",
-    JSON.stringify({
-      state: { pots: [pot], currentPotId: "pot-album-1" },
-      version: 0,
-    })
-  )
-  document.cookie = "pinnned_locale=ko; Path=/; SameSite=Lax"
-}
 
 function load<T>(key: string, empty: T): T {
   try {
@@ -158,7 +131,13 @@ export function DesignEditorPage({ css }: { css: string }) {
   const [isEditing, setPicking] = React.useState(false)
   /** 디자인 시스템 화면은 눌러 이동할 것이 없어 늘 고치는 상태다 */
   const picking = !!shown || isEditing
-  const [showBefore, setShowBefore] = React.useState(false)
+  /** 고친 화면 왼쪽에 고치기 전 화면을 나란히 둔다 */
+  const [wantsBefore, setWantsBefore] = React.useState(true)
+  /** 지금 화면의 고치기 전 모습 */
+  const [still, setStill] = React.useState<Snapshot | null>(null)
+  const [reviewing, setReviewing] = React.useState(false)
+  /** 바뀌는 화면 모아 보기에서 한 번 연 화면. 주소 → 고치기 전 모습 */
+  const screenShots = React.useRef(new Map<string, Snapshot | null>())
   const [history, setHistory] = React.useState(() =>
     startHistory(loadChanges(css, base))
   )
@@ -200,6 +179,11 @@ export function DesignEditorPage({ css }: { css: string }) {
     () => subjectsOf(edits, tokens, base),
     [edits, tokens, base]
   )
+  const isSplit =
+    wantsBefore &&
+    picking &&
+    !!still &&
+    subjects.some(({ selector }) => still.root.querySelector(selector))
   const [selected, setSelected] = React.useState<Element | null>(null)
   /** 고를 표시. 공통 컴포넌트는 쓰는 곳(OWN)과 원본(MAIN)을 오갈 수 있다 */
   const [mark, setMark] = React.useState(OWN)
@@ -218,7 +202,9 @@ export function DesignEditorPage({ css }: { css: string }) {
           0.3,
           Math.min(
             1,
-            contentRect.width / FRAME.width,
+            isSplit
+              ? (contentRect.width - GAP) / 2 / FRAME.width
+              : contentRect.width / FRAME.width,
             // 화면 위에 크기와 배율을 적는 줄
             (contentRect.height - 28) / FRAME.height
           )
@@ -227,7 +213,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     )
     observer.observe(main)
     return () => observer.disconnect()
-  }, [])
+  }, [isSplit])
 
   React.useEffect(() => {
     const save = () => {
@@ -285,7 +271,6 @@ export function DesignEditorPage({ css }: { css: string }) {
       drawn = next
     }
     draw()
-    sheets.preview.disabled = showBefore
     // 뒤에 붙어 이기는 스타일은 화면에 새로 나온 요소마다 다르다
     if (!edits.some((e) => /[cv]/.test(e.target.kind))) return
     const observer = new MutationObserver(draw)
@@ -295,7 +280,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       attributeFilter: ["class"],
     })
     return () => observer.disconnect()
-  }, [sheets, edits, tokens, showBefore])
+  }, [sheets, edits, tokens])
 
   React.useEffect(() => {
     // 다른 탭이 새 토큰을 모르는 채로 그것을 쓰는 변경부터 받지 않게 토큰을 먼저 적는다
@@ -335,7 +320,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     pressed.current = { screen: "", names: [] }
     setSheets(null)
     setSubmitting(false)
-    setShowBefore(false)
+    setReviewing(false)
     const win = frameRef.current?.contentWindow
     const next = shownIn(path)
     if (win && !!next !== !!shown)
@@ -366,6 +351,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     const el = doc && findLayer(doc, edit.target)
     if (!el && edit.screen) openScreen(edit.screen)
     setHidden(null)
+    setReviewing(false)
     setOpenToken(null)
     setPicking(true)
     wanted.current = edit.target
@@ -399,6 +385,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     const read = () => {
       timer = 0
       setLayers(readLayers(doc))
+      const now = takeSnapshot(doc)
+      now.html = now.html.replace(MARKS, "")
+      setStill((prev) => (prev?.html === now.html ? prev : now))
       showWanted(doc)
     }
     const readSoon = () => {
@@ -418,6 +407,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       doc.removeEventListener("animationend", readSoon)
       window.clearTimeout(timer)
       setLayers([])
+      setStill(null)
     }
   }, [sheets, picking, showWanted])
 
@@ -447,12 +437,13 @@ export function DesignEditorPage({ css }: { css: string }) {
         if (document.activeElement instanceof HTMLInputElement)
           document.activeElement.blur()
         setHistory(e.code === "KeyY" || e.shiftKey ? redo : undo)
-        setShowBefore(false)
         return
       }
       if ((e.target as Element).closest("input,select,textarea")) return
       const isPlain = !e.ctrlKey && !e.metaKey && !shown
-      if (e.key === "Escape") select(null)
+      if (e.key === "Escape" && reviewing) setReviewing(false)
+      else if (reviewing) return
+      else if (e.key === "Escape") select(null)
       else if (e.key === "Enter" && e.shiftKey) {
         const parent = selected?.parentElement?.closest("[data-ds]")
         if (!parent) return
@@ -468,7 +459,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       window.removeEventListener("keydown", onKey)
       win?.removeEventListener("keydown", onKey)
     }
-  }, [sheets, selected, select, shown])
+  }, [sheets, selected, select, shown, reviewing])
 
   // 오른쪽에 열어 둔 토큰을 가운데의 색·글자 목록에도 표시한다
   React.useEffect(() => {
@@ -640,7 +631,6 @@ export function DesignEditorPage({ css }: { css: string }) {
       doc?.querySelector(usageOf(id, tokens))
     )
       setSnapshots({ ...snapshots, [id]: takeSnapshot(doc) })
-    setShowBefore(false)
     setChanges(
       (prev) => ({ ...prev, vars: mergeVars(prev.vars, next, base) }),
       step === undefined ? undefined : `${names.join()} ${step}`
@@ -690,6 +680,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       onOpen: () => {
         select(null)
         setHidden(null)
+        setReviewing(false)
         setOpenToken(id)
       },
       changes: changes.map(({ vars: names, ...text }) => ({
@@ -843,7 +834,22 @@ export function DesignEditorPage({ css }: { css: string }) {
           </div>
           <ChangeList items={items} />
         </section>
-        <div className="border-t border-stroke-neutral-weak p-3">
+        <div className="flex flex-col gap-2 border-t border-stroke-neutral-weak p-3">
+          <button
+            type="button"
+            title="수정마다 바뀌는 화면을 Before·After로 나란히 보기"
+            aria-pressed={reviewing}
+            disabled={changeCount === 0}
+            className={cn(
+              "h-8 w-full rounded-lg border font-semibold disabled:opacity-40",
+              reviewing
+                ? "border-[#0d99ff] bg-[#0d99ff]/10 text-[#0d99ff]"
+                : "border-stroke-neutral-weak enabled:hover:bg-bg-neutral-solid"
+            )}
+            onClick={() => setReviewing(!reviewing)}
+          >
+            바뀌는 화면 모아 보기
+          </button>
           <button
             type="button"
             disabled={changeCount === 0}
@@ -866,42 +872,59 @@ export function DesignEditorPage({ css }: { css: string }) {
       )}
 
       <main ref={mainRef} className="flex min-w-0 flex-1 overflow-auto p-5">
-        <div className="m-auto shrink-0">
-          <div className="flex h-7 items-center justify-between text-fg-neutral-solid">
-            <span>
-              {FRAME.width} × {FRAME.height}
-            </span>
-            <select
-              aria-label="Zoom"
-              className="h-6 rounded-[5px] bg-transparent hover:bg-bg-neutral-weak"
-              value={zoom}
-              onChange={(e) =>
-                setZoom(
-                  ZOOMS.find((z) => String(z) === e.target.value) ?? "fit"
-                )
-              }
+        <div className="m-auto flex shrink-0" style={{ gap: GAP }}>
+          {isSplit && (
+            <div>
+              <p className="flex h-7 items-center font-semibold">Before</p>
+              <BeforeFrame snapshot={still} scale={scale} live={frameRef} />
+            </div>
+          )}
+          <div>
+            <div className="flex h-7 items-center justify-between text-fg-neutral-solid">
+              {isSplit ? (
+                <span className="font-semibold text-fg-neutral-bold">
+                  After
+                </span>
+              ) : (
+                <span>
+                  {FRAME.width} × {FRAME.height}
+                </span>
+              )}
+              <select
+                aria-label="Zoom"
+                className="h-6 rounded-[5px] bg-transparent hover:bg-bg-neutral-weak"
+                value={zoom}
+                onChange={(e) =>
+                  setZoom(
+                    ZOOMS.find((z) => String(z) === e.target.value) ?? "fit"
+                  )
+                }
+              >
+                {ZOOMS.map((z) => (
+                  <option key={z} value={z}>
+                    {z === "fit"
+                      ? `Fit · ${Math.round(fit * 100)}%`
+                      : `${z * 100}%`}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div
+              className="overflow-hidden"
+              style={{
+                width: FRAME.width * scale,
+                height: FRAME.height * scale,
+              }}
             >
-              {ZOOMS.map((z) => (
-                <option key={z} value={z}>
-                  {z === "fit"
-                    ? `Fit · ${Math.round(fit * 100)}%`
-                    : `${z * 100}%`}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div
-            className="overflow-hidden"
-            style={{ width: FRAME.width * scale, height: FRAME.height * scale }}
-          >
-            <iframe
-              ref={frameRef}
-              src={startUrl}
-              title="고칠 화면"
-              style={{ ...FRAME, transform: `scale(${scale})` }}
-              className="block max-w-none origin-top-left bg-bg-neutral-weak"
-              onLoad={handleLoad}
-            />
+              <iframe
+                ref={frameRef}
+                src={startUrl}
+                title="고칠 화면"
+                style={{ ...FRAME, transform: `scale(${scale})` }}
+                className="block max-w-none origin-top-left bg-bg-neutral-weak"
+                onLoad={handleLoad}
+              />
+            </div>
           </div>
         </div>
       </main>
@@ -909,25 +932,14 @@ export function DesignEditorPage({ css }: { css: string }) {
       <aside className="flex w-[272px] shrink-0 flex-col border-l border-stroke-neutral-weak bg-bg-neutral-weak">
         <div className="flex shrink-0 items-center justify-between border-b border-stroke-neutral-weak px-4 py-2">
           <h2 className="font-semibold">Design</h2>
-          <div className="flex w-32 rounded-[7px] bg-bg-neutral-solid p-0.5">
-            {([true, false] as const).map((value) => (
-              <button
-                key={String(value)}
-                type="button"
-                aria-pressed={showBefore === value}
-                disabled={changeCount === 0}
-                className={cn(
-                  segment,
-                  showBefore === value
-                    ? "bg-bg-neutral-weak font-semibold"
-                    : "text-fg-neutral-solid"
-                )}
-                onClick={() => setShowBefore(value)}
-              >
-                {value ? "Before" : "After"}
-              </button>
-            ))}
-          </div>
+          <label className="flex h-7 items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={wantsBefore}
+              onChange={(e) => setWantsBefore(e.target.checked)}
+            />
+            Before 나란히 보기
+          </label>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {selected && target ? (
@@ -963,7 +975,6 @@ export function DesignEditorPage({ css }: { css: string }) {
                 if (parent) select(parent)
               }}
               onChange={(next, original, step) => {
-                setShowBefore(false)
                 change(selected, target, next, original, step)
               }}
             />
@@ -994,6 +1005,19 @@ export function DesignEditorPage({ css }: { css: string }) {
           )}
         </div>
       </aside>
+      {reviewing && (
+        <ChangeReview
+          css={css}
+          subjects={subjects}
+          edits={edits}
+          tokens={tokens}
+          base={base}
+          snapshots={snapshots}
+          screenShots={screenShots.current}
+          onOpenScreen={openScreen}
+          onClose={() => setReviewing(false)}
+        />
+      )}
       {submitting && (
         <PrDialog
           subjects={subjects}
