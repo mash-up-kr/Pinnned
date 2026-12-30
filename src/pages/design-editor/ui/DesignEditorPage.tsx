@@ -56,11 +56,11 @@ const HOVER = "data-ds-hover"
 const SELECTED = "data-ds-selected"
 const SAME = "data-ds-same"
 const HIDE_DEVTOOLS = `[data-testid="tanstack_devtools"]{display:none !important}`
-// 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다. Edit에서는 꺼진 버튼과 지도 핀도 고를 수 있어야 한다
+// 전환 효과가 남아 있으면 바꾼 직후 읽은 값이 중간값이 된다. Edit에서는 꺼진 버튼, 토스트, 스켈레톤, 지도 핀도 고를 수 있어야 한다
 const EDITOR_CSS = `${HIDE_DEVTOOLS}
 *{transition:none !important}
 html{scrollbar-width:none}
-[${PICKING}] :is(:disabled,gmp-advanced-marker,gmp-advanced-marker *){pointer-events:auto !important}
+[${PICKING}] :is(:disabled,[role=status],[data-slot=skeleton],gmp-advanced-marker,gmp-advanced-marker *){pointer-events:auto !important}
 [${HOVER}]{outline:1px solid #0d99ff !important;outline-offset:-1px}
 [${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
 [${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
@@ -370,9 +370,12 @@ export function DesignEditorPage({ css }: { css: string }) {
       setLayers(readLayers(doc))
       showWanted(doc)
     }
-    const observer = new MutationObserver(() => {
+    const readSoon = () => {
       if (!timer) timer = window.setTimeout(read, 300)
-    })
+    }
+    const observer = new MutationObserver(readSoon)
+    // 서서히 나타나는 창은 도중에 읽으면 안 보이는 것으로 친다
+    doc.addEventListener("animationend", readSoon)
     observer.observe(doc.body, {
       childList: true,
       subtree: true,
@@ -381,6 +384,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     timer = window.setTimeout(read)
     return () => {
       observer.disconnect()
+      doc.removeEventListener("animationend", readSoon)
       window.clearTimeout(timer)
       setLayers([])
     }
