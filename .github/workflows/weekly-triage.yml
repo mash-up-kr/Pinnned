@@ -131,7 +131,7 @@ jobs:
             --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Glob,Grep"
             --json-schema '{"type":"object","properties":{"waits":{"type":"string"},"dataLoss":{"type":"string"},"normalPath":{"type":"string"},"environments":{"type":"string"},"maskedErrors":{"type":"string"},"blockers":{"type":"array","items":{"type":"string"}},"approved":{"type":"boolean"}},"required":["waits","dataLoss","normalPath","environments","maskedErrors","blockers","approved"]}'
 
-      # 트리아지 PR은 사람 승인 없이 자동 검토와 CI(verify·review) 통과 후 dev에 머지한다. 운영(main) 반영은 release PR에서 사람이 본다.
+      # 트리아지 PR은 사람 승인 없이 자동 검토와 CI(verify·review) 통과 후 dev에 머지한다. 운영(main) 반영은 release-pr.yml이 따로 검토한다.
       # 검토가 거부했거나 결과가 없으면 머지하지 않는다. PR은 열린 채 남고 다음 실행이 거부 사유를 읽고 다시 고친다(PROMPT.md 0.5).
       # PAT로 머지해야 weekly-triage-merged 워크플로가 돌아 노션 행이 Done이 된다.
       - name: Merge triage PR after review and CI
