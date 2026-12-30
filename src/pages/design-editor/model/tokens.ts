@@ -30,6 +30,9 @@ export interface DesignTokens {
   vars: Vars
 }
 
+/** 고친 토큰을 적어 두는 localStorage 자리 */
+export const VARS_KEY = "design-editor-tokens"
+
 /** 편집기에서 고친 것 전부. 실행 취소도 함께 한다 */
 export interface Changes {
   edits: Array<Edit>
@@ -39,6 +42,18 @@ export interface Changes {
 /** 쓰임새가 정해진 색. 기본 팔레트의 색을 가리킨다 */
 export const isSemantic = (name: string): boolean =>
   /^(?:bg|fg|stroke)-/.test(name)
+
+/** 쓰임새가 정해진 색은 쓰임새별로, 기본 팔레트는 색상별로 묶는다 */
+export function groupColors(
+  colors: Array<ColorToken>
+): Array<[title: string, colors: Array<ColorToken>]> {
+  const groups = new Map<string, Array<ColorToken>>()
+  for (const color of colors) {
+    const title = color.name.split("-")[0]
+    groups.set(title, [...(groups.get(title) ?? []), color])
+  }
+  return [...groups]
+}
 
 /** styles.css의 글자·색상 토큰을 실제 값으로 풀고, 직접 적은 클래스를 모은다. */
 export function parseTokens(css: string, changed: Vars = {}): DesignTokens {

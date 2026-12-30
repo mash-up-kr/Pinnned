@@ -20,6 +20,7 @@ import { groupChanges } from "../model/changes"
 import { FRAME } from "../model/frame"
 import { record, redo, startHistory, undo } from "../model/history"
 import {
+  VARS_KEY,
   idOf,
   mergeVars,
   parseTokens,
@@ -28,11 +29,17 @@ import {
   withoutMissing,
 } from "../model/tokens"
 import { describe, findLayer, readLayers } from "../model/layers"
-import { COMPONENTS, galleryUrl, screenOf, shownIn } from "../model/stories"
+import {
+  FOUNDATIONS,
+  galleryUrl,
+  isFoundation,
+  screenOf,
+  shownIn,
+} from "../model/stories"
 import { flowOf } from "../model/styles"
 import { subjectsOf, takeSnapshot } from "./Comparison"
 import { ChangeList } from "./ChangeList"
-import { ComponentList } from "./ComponentList"
+import { DesignSystemList } from "./DesignSystemList"
 import { EditPanel } from "./EditPanel"
 import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
@@ -49,7 +56,6 @@ import { cn } from "@/shared/lib/utils"
 const START = "/map-google"
 
 const STORAGE_KEY = "design-editor-edits"
-const VARS_KEY = "design-editor-tokens"
 const SCREEN_KEY = "design-editor-screen"
 const FORM_KEY = "design-editor-form"
 /** 창보다 크면 줄여서 맞춘다. 숫자는 고른 배율 */
@@ -140,11 +146,18 @@ export function DesignEditorPage({ css }: { css: string }) {
     seedSession(url)
     return url
   })
-  /** Components에서 보고 있는 공통 컴포넌트. 서비스 화면이면 null */
+  /** Design system에서 보고 있는 것. 서비스 화면이면 null */
   const [shown, setShown] = React.useState(() => shownIn(startUrl))
-  /** Screens로 돌아올 때 열 서비스 화면 */
-  const lastScreen = React.useRef(shown ? START : startUrl)
-  const [picking, setPicking] = React.useState(!!shown)
+  const foundation =
+    shown && isFoundation(shown.component) ? shown.component : undefined
+  /** Design system과 Pages를 오갈 때 다시 열 화면 */
+  const last = React.useRef({
+    system: shown ? startUrl : galleryUrl({ component: FOUNDATIONS[0] }),
+    page: shown ? START : startUrl,
+  })
+  const [isEditing, setPicking] = React.useState(false)
+  /** 디자인 시스템 화면은 눌러 이동할 것이 없어 늘 고치는 상태다 */
+  const picking = !!shown || isEditing
   const [showBefore, setShowBefore] = React.useState(false)
   const [history, setHistory] = React.useState(() =>
     startHistory(loadChanges(css, base))
@@ -163,7 +176,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     setChanges((prev) => ({ ...prev, edits: update(prev.edits) }), key)
   }
   /** 오른쪽 패널에 열어 둔 토큰의 CSS 변수 이름 */
-  const [openToken, setOpenToken] = React.useState<string | null>(null)
+  const [tokenId, setOpenToken] = React.useState<string | null>(null)
+  // 새로 만든 것을 실행 취소하면 없는 토큰이 된다
+  const openToken = tokenId && tokenId in tokens.all ? tokenId : null
   const [form, setForm] = React.useState(() =>
     load<PrForm>(FORM_KEY, { summary: "", reason: "", figma: false })
   )
@@ -323,8 +338,9 @@ export function DesignEditorPage({ css }: { css: string }) {
     setShowBefore(false)
     const win = frameRef.current?.contentWindow
     const next = shownIn(path)
-    if (win && next && !shown)
-      lastScreen.current = win.location.pathname + win.location.search
+    if (win && !!next !== !!shown)
+      last.current[shown ? "system" : "page"] =
+        win.location.pathname + win.location.search
     setShown(next)
     win?.location.assign(path)
   }
@@ -406,7 +422,6 @@ export function DesignEditorPage({ css }: { css: string }) {
   }, [sheets, picking, showWanted])
 
   const restart = () => {
-    if (shown) return openScreen(galleryUrl(shown))
     select(null)
     setSheets(null)
     wanted.current = null
@@ -436,14 +451,15 @@ export function DesignEditorPage({ css }: { css: string }) {
         return
       }
       if ((e.target as Element).closest("input,select,textarea")) return
+      const isPlain = !e.ctrlKey && !e.metaKey && !shown
       if (e.key === "Escape") select(null)
       else if (e.key === "Enter" && e.shiftKey) {
         const parent = selected?.parentElement?.closest("[data-ds]")
         if (!parent) return
         e.preventDefault()
         select(parent)
-      } else if (e.code === "KeyV" && !e.ctrlKey && !e.metaKey) setPicking(true)
-      else if (e.code === "KeyP" && !e.ctrlKey && !e.metaKey) setPicking(false)
+      } else if (e.code === "KeyV" && isPlain) setPicking(true)
+      else if (e.code === "KeyP" && isPlain) setPicking(false)
     }
     const win = frameRef.current?.contentWindow
     window.addEventListener("keydown", onKey)
@@ -452,7 +468,19 @@ export function DesignEditorPage({ css }: { css: string }) {
       window.removeEventListener("keydown", onKey)
       win?.removeEventListener("keydown", onKey)
     }
-  }, [sheets, selected, select])
+  }, [sheets, selected, select, shown])
+
+  // 오른쪽에 열어 둔 토큰을 가운데의 색·글자 목록에도 표시한다
+  React.useEffect(() => {
+    if (!sheets) return
+    const token = `[data-token="${openToken}"]`
+    sheets.editor.replaceSync(
+      `${EDITOR_CSS}\n${token}{outline:2px solid #0d99ff}`
+    )
+    frameRef.current?.contentDocument
+      ?.querySelector(token)
+      ?.scrollIntoView({ block: "nearest" })
+  }, [sheets, openToken])
 
   // 메뉴나 창 안의 레이어를 나중에 다시 찾을 수 있게, 무엇을 눌러 열었는지 기억한다
   React.useEffect(() => {
@@ -477,7 +505,8 @@ export function DesignEditorPage({ css }: { css: string }) {
     const win = frameRef.current?.contentWindow
     if (!sheets || !win || !picking) return
     const doc = win.document
-    const markOf = (e: Event) => (e.target as Element).closest("[data-ds]")
+    const markOf = (e: Event) =>
+      (e.target as Element).closest("[data-ds],[data-token]")
     const clearHover = () =>
       doc.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
     const block = (e: Event) => {
@@ -493,7 +522,11 @@ export function DesignEditorPage({ css }: { css: string }) {
       // 클릭을 막으면 숫자 칸이 닫히지 않아 쓰던 계산식이 사라진다
       if (document.activeElement instanceof HTMLInputElement)
         document.activeElement.blur()
-      if (e.button === 0) select(markOf(e))
+      if (e.button !== 0) return
+      const el = markOf(e)
+      const token = el?.getAttribute("data-token") ?? null
+      select(token ? null : el)
+      if (token || foundation) setOpenToken(token)
     }
     const onOver = (e: Event) => {
       clearHover()
@@ -514,7 +547,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       clearHover()
       select(null)
     }
-  }, [sheets, picking, select])
+  }, [sheets, picking, foundation, select])
 
   const target = React.useMemo(
     () => (selected ? parseTarget(selected.getAttribute(mark) ?? "") : null),
@@ -671,6 +704,8 @@ export function DesignEditorPage({ css }: { css: string }) {
     })),
   ]
   const changeCount = items.reduce((n, { changes }) => n + changes.length, 0)
+  /** 색·글자 목록에는 고를 레이어가 없다 */
+  const hasLayers = picking && !foundation
   const segment = "h-6 flex-1 rounded-[5px] disabled:opacity-40"
 
   return createPortal(
@@ -684,8 +719,8 @@ export function DesignEditorPage({ css }: { css: string }) {
           <div className="flex rounded-[7px] bg-bg-neutral-solid p-0.5">
             {(
               [
-                [false, "Screens", "서비스 화면에서 고치기"],
-                [true, "Components", "공통 컴포넌트만 모아 고치기"],
+                [true, "Design system", "색·글자 스타일·공통 컴포넌트 고치기"],
+                [false, "Pages", "서비스 화면에서 고치기"],
               ] as const
             ).map(([value, name, title]) => (
               <button
@@ -701,12 +736,9 @@ export function DesignEditorPage({ css }: { css: string }) {
                 )}
                 onClick={() => {
                   if (!!shown === value) return
-                  openScreen(
-                    value
-                      ? galleryUrl({ component: COMPONENTS[0] })
-                      : lastScreen.current
-                  )
-                  setPicking(value)
+                  setOpenToken(null)
+                  setPicking(false)
+                  openScreen(last.current[value ? "system" : "page"])
                 }}
               >
                 {name}
@@ -714,50 +746,48 @@ export function DesignEditorPage({ css }: { css: string }) {
             ))}
           </div>
         </div>
-        <div className="flex flex-col gap-1 border-b border-stroke-neutral-weak p-2">
-          {(
-            [
-              [false, "Preview", Play, "앱을 실제처럼 눌러 이동하기 (P)"],
+        {!shown && (
+          <div className="flex flex-col gap-1 border-b border-stroke-neutral-weak p-2">
+            {(
               [
-                true,
-                "Edit",
-                MousePointer2,
-                "지금 화면에서 고칠 레이어 선택 (V)",
-              ],
-            ] as const
-          ).map(([value, name, Icon, title]) => (
+                [false, "Preview", Play, "앱을 실제처럼 눌러 이동하기 (P)"],
+                [
+                  true,
+                  "Edit",
+                  MousePointer2,
+                  "지금 화면에서 고칠 레이어 선택 (V)",
+                ],
+              ] as const
+            ).map(([value, name, Icon, title]) => (
+              <button
+                key={name}
+                type="button"
+                title={title}
+                aria-pressed={picking === value}
+                className={cn(
+                  "flex h-8 items-center gap-1.5 rounded-lg px-3",
+                  picking === value
+                    ? "bg-[#0d99ff] text-white"
+                    : "hover:bg-bg-neutral-solid"
+                )}
+                onClick={() => setPicking(value)}
+              >
+                <Icon className="size-4" />
+                {name}
+              </button>
+            ))}
             <button
-              key={name}
               type="button"
-              title={title}
-              aria-pressed={picking === value}
-              className={cn(
-                "flex h-8 items-center gap-1.5 rounded-lg px-3",
-                picking === value
-                  ? "bg-[#0d99ff] text-white"
-                  : "hover:bg-bg-neutral-solid"
-              )}
-              onClick={() => setPicking(value)}
+              title="처음 화면부터 다시 (고친 내용은 그대로 남아요)"
+              className="flex h-8 items-center gap-1.5 rounded-lg px-3 hover:bg-bg-neutral-solid"
+              onClick={restart}
             >
-              <Icon className="size-4" />
-              {name}
+              <RotateCcw className="size-4" />
+              Restart
             </button>
-          ))}
-          <button
-            type="button"
-            title={
-              shown
-                ? "이 컴포넌트를 처음 상태로 다시 (고친 내용은 그대로 남아요)"
-                : "처음 화면부터 다시 (고친 내용은 그대로 남아요)"
-            }
-            className="flex h-8 items-center gap-1.5 rounded-lg px-3 hover:bg-bg-neutral-solid"
-            onClick={restart}
-          >
-            <RotateCcw className="size-4" />
-            Restart
-          </button>
-        </div>
-        {picking && (
+          </div>
+        )}
+        {hasLayers && (
           <section
             className="min-h-0 basis-0 overflow-y-auto"
             style={{ flexGrow: layersShare }}
@@ -780,12 +810,12 @@ export function DesignEditorPage({ css }: { css: string }) {
             />
           </section>
         )}
-        {picking && (
+        {hasLayers && (
           <SplitHandle share={layersShare} onChange={setLayersShare} />
         )}
         <section
           className="min-h-0 basis-0 overflow-y-auto"
-          style={{ flexGrow: picking ? 1 - layersShare : 1 }}
+          style={{ flexGrow: hasLayers ? 1 - layersShare : 1 }}
         >
           <div className="sticky top-0 flex h-10 items-center justify-between bg-bg-neutral-weak pr-2 pl-4">
             <h2 className="flex items-center gap-1.5 font-semibold">
@@ -826,9 +856,12 @@ export function DesignEditorPage({ css }: { css: string }) {
       </aside>
 
       {shown && (
-        <ComponentList
+        <DesignSystemList
           shown={shown}
-          onOpen={(next) => openScreen(galleryUrl(next))}
+          onOpen={(next) => {
+            setOpenToken(null)
+            openScreen(galleryUrl(next))
+          }}
         />
       )}
 
@@ -938,14 +971,19 @@ export function DesignEditorPage({ css }: { css: string }) {
             <>
               {!openToken && (
                 <p className="p-4 text-fg-neutral-solid">
-                  {hidden
-                    ? `"${hidden.label}"은(는) 지금 화면에 없어요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 누른` : "메뉴나 창을 열거나 상태를 바꾼"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
-                    : picking
-                      ? "고칠 레이어를 화면에서 선택해 주세요."
-                      : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
+                  {hidden && shown
+                    ? `"${hidden.label}"은(는) 지금 화면에 없어요. 왼쪽 목록에서 그 컴포넌트를 다시 열어 주세요.`
+                    : hidden
+                      ? `"${hidden.label}"은(는) 지금 화면에 없어요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 누른` : "메뉴나 창을 열거나 상태를 바꾼"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
+                      : foundation
+                        ? "고칠 것을 화면이나 아래 목록에서 선택해 주세요. 쓰는 화면이 모두 함께 바뀌어요."
+                        : picking
+                          ? "고칠 레이어를 화면에서 선택해 주세요."
+                          : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
                 </p>
               )}
               <TokenPanel
+                kind={foundation}
                 tokens={tokens}
                 open={openToken}
                 onOpen={setOpenToken}

@@ -6,6 +6,7 @@ import { applyVars } from "../../../../scripts/design-pr.mjs"
 import {
   aliasOf,
   aliasTo,
+  groupColors,
   mergeVars,
   nameProblem,
   newVars,
@@ -255,4 +256,24 @@ it("없어진 토큰을 쓰던 변경은 함께 빠진다", () => {
     edits: used.edits,
   }
   expect(withoutMissing(kept, css)).toEqual(kept)
+})
+
+describe("groupColors", () => {
+  it("쓰임새별로, 기본 팔레트는 색상별로 묶고 새로 만든 색도 제 묶음에 넣는다", () => {
+    const { colors } = parseTokens(
+      `--color-neutral-0: #ffffff; --color-red-500: #e8453a;
+      --color-bg-neutral-weak: var(--color-neutral-0);
+      --color-fg-neutral-bold: var(--color-neutral-0);`,
+      { "color-red-700": "#000000", "color-stroke-new-weak": "#000000" }
+    )
+    expect(
+      groupColors(colors).map(([title, of]) => [title, of.map((c) => c.name)])
+    ).toEqual([
+      ["bg", ["bg-neutral-weak"]],
+      ["fg", ["fg-neutral-bold"]],
+      ["stroke", ["stroke-new-weak"]],
+      ["neutral", ["neutral-0"]],
+      ["red", ["red-500", "red-700"]],
+    ])
+  })
 })

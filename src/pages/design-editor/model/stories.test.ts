@@ -71,6 +71,8 @@ describe("스토리", () => {
     for (const shown of [
       { component: "button", story: undefined },
       { component: "modal", story: "Alert" },
+      { component: "color", story: undefined },
+      { component: "typography", story: undefined },
     ])
       expect(shownIn(galleryUrl(shown))).toEqual(shown)
     expect(shownIn("/my-page")).toBeNull()

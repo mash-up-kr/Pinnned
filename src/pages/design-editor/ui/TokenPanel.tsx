@@ -193,8 +193,8 @@ function Detail({
       <div className="px-4 pb-3">
         {screens?.length === 0 && (
           <Hint>
-            아직 쓰는 화면이 없어요. Edit(V)에서 레이어를 골라 {name}을(를)
-            고르면 화면에 나와요.
+            아직 쓰는 화면이 없어요. Pages에서 레이어를 골라 {name}을(를) 고르면
+            화면에 나와요.
           </Hint>
         )}
         {screens && screens.length > 0 && (
@@ -298,12 +298,15 @@ function Detail({
 
 /** 색과 글자 스타일 자체를 고치고 새로 만든다. 쓰는 화면이 모두 함께 바뀐다 */
 export function TokenPanel({
+  kind,
   tokens,
   open,
   onOpen,
   onOpenScreen,
   onChange,
 }: {
+  /** 목록으로 보여줄 것. 없으면 열어 둔 토큰만 */
+  kind?: string
   tokens: DesignTokens
   /** 열어 둔 토큰의 CSS 변수 이름 */
   open: string | null
@@ -325,12 +328,12 @@ export function TokenPanel({
     )
   const changed = new Set(Object.keys(tokens.vars).map(idOf))
   const colorSection = (
-    kind: TokenKind,
+    of: TokenKind,
     title: string,
     has: (name: string) => boolean
   ) => (
     <Create
-      kind={kind}
+      kind={of}
       title={title}
       button="Create variable"
       tokens={tokens}
@@ -345,10 +348,15 @@ export function TokenPanel({
       />
     </Create>
   )
+  if (kind === "color")
+    return (
+      <>
+        {colorSection("semantic", "Semantic color", isSemantic)}
+        {colorSection("palette", "Color palette", isPalette)}
+      </>
+    )
   return (
-    <>
-      {colorSection("semantic", "Semantic color", isSemantic)}
-      {colorSection("palette", "Color palette", isPalette)}
+    kind === "typography" && (
       <Create
         kind="text"
         title="Text styles"
@@ -364,6 +372,6 @@ export function TokenPanel({
           onPick={({ name }) => onOpen(`text-${name}`)}
         />
       </Create>
-    </>
+    )
   )
 }

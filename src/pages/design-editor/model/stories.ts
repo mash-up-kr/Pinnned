@@ -1,7 +1,7 @@
 import * as React from "react"
 import { OverlayProvider } from "overlay-kit"
 
-/** 컴포넌트만 그리는 화면의 주소. 편집기의 iframe이 연다 */
+/** 디자인 시스템 화면의 주소. 편집기의 iframe이 연다 */
 const GALLERY = "/design"
 
 type Args = Record<string, unknown>
@@ -29,6 +29,11 @@ const nameOf = (file: string) => /([\w-]+)\.stories/.exec(file)?.[1] ?? ""
 
 /** 스토리가 있는 공통 컴포넌트의 파일 이름 */
 export const COMPONENTS = Object.keys(files).map(nameOf).sort()
+
+/** 색과 글자 스타일. 스토리 대신 지금 토큰으로 직접 그린다 (FoundationGallery) */
+export const FOUNDATIONS = ["color", "typography"]
+export const isFoundation = (component: string) =>
+  FOUNDATIONS.includes(component)
 
 /** 버튼을 눌러야 나오는 것. 한 번에 하나만 열 수 있어 스토리를 하나씩 보여준다 */
 const OPENED = new Set([
@@ -91,11 +96,15 @@ export interface Shown {
 export const galleryUrl = ({ component, story }: Shown) =>
   `${GALLERY}?${new URLSearchParams({ component, ...(story && { story }) })}`
 
-/** 컴포넌트만 그리는 화면이면 무엇을 보고 있는지, 서비스 화면이면 null */
+/** 디자인 시스템 화면이면 무엇을 보고 있는지, 서비스 화면이면 null */
 export function shownIn(url: string): Shown | null {
   const { pathname, searchParams } = new URL(url, "http://x")
   const component = searchParams.get("component")
-  if (pathname !== GALLERY || !component || !COMPONENTS.includes(component))
+  if (
+    pathname !== GALLERY ||
+    !component ||
+    ![...FOUNDATIONS, ...COMPONENTS].includes(component)
+  )
     return null
   return { component, story: searchParams.get("story") ?? undefined }
 }

@@ -2,6 +2,7 @@ import * as React from "react"
 
 import {
   COMPONENTS,
+  FOUNDATIONS,
   isOpened,
   labelOf,
   loadStories,
@@ -39,8 +40,8 @@ function Row({
   )
 }
 
-/** 공통 컴포넌트 목록. 열어야 보이는 컴포넌트는 스토리까지 펼쳐 하나씩 고른다 */
-export function ComponentList({
+/** 색·글자 스타일과 공통 컴포넌트 목록. 열어야 보이는 컴포넌트는 스토리까지 펼쳐 하나씩 고른다 */
+export function DesignSystemList({
   shown,
   onOpen,
 }: {
@@ -63,9 +64,26 @@ export function ComponentList({
 
   return (
     <nav
-      aria-label="Components"
+      aria-label="Design system"
       className="w-44 shrink-0 overflow-y-auto border-r border-stroke-neutral-weak bg-bg-neutral-weak p-2"
     >
+      <h2 className="flex h-7 items-center px-2 font-semibold text-fg-neutral-solid">
+        Foundations
+      </h2>
+      <ul>
+        {FOUNDATIONS.map((name) => (
+          <Row
+            key={name}
+            isOn={name === component}
+            onClick={() => onOpen({ component: name })}
+          >
+            {titleOf(name)}
+          </Row>
+        ))}
+      </ul>
+      <h2 className="mt-3 flex h-7 items-center px-2 font-semibold text-fg-neutral-solid">
+        Components
+      </h2>
       <ul>
         {COMPONENTS.map((name) => (
           <React.Fragment key={name}>
