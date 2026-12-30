@@ -256,6 +256,14 @@ export function annotate(source, path) {
   return out
 }
 
+/** 스토리북처럼 스토리 파일에 적힌 순서를 함께 내보낸다 */
+export const withOrder = (code) => {
+  const names = [...code.matchAll(/^export const ([^\s:=]+)/gm)].map(
+    (m) => m[1]
+  )
+  return `${code}\nexport const __namedExportsOrder = ${JSON.stringify(names)}\n`
+}
+
 /** @returns {import("vite").Plugin} */
 export function designSource() {
   let root = ""
@@ -301,6 +309,8 @@ export const respond = (request) =>
       if (!file.endsWith(".tsx") || /\b(?:raw|url)\b/.test(query)) return null
       const path = relative(src, file).replaceAll("\\", "/")
       if (path.startsWith("..") || SKIP.test(path)) return null
+      // 스토리는 보여주기만 한다. 불러온 뒤에는 적힌 순서를 알 수 없어 따로 적어 둔다
+      if (/\.stories\./.test(path)) return { code: withOrder(code), map: null }
       return { code: annotate(code, path), map: null }
     },
   }

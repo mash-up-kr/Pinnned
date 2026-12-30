@@ -28,9 +28,11 @@ import {
   withoutMissing,
 } from "../model/tokens"
 import { describe, findLayer, readLayers } from "../model/layers"
+import { COMPONENTS, galleryUrl, screenOf, shownIn } from "../model/stories"
 import { flowOf } from "../model/styles"
 import { subjectsOf, takeSnapshot } from "./Comparison"
 import { ChangeList } from "./ChangeList"
+import { ComponentList } from "./ComponentList"
 import { EditPanel } from "./EditPanel"
 import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
@@ -137,7 +139,11 @@ export function DesignEditorPage({ css }: { css: string }) {
     seedSession(url)
     return url
   })
-  const [picking, setPicking] = React.useState(false)
+  /** Components에서 보고 있는 공통 컴포넌트. 서비스 화면이면 null */
+  const [shown, setShown] = React.useState(() => shownIn(startUrl))
+  /** Screens로 돌아올 때 열 서비스 화면 */
+  const lastScreen = React.useRef(shown ? START : startUrl)
+  const [picking, setPicking] = React.useState(!!shown)
   const [showBefore, setShowBefore] = React.useState(false)
   const [history, setHistory] = React.useState(() =>
     startHistory(loadChanges(css, base))
@@ -246,6 +252,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     const preview = new win.CSSStyleSheet()
     editor.replaceSync(EDITOR_CSS)
     win.document.adoptedStyleSheets = [editor, preview]
+    setShown(shownIn(win.location.href))
     setSelected(null)
     setSheets({ editor, preview })
   }
@@ -253,11 +260,11 @@ export function DesignEditorPage({ css }: { css: string }) {
   React.useLayoutEffect(() => {
     const doc = frameRef.current?.contentDocument
     if (!sheets || !doc) return
-    let shown: string | null = null
+    let drawn: string | null = null
     const draw = () => {
       const next = previewCss(edits, tokens, doc)
-      if (next !== shown) sheets.preview.replaceSync(next)
-      shown = next
+      if (next !== drawn) sheets.preview.replaceSync(next)
+      drawn = next
     }
     draw()
     sheets.preview.disabled = showBefore
@@ -311,7 +318,12 @@ export function DesignEditorPage({ css }: { css: string }) {
     setSheets(null)
     setSubmitting(false)
     setShowBefore(false)
-    frameRef.current?.contentWindow?.location.assign(path)
+    const win = frameRef.current?.contentWindow
+    const next = shownIn(path)
+    if (win && next && !shown)
+      lastScreen.current = win.location.pathname + win.location.search
+    setShown(next)
+    win?.location.assign(path)
   }
 
   /** 편집기를 다시 열어 사라진 비교 화면은 지금 보이는 화면에서 다시 뜬다. */
@@ -391,6 +403,7 @@ export function DesignEditorPage({ css }: { css: string }) {
   }, [sheets, picking, showWanted])
 
   const restart = () => {
+    if (shown) return openScreen(galleryUrl(shown))
     select(null)
     setSheets(null)
     wanted.current = null
@@ -445,7 +458,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     const remember = (e: Event) => {
       const el = (e.target as Element).closest("button,a,[role=button]")
       if (!el) return
-      const screen = win.location.pathname
+      const screen = screenOf(win.location)
       const before =
         pressed.current.screen === screen ? pressed.current.names : []
       // 창 안의 창까지 세 번이면 닿는다
@@ -465,11 +478,14 @@ export function DesignEditorPage({ css }: { css: string }) {
     const clearHover = () =>
       doc.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
     const block = (e: Event) => {
+      // 컴포넌트 화면이 메뉴나 창을 스스로 여는 것은 막지 않는다
+      if (!e.isTrusted) return
       e.preventDefault()
       e.stopImmediatePropagation()
     }
     // 꺼진 버튼은 click이 오지 않아 누르는 순간에 고른다
     const onDown = (e: PointerEvent) => {
+      if (!e.isTrusted) return
       block(e)
       // 클릭을 막으면 숫자 칸이 닫히지 않아 쓰던 계산식이 사라진다
       if (document.activeElement instanceof HTMLInputElement)
@@ -523,7 +539,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     step?: number
   ) => {
     const doc = el.ownerDocument
-    const screen = doc.location.pathname
+    const screen = screenOf(doc.location)
     const parts = partsOf(el, from, next, tokens)
     // 되돌린 뒤 다시 고치면 다른 화면일 수 있어 새로 뜬다
     const unseen = parts.filter(
@@ -661,6 +677,40 @@ export function DesignEditorPage({ css }: { css: string }) {
         <h1 className="border-b border-stroke-neutral-weak px-4 py-3 text-[13px] font-semibold">
           Pinnned
         </h1>
+        <div className="border-b border-stroke-neutral-weak p-2">
+          <div className="flex rounded-[7px] bg-bg-neutral-solid p-0.5">
+            {(
+              [
+                [false, "Screens", "서비스 화면에서 고치기"],
+                [true, "Components", "공통 컴포넌트만 모아 고치기"],
+              ] as const
+            ).map(([value, name, title]) => (
+              <button
+                key={name}
+                type="button"
+                title={title}
+                aria-pressed={!!shown === value}
+                className={cn(
+                  segment,
+                  !!shown === value
+                    ? "bg-bg-neutral-weak font-semibold"
+                    : "text-fg-neutral-solid"
+                )}
+                onClick={() => {
+                  if (!!shown === value) return
+                  openScreen(
+                    value
+                      ? galleryUrl({ component: COMPONENTS[0] })
+                      : lastScreen.current
+                  )
+                  setPicking(value)
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-col gap-1 border-b border-stroke-neutral-weak p-2">
           {(
             [
@@ -692,7 +742,11 @@ export function DesignEditorPage({ css }: { css: string }) {
           ))}
           <button
             type="button"
-            title="처음 화면부터 다시 (고친 내용은 그대로 남아요)"
+            title={
+              shown
+                ? "이 컴포넌트를 처음 상태로 다시 (고친 내용은 그대로 남아요)"
+                : "처음 화면부터 다시 (고친 내용은 그대로 남아요)"
+            }
             className="flex h-8 items-center gap-1.5 rounded-lg px-3 hover:bg-bg-neutral-solid"
             onClick={restart}
           >
@@ -754,6 +808,13 @@ export function DesignEditorPage({ css }: { css: string }) {
           </button>
         </div>
       </aside>
+
+      {shown && (
+        <ComponentList
+          shown={shown}
+          onOpen={(next) => openScreen(galleryUrl(next))}
+        />
+      )}
 
       <main ref={mainRef} className="flex min-w-0 flex-1 overflow-auto p-5">
         <div className="m-auto shrink-0">

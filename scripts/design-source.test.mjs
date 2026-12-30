@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { annotate } from "./design-source.mjs"
+import { annotate, withOrder } from "./design-source.mjs"
 
 /** 심은 속성만 꺼내고, 위치가 실제 문자열을 가리키는지 함께 확인한다. */
 function marks(source) {
@@ -189,5 +189,18 @@ const A = () => <p className={rowCls} />`
   it("따옴표가 든 스타일도 코드를 깨뜨리지 않는다", () => {
     const code = `const A = ({ on }) => <p className={cn('p-4', on && 'before:content-["it\\'s"]')} />`
     expect(annotate(code, "it's.tsx")).not.toMatch(/(?<=["'`])ds=[^ ]*'/)
+  })
+})
+
+describe("withOrder", () => {
+  it("스토리를 파일에 적힌 순서대로 내보낸다", () => {
+    const code = `const meta = {}
+export default meta
+export const Variants: Story = {}
+export const 기준_모바일: Story = {}
+export const Default = {}`
+    expect(withOrder(code)).toContain(
+      `export const __namedExportsOrder = ["Variants","기준_모바일","Default"]`
+    )
   })
 })
