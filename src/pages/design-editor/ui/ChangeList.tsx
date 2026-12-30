@@ -1,3 +1,7 @@
+import { ArrowRight, Undo2 } from "lucide-react"
+
+import { cn } from "@/shared/lib/utils"
+
 export interface ChangeItem {
   id: string
   label: string
@@ -15,34 +19,57 @@ export interface ChangeItem {
 
 export function ChangeList({ items }: { items: Array<ChangeItem> }) {
   return (
-    <ul className="flex flex-col gap-3 px-4 pb-3">
+    <ul className="divide-y divide-stroke-neutral-weak border-t border-stroke-neutral-weak">
       {items.map(({ id, label: name, title, onOpen, changes }) => (
-        <li key={id}>
+        <li key={id} className="flex flex-col gap-2 py-3 pr-2 pl-4">
           <button
             type="button"
-            title={title}
-            className="block w-full truncate text-left font-semibold hover:underline"
+            title={`${name} — ${title}`}
+            className="truncate pr-2 text-left text-[12px] font-semibold hover:underline"
             onClick={onOpen}
           >
             {name}
           </button>
           {changes.map(({ label, from, to, onReset }) => (
-            <p
-              key={label}
-              className="flex items-center gap-2 text-fg-neutral-solid"
-            >
-              <span className="min-w-0 flex-1">
-                {label} {from && `${from} → `}
-                <b className="font-semibold text-[#0d99ff]">{to}</b>
-              </span>
+            <div key={label} className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-fg-neutral-solid">{label}</p>
+                <p
+                  title={from ? `${from} → ${to}` : to}
+                  className="flex items-center gap-1 text-[12px]"
+                >
+                  {from && (
+                    <>
+                      <span className="min-w-0 truncate text-fg-neutral-solid">
+                        {from}
+                      </span>
+                      <ArrowRight
+                        aria-label="→"
+                        className="size-3 shrink-0 text-fg-neutral-subtle"
+                      />
+                    </>
+                  )}
+                  {/* 자리가 모자라면 이전 값부터 줄인다 */}
+                  <b
+                    className={cn(
+                      "truncate font-semibold text-[#0d99ff]",
+                      from && "max-w-[70%] shrink-0"
+                    )}
+                  >
+                    {to}
+                  </b>
+                </p>
+              </div>
               <button
                 type="button"
-                className="shrink-0 hover:text-fg-neutral-bold"
+                aria-label={`Reset ${label}`}
+                title="이 값만 되돌리기"
+                className="flex size-7 shrink-0 items-center justify-center rounded-[5px] text-fg-neutral-solid hover:bg-bg-neutral-solid hover:text-fg-neutral-bold"
                 onClick={onReset}
               >
-                Reset
+                <Undo2 className="size-3.5" />
               </button>
-            </p>
+            </div>
           ))}
         </li>
       ))}

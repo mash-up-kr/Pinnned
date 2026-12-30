@@ -1,6 +1,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { MousePointer2, Play, RotateCcw } from "lucide-react"
+import { MousePointer2, Play, RotateCcw, Undo2 } from "lucide-react"
 
 import {
   MAIN,
@@ -36,6 +36,7 @@ import { ComponentList } from "./ComponentList"
 import { EditPanel } from "./EditPanel"
 import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
+import { SplitHandle } from "./SplitHandle"
 import { TokenPanel } from "./TokenPanel"
 import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
@@ -169,6 +170,8 @@ export function DesignEditorPage({ css }: { css: string }) {
   React.useEffect(() => {
     localStorage.setItem(FORM_KEY, JSON.stringify(form))
   }, [form])
+  /** 왼쪽 패널에서 Layers가 차지하는 몫. 나머지는 Changes */
+  const [layersShare, setLayersShare] = React.useState(0.5)
   const [layers, setLayers] = React.useState<Array<Layer>>([])
   /** Changes에서 눌러 찾아가는 레이어. 화면이 열리면 고른다 */
   const wanted = React.useRef<Target | null>(null)
@@ -673,7 +676,7 @@ export function DesignEditorPage({ css }: { css: string }) {
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex bg-bg-neutral-solid text-[11px] leading-4 text-fg-neutral-bold">
       <style>{HIDE_DEVTOOLS}</style>
-      <aside className="flex w-52 shrink-0 flex-col border-r border-stroke-neutral-weak bg-bg-neutral-weak">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-stroke-neutral-weak bg-bg-neutral-weak">
         <h1 className="border-b border-stroke-neutral-weak px-4 py-3 text-[13px] font-semibold">
           Pinnned
         </h1>
@@ -755,7 +758,10 @@ export function DesignEditorPage({ css }: { css: string }) {
           </button>
         </div>
         {picking && (
-          <section className="min-h-0 flex-1 overflow-y-auto border-b border-stroke-neutral-weak">
+          <section
+            className="min-h-0 basis-0 overflow-y-auto"
+            style={{ flexGrow: layersShare }}
+          >
             <h2 className="flex h-10 items-center px-4 font-semibold">
               Layers
             </h2>
@@ -774,24 +780,34 @@ export function DesignEditorPage({ css }: { css: string }) {
             />
           </section>
         )}
+        {picking && (
+          <SplitHandle share={layersShare} onChange={setLayersShare} />
+        )}
         <section
-          className={cn(
-            "overflow-y-auto",
-            picking ? "max-h-[40%] shrink-0" : "min-h-0 flex-1"
-          )}
+          className="min-h-0 basis-0 overflow-y-auto"
+          style={{ flexGrow: picking ? 1 - layersShare : 1 }}
         >
-          <div className="flex h-12 items-center justify-between px-4">
-            <h2 className="font-semibold">Changes {changeCount}</h2>
+          <div className="sticky top-0 flex h-10 items-center justify-between bg-bg-neutral-weak pr-2 pl-4">
+            <h2 className="flex items-center gap-1.5 font-semibold">
+              Changes
+              {changeCount > 0 && (
+                <span className="min-w-4 rounded-full bg-[#0d99ff] px-1 text-center text-[10px] text-white">
+                  {changeCount}
+                </span>
+              )}
+            </h2>
             {changeCount > 0 && (
               <button
                 type="button"
-                className="text-fg-neutral-solid hover:text-fg-neutral-bold"
+                title="바꾼 것 모두 되돌리기"
+                className="flex h-7 items-center gap-1 rounded-[5px] border border-stroke-neutral-weak px-2 font-semibold hover:bg-bg-neutral-solid"
                 onClick={() => {
                   if (window.confirm("바꾼 것을 모두 되돌릴까요?"))
                     setChanges(() => ({ edits: [], vars: {} }))
                 }}
               >
-                Reset all changes
+                <Undo2 className="size-3.5" />
+                Reset all
               </button>
             )}
           </div>
