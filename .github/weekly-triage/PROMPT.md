@@ -114,7 +114,7 @@ git push -u origin fix/weekly-triage-<today>
 gh pr create --base dev --label weekly-triage --reviewer 2YH02 --assignee inhachoi --title "fix: 주간 에러 트리아지 <today>" --body-file <file>
 ```
 
-본문은 `.github/PULL_REQUEST_TEMPLATE.md` 구조를 그대로 따른다. 이 PR은 다른 에이전트의 검토(`REVIEW.md`)와 CI를 통과하면 워크플로가 dev에 자동 머지한다(너는 머지하지 않는다). 사람은 dev → main 운영 반영 때 이 본문을 읽는다.
+본문은 `.github/PULL_REQUEST_TEMPLATE.md` 구조를 그대로 따른다. 이 PR은 다른 에이전트의 검토(`REVIEW.md`)와 CI를 통과하면 워크플로가 dev에 자동 머지한다(너는 머지하지 않는다). dev → main 운영 반영도 자동 검토를 통과하면 병합되므로, 사람이 나중에 원인을 찾을 때 이 본문을 읽는다.
 
 ```
 ## 📝 작업 내용

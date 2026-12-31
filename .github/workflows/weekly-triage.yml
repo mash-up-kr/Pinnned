@@ -77,6 +77,23 @@ jobs:
           git config user.name "weekly-triage[bot]"
           git config user.email "weekly-triage@users.noreply.github.com"
 
+      # 고칠 게 없던 주에도 실행 화면에 결과가 남게 한다. 트리아지가 행을 닫기 전에 센다
+      - name: Summarize QA rows
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_QA_DB_ID: ${{ secrets.NOTION_QA_DB_ID }}
+          SINCE: ${{ steps.period.outputs.since }}
+          UNTIL: ${{ steps.period.outputs.until }}
+        run: |
+          set -euo pipefail
+          node scripts/qa-notion.mjs list --until "$UNTIL" > "$RUNNER_TEMP/qa-rows.json"
+          node -e '
+            const rows = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))
+            const { SINCE, UNTIL } = process.env
+            const fresh = rows.filter((r) => new Date(r.lastSeen) >= new Date(SINCE)).length
+            console.log(`## 주간 트리아지 결과\n\n- 기간: ${SINCE} ~ ${UNTIL}\n- 이번 기간에 난 오류: ${fresh}건\n- 그 전부터 열려 있던 오류: ${rows.length - fresh}건`)
+          ' "$RUNNER_TEMP/qa-rows.json" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run Claude triage
         uses: anthropics/claude-code-action@v1
         env:
@@ -103,7 +120,11 @@ jobs:
         run: |
           set -euo pipefail
           pr=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')
-          if [ -z "$pr" ]; then echo "트리아지 PR 없음"; exit 0; fi
+          if [ -z "$pr" ]; then
+            echo "- 수정 PR: 없음" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "- 수정 PR: #$pr" >> "$GITHUB_STEP_SUMMARY"
           git fetch origin dev "$BRANCH"
           git checkout --force --detach "origin/$BRANCH"
           # 검토 지침은 PR이 바꾼 것이 아니라 dev 것을 쓴다
@@ -131,7 +152,7 @@ jobs:
             --allowedTools "Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Glob,Grep"
             --json-schema '{"type":"object","properties":{"waits":{"type":"string"},"dataLoss":{"type":"string"},"normalPath":{"type":"string"},"environments":{"type":"string"},"maskedErrors":{"type":"string"},"blockers":{"type":"array","items":{"type":"string"}},"approved":{"type":"boolean"}},"required":["waits","dataLoss","normalPath","environments","maskedErrors","blockers","approved"]}'
 
-      # 트리아지 PR은 사람 승인 없이 자동 검토와 CI(verify·review) 통과 후 dev에 머지한다. 운영(main) 반영은 release PR에서 사람이 본다.
+      # 트리아지 PR은 사람 승인 없이 자동 검토와 CI(verify·review) 통과 후 dev에 머지한다. 운영(main) 반영은 release-pr.yml이 따로 검토한다.
       # 검토가 거부했거나 결과가 없으면 머지하지 않는다. PR은 열린 채 남고 다음 실행이 거부 사유를 읽고 다시 고친다(PROMPT.md 0.5).
       # PAT로 머지해야 weekly-triage-merged 워크플로가 돌아 노션 행이 Done이 된다.
       - name: Merge triage PR after review and CI

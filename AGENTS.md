@@ -22,7 +22,8 @@ Source of truth is `.claude/`. This file is a map. Do not restate rules here.
 - No `git commit` without the user approving that specific commit. Exceptions: `/gone-gaming`, and the `weekly-triage` GitHub Actions run (`.github/weekly-triage/PROMPT.md`) after verification passes.
 - Any commit request → follow `.claude/skills/commit/SKILL.md`. Any PR request → `.claude/skills/pr/SKILL.md`. Natural-language skill triggers are unreliable; follow the file regardless.
 - Change only what the request requires. Reuse `src/shared` code and design tokens before adding anything new.
-- Branch from `dev` and open PRs to `dev` (dev deploy). `main` is production; it only receives the `release-pr.yml` dev → main PR (merge commit) or hotfixes.
+- Branch from `dev` and open PRs to `dev` (dev deploy). `main` is production; it only receives the `release-pr.yml` dev → main PR (merge commit) or hotfixes. That PR auto-merges every Monday after automated review and CI, unless login/upload/data-saving files changed or it has the `hold` label.
+- Versions: after a successful production deploy, `deploy.yml` creates the tag and GitHub release (two digits, from `v1.0`). A `feat` bumps the second digit; fix-only deploys create nothing, and fixes are not listed in notes. The first digit is bumped only by running `deploy.yml` manually (branch `main`, `major` checked). The title and first `- ` body line of `feat` commits are published as patch notes (feature name and summary), so write both as short Korean noun phrases with only what users will notice (e.g. `해외 여행 기록 지원` / `전 세계 지도에서 나라별로 기록`), and use `ci`/`chore` etc. for anything else.
 - Production errors flow `/report-error` → Notion QA DB. Weekly triage prompt: `.github/weekly-triage/PROMPT.md`; Notion CLI: `scripts/qa-notion.mjs`.
 
 ## Skills, agents, hooks
