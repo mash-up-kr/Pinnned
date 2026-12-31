@@ -31,6 +31,8 @@ export interface PrItem {
   /** screens에서 쓰는 화면을 찾는 이름 */
   key: string
   label: string
+  /** 바뀐 속성의 이름. changes와 순서가 같다 */
+  props: Array<string>
   changes: Array<string>
 }
 
@@ -44,16 +46,21 @@ export function itemsOf(
       [label, ...(from ? [from, "→"] : []), to].join(" ")
     )
   return [
-    ...edits.map((edit) => ({
-      id: edit.target.id,
-      key: pathOf(edit),
-      label: edit.label,
-      changes: lines(groupChanges(edit)),
-    })),
+    ...edits.map((edit) => {
+      const changes = groupChanges(edit)
+      return {
+        id: edit.target.id,
+        key: pathOf(edit),
+        label: edit.label,
+        props: changes.map(({ label }) => label),
+        changes: lines(changes),
+      }
+    }),
     ...tokenChanges(tokens, base).map(({ id, name, changes }) => ({
       id,
       key: id,
       label: name,
+      props: changes.map(({ label }) => label),
       changes: lines(changes),
     })),
   ]
@@ -61,16 +68,40 @@ export function itemsOf(
 
 export const SUMMARY_MAX = 60
 
+/** 여럿을 한꺼번에 적을 때 쓰는 말. 없으면 속성 이름에 "변경"을 붙인다 */
+const KIND: Partial<Record<string, string>> = {
+  Value: "색 변경",
+  "New variable": "추가",
+  "New style": "추가",
+}
+
+const cut = (text: string, room: number) =>
+  text.length > room ? `${text.slice(0, room - 1)}…` : text
+
 /** 디자이너가 제목을 안 써도 무슨 수정인지 알 수 있게 바뀐 내용으로 채운다 */
 export function summaryOf(items: Array<PrItem>) {
-  const all = items.flatMap(({ label, changes }) =>
-    changes.map((change) => `${label} ${change}`)
-  )
-  if (all.length === 0) return ""
-  const rest = all.length > 1 ? ` 외 ${all.length - 1}건` : ""
-  const room = SUMMARY_MAX - rest.length
-  const first = all[0].length > room ? `${all[0].slice(0, room - 1)}…` : all[0]
-  return first + rest
+  const props = items.flatMap((item) => item.props)
+  if (props.length === 0) return ""
+  if (props.length === 1) {
+    const { label, changes } = items[0]
+    return cut(`${label} ${changes[0].replace(/^Value /, "색 ")}`, SUMMARY_MAX)
+  }
+  const kinds = new Set(props.map((prop) => KIND[prop] ?? `${prop} 변경`))
+  const kind = kinds.size === 1 ? [...kinds][0] : "스타일 변경"
+  const names = [...new Set(items.map(({ label }) => label))]
+  const write = (count: number) => {
+    const rest = names.length - count
+    return [
+      names.slice(0, count).join(", "),
+      ...(rest ? [`외 ${rest}개`] : []),
+      kind,
+    ].join(" ")
+  }
+  let count = names.length
+  while (count > 1 && write(count).length > SUMMARY_MAX) count--
+  const over = write(count).length - SUMMARY_MAX
+  if (over > 0) names[0] = cut(names[0], names[0].length - over)
+  return write(count)
 }
 
 async function read<T>(res: Response): Promise<T> {
