@@ -1,12 +1,6 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import {
-  ChevronDown,
-  MousePointer2,
-  Play,
-  RotateCcw,
-  Undo2,
-} from "lucide-react"
+import { ChevronDown, MousePointer2, Play, RotateCcw } from "lucide-react"
 
 import {
   MAIN,
@@ -891,13 +885,12 @@ export function DesignEditorPage({ css }: { css: string }) {
               <button
                 type="button"
                 title="바꾼 것 모두 되돌리기"
-                className="flex h-7 items-center gap-1 rounded-[5px] border border-stroke-neutral-weak px-2 font-semibold hover:bg-bg-neutral-solid"
+                className="h-7 rounded-[5px] border border-stroke-neutral-weak px-2 font-semibold text-fg-danger-solid hover:bg-bg-neutral-solid"
                 onClick={() => {
                   if (window.confirm("바꾼 것을 모두 되돌릴까요?"))
                     setChanges(() => ({ edits: [], vars: {} }))
                 }}
               >
-                <Undo2 className="size-3.5" />
                 Reset all
               </button>
             )}

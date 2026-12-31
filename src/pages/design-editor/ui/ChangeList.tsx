@@ -63,7 +63,7 @@ export function ChangeList({ items }: { items: Array<ChangeItem> }) {
               <button
                 type="button"
                 aria-label={`Reset ${label}`}
-                title="이 값만 되돌리기"
+                title="Reset"
                 className="flex size-7 shrink-0 items-center justify-center rounded-[5px] text-fg-neutral-solid hover:bg-bg-neutral-solid hover:text-fg-neutral-bold"
                 onClick={onReset}
               >
