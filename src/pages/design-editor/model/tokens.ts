@@ -193,6 +193,37 @@ export function newVars(
   )
 }
 
+/** 이 팔레트 색을 가리키는, 쓰임새가 정해진 색들 */
+export const sharersOf = (name: string, { all }: DesignTokens): Array<string> =>
+  Object.keys(all)
+    .filter((id) => id.startsWith("color-") && aliasOf(all[id])?.name === name)
+    .map((id) => id.slice(6))
+    .filter(isSemantic)
+
+/** 이 색만 바꿀 때 가리킬 팔레트 색. 다른 데서 안 쓰는 새 색이면 그대로, 아니면 red-500 → red-510 */
+export function ownColor(name: string, tokens: DesignTokens): string {
+  if (`color-${name}` in tokens.vars && sharersOf(name, tokens).length === 1)
+    return name
+  const [family, number] = name.split("-")
+  let next = Number(number) + 10
+  while (`color-${family}-${next}` in tokens.all) next += 10
+  return `${family}-${next}`
+}
+
+/** 쓰임새가 정해진 색을 색 코드로 고친다. 늘 팔레트 색을 가리키므로 그 색을 고치거나 새로 만든다 */
+export function recolor(
+  id: string,
+  hex: string,
+  isAlone: boolean,
+  tokens: DesignTokens
+): Vars {
+  const alias = aliasOf(tokens.all[id])
+  if (!alias) return {}
+  if (!isAlone) return { [`color-${alias.name}`]: hex }
+  const name = ownColor(alias.name, tokens)
+  return { [id]: aliasTo({ ...alias, name }), [`color-${name}`]: hex }
+}
+
 /** 토큰 값을 피그마에서 보던 말로 적는다 */
 export function valueText(raw: string): string {
   const alias = aliasOf(raw)

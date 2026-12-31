@@ -11,6 +11,8 @@ import {
   nameProblem,
   newVars,
   parseTokens,
+  recolor,
+  sharersOf,
   tokenChanges,
   tokensOnly,
   usageOf,
@@ -296,5 +298,49 @@ describe("tokensOnly", () => {
     const layer = tokensOnly("app/a.tsx:1", css, vars, base)
     expect(layer.vars).toEqual({ "color-mint-500": "#00ff00" })
     expect(layer.all["color-blue-500"]).toBe(base.all["color-blue-500"])
+  })
+})
+
+describe("쓰임새가 정해진 색에 색 코드를 넣으면", () => {
+  const id = "color-bg-danger-solid"
+
+  it("가리키는 색을 바꾸면 함께 쓰는 색도 모두 바뀐다", () => {
+    expect(sharersOf("red-500", base)).toEqual([
+      "bg-danger-solid",
+      "fg-danger-solid",
+      "stroke-danger-solid",
+    ])
+    const vars = recolor(id, "#aa0000", false, base)
+    expect(vars).toEqual({ "color-red-500": "#aa0000" })
+    expect(colorOf(vars, "fg-danger-solid")).toBe("#aa0000")
+  })
+
+  it("이 색만 바꾸면 새 색을 만들어 가리킨다", () => {
+    const vars = recolor(id, "#aa0000", true, base)
+    expect(vars).toEqual({
+      [id]: "var(--color-red-510)",
+      "color-red-510": "#aa0000",
+    })
+    expect(colorOf(vars, "bg-danger-solid")).toBe("#aa0000")
+    expect(colorOf(vars, "fg-danger-solid")).toBe(
+      colorOf({}, "fg-danger-solid")
+    )
+  })
+
+  it("만든 색을 다시 고치면 또 만들지 않는다", () => {
+    const made = parseTokens(css, recolor(id, "#aa0000", true, base))
+    expect(recolor(id, "#bb0000", true, made)).toEqual({
+      [id]: "var(--color-red-510)",
+      "color-red-510": "#bb0000",
+    })
+  })
+
+  it("이미 있는 이름은 건너뛰고 불투명도는 남긴다", () => {
+    const taken = parseTokens(css, { "color-neutral-910": "#111111" })
+    expect(recolor("color-bg-dim-solid", "#222222", true, taken)).toEqual({
+      "color-bg-dim-solid":
+        "color-mix(in srgb, var(--color-neutral-920) 50%, transparent)",
+      "color-neutral-920": "#222222",
+    })
   })
 })

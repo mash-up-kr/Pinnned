@@ -10,6 +10,9 @@ import {
   isSemantic,
   nameProblem,
   newVars,
+  ownColor,
+  recolor,
+  sharersOf,
 } from "../model/tokens"
 import { NumberField } from "./NumberField"
 import { Usage } from "./PrDialog"
@@ -176,6 +179,9 @@ function Detail({
   const isText = id.startsWith("text-")
   const alias = aliasOf(all[id]) ?? { name: "", opacity: 100 }
   const weight = `${id}--font-weight`
+  const [isAlone, setAlone] = React.useState(false)
+  const palette = `color-${alias.name}`
+  const sharers = sharersOf(alias.name, tokens)
 
   return (
     <div>
@@ -261,6 +267,48 @@ function Detail({
       )}
       {!isText && isSemantic(name) && (
         <Section title="Value">
+          {alias.name && (
+            <HexField
+              value={all[palette]}
+              changed={palette in vars}
+              onChange={(hex, step) =>
+                onChange(recolor(id, hex, isAlone, tokens), step)
+              }
+            />
+          )}
+          {sharers.length > 1 && (
+            <fieldset className="flex flex-col gap-1.5 pb-1">
+              <legend className="sr-only">색을 바꿀 범위</legend>
+              {(
+                [
+                  [
+                    false,
+                    `${alias.name} 바꾸기`,
+                    `함께 바뀌는 색: ${sharers.join(", ")}`,
+                  ],
+                  [
+                    true,
+                    "이 색만 바꾸기",
+                    `새로 만들어 연결할 색: ${ownColor(alias.name, tokens)}`,
+                  ],
+                ] as const
+              ).map(([value, label, note]) => (
+                <label key={label} className="flex cursor-pointer gap-1.5">
+                  <input
+                    type="radio"
+                    name="scope"
+                    className="mt-0.5 size-3 shrink-0 accent-[#0d99ff]"
+                    checked={isAlone === value}
+                    onChange={() => setAlone(value)}
+                  />
+                  <span>
+                    {label}
+                    <span className="block text-fg-neutral-solid">{note}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <TokenList
             tokens={colors.filter((c) => isPalette(c.name))}
             selected={alias.name}
