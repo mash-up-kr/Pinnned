@@ -158,12 +158,12 @@ export function PrDialog({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="수정 PR 올리기"
+      aria-label="수정 PR 만들기"
       className="m-auto h-[90dvh] w-[min(760px,94vw)] flex-col rounded-xl bg-bg-neutral-weak text-[12px] leading-[18px] text-fg-neutral-bold shadow-xl backdrop:bg-black/40 open:flex"
       onClose={onClose}
     >
       <header className="flex shrink-0 items-center gap-4 border-b border-stroke-neutral-weak px-5 py-3">
-        <h2 className="flex-1 text-[13px] font-semibold">수정 PR 올리기</h2>
+        <h2 className="flex-1 text-[13px] font-semibold">수정 PR 만들기</h2>
         <button
           type="button"
           aria-label="닫기"
@@ -317,7 +317,7 @@ export function PrDialog({
           disabled
           className="h-8 rounded-lg bg-[#0d99ff] px-4 font-semibold text-white disabled:opacity-40"
         >
-          수정 PR 올리기
+          올리기
         </button>
       </footer>
     </dialog>

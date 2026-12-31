@@ -949,7 +949,7 @@ export function DesignEditorPage({ css }: { css: string }) {
             className="h-8 w-full rounded-lg bg-[#0d99ff] font-semibold text-white disabled:opacity-40"
             onClick={submit}
           >
-            수정 PR 올리기
+            수정 PR 만들기
           </button>
         </div>
       </aside>
