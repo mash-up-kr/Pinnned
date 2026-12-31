@@ -69,7 +69,7 @@ const HOVER = "data-ds-hover"
 const SELECTED = "data-ds-selected"
 const SAME = "data-ds-same"
 /** 고르는 동안 붙였다 떼는 표시. 화면이 바뀐 것으로 치지 않는다 */
-const MARKS = / data-ds-(?:picking|hover|selected|same)=""/g
+const MARKS = / data-ds-(?:picking|hover|selected|same)="(?:frame)?"/g
 /** Before와 After 사이 */
 const GAP = 24
 const HIDE_DEVTOOLS = `[data-testid="tanstack_devtools"]{display:none !important}`
@@ -80,7 +80,28 @@ html{scrollbar-width:none}
 [${PICKING}] :is(:disabled,[role=status],[data-slot=skeleton],gmp-advanced-marker,gmp-advanced-marker *){pointer-events:auto !important}
 [${HOVER}]{outline:1px solid #0d99ff !important;outline-offset:-1px}
 [${SAME}]{outline:1px dashed #0d99ff !important;outline-offset:-1px}
-[${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}`
+[${SELECTED}]{outline:2px solid #0d99ff !important;outline-offset:-2px}
+:is([${HOVER}=frame],[${SAME}=frame],[${SELECTED}=frame]){outline-offset:0}`
+
+/** 크기가 같은 둥근 틀 안에 있으면 테두리의 모서리가 틀에 잘린다. 그때는 틀의 바깥에 그린다 */
+function outline(el: Element, attr: string) {
+  const { x, y, width, height } = el.getBoundingClientRect()
+  let frame: Element | null = null
+  for (let up = el.parentElement; up; up = up.parentElement) {
+    const box = up.getBoundingClientRect()
+    const fits =
+      Math.abs(box.x - x) < 1 &&
+      Math.abs(box.y - y) < 1 &&
+      Math.abs(box.width - width) < 1 &&
+      Math.abs(box.height - height) < 1
+    if (!fits) break
+    const style = getComputedStyle(up)
+    if (style.overflowX !== "visible" && style.borderRadius !== "0px")
+      frame = up
+  }
+  if (frame) frame.setAttribute(attr, "frame")
+  else el.setAttribute(attr, "")
+}
 
 function load<T>(key: string, empty: T): T {
   try {
@@ -261,8 +282,8 @@ export function DesignEditorPage({ css }: { css: string }) {
       setOpenToken(null)
       const on = parseTarget(el.getAttribute(attr) ?? "")
       for (const e of doc?.querySelectorAll(selectorOf(on)) ?? [])
-        e.setAttribute(SAME, "")
-      el.setAttribute(SELECTED, "")
+        outline(e, SAME)
+      outline(el, SELECTED)
     }
     setSelected(el)
     setMark(attr)
@@ -563,7 +584,8 @@ export function DesignEditorPage({ css }: { css: string }) {
     }
     const onOver = (e: Event) => {
       clearHover()
-      markOf(e)?.setAttribute(HOVER, "")
+      const el = markOf(e)
+      if (el) outline(el, HOVER)
     }
     doc.documentElement.setAttribute(PICKING, "")
     const blocked = ["pointerup", "mousedown", "mouseup"]
@@ -859,7 +881,7 @@ export function DesignEditorPage({ css }: { css: string }) {
                 onHover={(el) => {
                   const doc = frameRef.current?.contentDocument
                   doc?.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
-                  el?.setAttribute(HOVER, "")
+                  if (el) outline(el, HOVER)
                 }}
               />
             )}
