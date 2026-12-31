@@ -18,6 +18,30 @@ export interface PrVerdict {
   reasons: Array<string>
 }
 
+/** 올린 PR. 다시 열어도 이어서 볼 수 있게 저장해 둔다 */
+export interface UploadedPr {
+  number: number
+  url: string
+  sha: string
+  /** 그때 올린 변경 (changesKey) */
+  changes: string
+  /** 그때 고친 레이어와 토큰 */
+  ids: Array<string>
+}
+
+/** scripts/design-github.mjs의 stepsOf */
+export interface PrStep {
+  name: string
+  state: "waiting" | "running" | "done" | "failed" | "skipped"
+  startedAt: string | null
+  finishedAt: string | null
+}
+
+export interface PrStatus {
+  state: "open" | "merged" | "closed"
+  steps: Array<PrStep>
+}
+
 export interface PrForm {
   /** 비어 있으면 바뀐 내용으로 채운 제목을 쓴다 */
   summary: string
@@ -104,6 +128,18 @@ export function summaryOf(items: Array<PrItem>) {
   return write(count)
 }
 
+/** 올린 뒤에 더 고쳤는지 비교하는 값 */
+export const changesKey = ({ edits, vars }: Changes) =>
+  JSON.stringify([edits.map((e) => [e.target.id, e.values]), vars])
+
+/** 검사 전체가 지금 어떤지. 하나라도 남았으면 아직 도는 중이다 */
+export function overallOf({ state, steps }: PrStatus) {
+  if (state !== "open") return state
+  if (steps.some((s) => s.state === "waiting" || s.state === "running"))
+    return "running"
+  return steps.some((s) => s.state === "failed") ? "failed" : "passed"
+}
+
 async function read<T>(res: Response): Promise<T> {
   const data = await res.json()
   if (!res.ok) throw new Error(data.message)
@@ -115,29 +151,50 @@ export const fetchScreens = (
   by: "path" | "token",
   id: string
 ): Promise<Array<AppScreen>> =>
-  fetch(`/__design/screens?${by}=${encodeURIComponent(id)}`).then((res) =>
+  fetch(`/api/design/screens?${by}=${encodeURIComponent(id)}`).then((res) =>
     read<Array<AppScreen>>(res)
   )
 
-/** 올려도 되는 수정인지 */
-export const fetchVerdict = (
+const post = (path: string, body: object) =>
+  fetch(`/api/design/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+
+const bodyOf = (
   { edits, vars }: Changes,
   items: Array<PrItem>,
   warnings: Array<string>
-): Promise<PrVerdict> =>
-  fetch("/__design/pr", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      warnings,
-      items,
-      vars,
-      edits: edits.map((edit) => ({
-        path: pathOf(edit),
-        at: Number(edit.target.id.slice(edit.target.id.lastIndexOf(":") + 1)),
-        from: edit.target.cls,
-        to: codeOf(edit, edits),
-        label: edit.label,
-      })),
-    }),
-  }).then((res) => read<PrVerdict>(res))
+) => ({
+  warnings,
+  items,
+  vars,
+  edits: edits.map((edit) => ({
+    path: pathOf(edit),
+    at: Number(edit.target.id.slice(edit.target.id.lastIndexOf(":") + 1)),
+    from: edit.target.cls,
+    to: codeOf(edit, edits),
+    label: edit.label,
+  })),
+})
+
+/** 올려도 되는 수정인지 */
+export const fetchVerdict = (...args: Parameters<typeof bodyOf>) =>
+  post("pr", bodyOf(...args)).then((res) => read<PrVerdict>(res))
+
+/** 이 편집기에서 PR을 올릴 수 있게 준비돼 있는지 */
+export const fetchReady = () =>
+  fetch("/api/design/ready").then((res) => read<{ ready: boolean }>(res))
+
+export const fetchStatus = (pr: number) =>
+  fetch(`/api/design/status?pr=${pr}`).then((res) => read<PrStatus>(res))
+
+/** PR로 올린다. pr은 이어서 고칠 PR */
+export const submitPr = (
+  form: PrForm & { password: string; pr?: { number: number; sha: string } },
+  ...args: Parameters<typeof bodyOf>
+) =>
+  post("submit", { ...bodyOf(...args), ...form }).then((res) =>
+    read<Pick<UploadedPr, "number" | "url" | "sha">>(res)
+  )

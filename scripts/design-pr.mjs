@@ -1,4 +1,4 @@
-// 디자인 편집기에서 고친 값으로 만들어질 PR을 미리 계산한다. 파일·git은 바꾸지 않는다.
+// 디자인 편집기에서 고친 값으로 만들 PR의 내용을 계산한다. 파일·git은 바꾸지 않는다. (올리기는 design-github.mjs)
 // 배포된 서버에는 레포가 없으므로 파일을 직접 읽지 않고 project로 받는다. (design-server.mjs)
 import { posix } from "node:path"
 
@@ -286,9 +286,7 @@ function bodyOf({ items, screens, reasons, summary, reason, figma }) {
     "",
     "## 📸 스크린샷",
     "",
-    "| Before | After |",
-    "| --- | --- |",
-    "| (올릴 때 자동 첨부) | (올릴 때 자동 첨부) |",
+    "- 없음 (바뀐 값은 위 작업 내용에 있음)",
     "",
     "<br/>",
     "",
@@ -320,7 +318,7 @@ export function verdictOf({ verdict, findings }, screens, warnings) {
   const reasons = [
     ...new Set([
       ...warnings,
-      ...(everywhere ? ["앱 여러 화면에 함께 나오는 공통 요소"] : []),
+      ...(everywhere ? ["앱의 모든 화면에 나오는 부분이 바뀜"] : []),
       ...findings.map((f) => f.reason),
     ]),
   ]
@@ -398,6 +396,10 @@ export async function previewPr(
     verdict,
     reasons,
     screens,
-    files: files.map(({ path, diff }) => ({ path, diff })),
+    files: files.map(({ path, diff, after: code }) => ({
+      path,
+      diff,
+      after: code,
+    })),
   }
 }

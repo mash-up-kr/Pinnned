@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { SUMMARY_MAX, summaryOf } from "./pr"
-import type { PrItem } from "./pr"
+import { SUMMARY_MAX, overallOf, summaryOf } from "./pr"
+import type { PrItem, PrStep } from "./pr"
 
 const item = (
   label: string,
@@ -66,5 +66,32 @@ describe("summaryOf", () => {
     ])
     expect(text).toHaveLength(SUMMARY_MAX)
     expect(text.endsWith("… 외 1개 Size 변경")).toBe(true)
+  })
+})
+
+describe("overallOf", () => {
+  const step = (state: PrStep["state"]): PrStep => ({
+    name: state,
+    state,
+    startedAt: null,
+    finishedAt: null,
+  })
+  const of = (...states: Array<PrStep["state"]>) =>
+    overallOf({ state: "open", steps: states.map(step) })
+
+  it("남은 검사가 있으면 하나가 실패해도 아직 도는 중이다", () => {
+    expect(of("failed", "waiting")).toBe("running")
+    expect(of("done", "running")).toBe("running")
+  })
+
+  it("다 끝났으면 실패가 있는지로 정한다", () => {
+    expect(of("done", "skipped")).toBe("passed")
+    expect(of("done", "failed", "skipped")).toBe("failed")
+  })
+
+  it("병합하거나 닫은 PR은 검사와 상관없다", () => {
+    expect(overallOf({ state: "merged", steps: [step("waiting")] })).toBe(
+      "merged"
+    )
   })
 })

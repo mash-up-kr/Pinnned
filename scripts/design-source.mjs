@@ -292,7 +292,7 @@ export const respond = (request) =>
       const { sources, css } = readProject(src)
       const { plugins, tailwindStylesheet, tailwindFunctions, ...style } =
         JSON.parse(readFileSync(`${root}/.prettierrc`, "utf8"))
-      // ponytail: 배포판은 클래스 순서를 정렬하지 않는다. 결과는 같고 줄 모양만 다르다. PR을 실제로 만들 때 정리한다
+      // ponytail: 배포판은 클래스 순서를 정렬하지 않는다. 결과는 같고 줄 모양만 다르다
       return `${answer}import { format } from "prettier/standalone"
 import * as estree from "prettier/plugins/estree"
 import * as typescript from "prettier/plugins/typescript"

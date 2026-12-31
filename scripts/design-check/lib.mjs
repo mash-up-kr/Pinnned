@@ -41,7 +41,8 @@ const PASS_CLASS = [
 
 /** 바뀐 클래스 하나를 판정한다. 통과면 null, 아니면 FE가 볼 이유. */
 export function classReason(cls, tokens) {
-  if (cls.includes(":")) return `상태·조건에 따라 바뀌는 스타일 \`${cls}\``
+  if (cls.includes(":"))
+    return `눌렸거나 꺼졌을 때처럼 상태에 따라 달라지는 스타일이 바뀜: \`${cls}\``
   if (PASS_CLASS.some((re) => re.test(cls))) return null
   const color = /^(?:text|bg|border(?:-[trblxyse])?)-(.+)$/.exec(cls)
   if (color && tokens.colors.has(color[1])) return null
@@ -234,7 +235,11 @@ export function compareTsx(before, after, tokens) {
   const diffClasses = (node, x, y, ctx) => {
     for (const cls of new Set(classDiff(x, y))) {
       if (ctx === "condClass")
-        add(node, "review", `상태·조건에 따라 바뀌는 스타일 \`${cls}\``)
+        add(
+          node,
+          "review",
+          `눌렸거나 꺼졌을 때처럼 상태에 따라 달라지는 스타일이 바뀜: \`${cls}\``
+        )
       else {
         const reason = classReason(cls, tokens)
         if (reason) add(node, "review", reason)
@@ -329,7 +334,7 @@ function checkFile(file, tokens) {
   if (status !== "M")
     return one("blocked", "파일을 새로 만들거나 지우거나 옮김")
   if (path === "src/app/styles.css")
-    return one("review", "디자인 토큰·전역 스타일이 바뀜")
+    return one("review", "여러 화면이 함께 쓰는 색이나 글자 스타일이 바뀜")
   if (!/^src\/.+\.tsx$/.test(path))
     return one("blocked", "화면 스타일이 아닌 파일이 바뀜")
   if (/\.test\.tsx$/.test(path)) return one("blocked", "테스트 파일이 바뀜")
@@ -338,7 +343,7 @@ function checkFile(file, tokens) {
   if (/^src\/(shared|app)\//.test(path))
     findings.push({
       level: "review",
-      reason: "여러 화면이 함께 쓰는 공용 코드가 바뀜",
+      reason: "여러 화면이 함께 쓰는 공통 요소가 바뀜",
       line: null,
     })
   return findings

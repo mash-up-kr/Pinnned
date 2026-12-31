@@ -40,7 +40,7 @@ import {
 } from "../model/stories"
 import { seedSampleData, seedSession } from "../model/sample"
 import { flowOf } from "../model/styles"
-import { itemsOf } from "../model/pr"
+import { changesKey, itemsOf } from "../model/pr"
 import { subjectsOf, takeSnapshot } from "./Comparison"
 import { BeforeFrame } from "./BeforeFrame"
 import { ChangeReview } from "./ChangeReview"
@@ -49,6 +49,7 @@ import { DesignSystemList } from "./DesignSystemList"
 import { EditPanel } from "./EditPanel"
 import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
+import { SELECT_STYLE } from "./fields"
 import { SplitHandle } from "./SplitHandle"
 import { TokenPanel } from "./TokenPanel"
 import { ResetDialog } from "./ResetDialog"
@@ -56,7 +57,7 @@ import { useScreenShots } from "./useScreenShots"
 import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
 import type { Layer } from "../model/layers"
-import type { PrForm } from "../model/pr"
+import type { PrForm, UploadedPr } from "../model/pr"
 import type { Changes, DesignTokens, TokenKind, Vars } from "../model/tokens"
 import { cn } from "@/shared/lib/utils"
 
@@ -66,6 +67,8 @@ const START = "/map-google"
 const STORAGE_KEY = "design-editor-edits"
 const SCREEN_KEY = "design-editor-screen"
 const FORM_KEY = "design-editor-form"
+const PR_KEY = "design-editor-pr"
+const EMPTY_FORM: PrForm = { summary: "", reason: "", figma: false }
 /** 창보다 크면 줄여서 맞춘다. 숫자는 고른 배율 */
 const ZOOMS = ["fit", 0.5, 0.75, 1, 1.5, 2] as const
 const PICKING = "data-ds-picking"
@@ -191,11 +194,17 @@ export function DesignEditorPage({ css }: { css: string }) {
   // 새로 만든 것을 실행 취소하면 없는 토큰이 된다
   const openToken = tokenId && tokenId in tokens.all ? tokenId : null
   const [form, setForm] = React.useState(() =>
-    load<PrForm>(FORM_KEY, { summary: "", reason: "", figma: false })
+    load<PrForm>(FORM_KEY, EMPTY_FORM)
   )
   React.useEffect(() => {
     localStorage.setItem(FORM_KEY, JSON.stringify(form))
   }, [form])
+  const [uploaded, setUploaded] = React.useState(() =>
+    load<UploadedPr | null>(PR_KEY, null)
+  )
+  React.useEffect(() => {
+    localStorage.setItem(PR_KEY, JSON.stringify(uploaded))
+  }, [uploaded])
   /** 왼쪽 패널에서 Layers가 차지하는 몫. 나머지는 Changes */
   const [layersShare, setLayersShare] = React.useState(0.5)
   /** Design system에서는 거의 다 눌러서 고를 수 있어 접어 두고 Changes를 넓게 쓴다 */
@@ -949,7 +958,9 @@ export function DesignEditorPage({ css }: { css: string }) {
             className="h-8 w-full rounded-lg bg-[#0d99ff] font-semibold text-white disabled:opacity-40"
             onClick={submit}
           >
-            수정 PR 만들기
+            {uploaded?.changes === changesKey({ edits, vars })
+              ? "올린 PR 보기"
+              : "수정 PR 만들기"}
           </button>
         </div>
       </aside>
@@ -991,6 +1002,7 @@ export function DesignEditorPage({ css }: { css: string }) {
                 </span>
               )}
               <select
+                style={SELECT_STYLE}
                 aria-label="Zoom"
                 className="h-6 rounded-[5px] bg-transparent hover:bg-bg-neutral-weak"
                 value={zoom}
@@ -1115,6 +1127,8 @@ export function DesignEditorPage({ css }: { css: string }) {
           count={changeCount}
           onReset={() => {
             setChanges(() => ({ edits: [], vars: {} }))
+            // 앞 수정에 쓴 제목이 다음 수정에 남지 않게 한다
+            setForm(EMPTY_FORM)
             setResetting(false)
           }}
           onClose={() => setResetting(false)}
@@ -1146,6 +1160,8 @@ export function DesignEditorPage({ css }: { css: string }) {
           shots={shots}
           form={form}
           onFormChange={setForm}
+          uploaded={uploaded}
+          onUpload={setUploaded}
           onOpenScreen={openScreen}
           onOpenReview={() => {
             setSubmitting(false)
