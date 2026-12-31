@@ -69,7 +69,7 @@ async function capture(path: string): Promise<Snapshot | null> {
   }
 }
 
-/** 여는 중인 화면. 미리 여는 동안 모아 보기를 열어도 두 번 열지 않는다 */
+/** 여는 중인 화면. 미리 여는 동안 미리보기를 열어도 두 번 열지 않는다 */
 const opening = new Map<string, Promise<Snapshot | null>>()
 
 function captureOnce(path: string) {

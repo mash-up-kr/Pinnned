@@ -9,6 +9,7 @@ import {
   galleryUrl,
   labelOf,
   shownIn,
+  systemUrlOf,
   titleOf,
 } from "./stories"
 import type { StoryModule } from "./stories"
@@ -77,5 +78,27 @@ describe("스토리", () => {
       expect(shownIn(galleryUrl(shown))).toEqual(shown)
     expect(shownIn("/my-page")).toBeNull()
     expect(shownIn("/design?component=없음")).toBeNull()
+  })
+})
+
+describe("systemUrlOf", () => {
+  it("토큰과 공통 컴포넌트는 디자인 시스템 주소로 바꾼다", () => {
+    expect(systemUrlOf("color-red-500")).toBe("/design?component=color")
+    expect(systemUrlOf("text-h6")).toBe("/design?component=typography")
+    expect(systemUrlOf("shared/ui/button-cta.tsx")).toBe(
+      "/design?component=button-cta"
+    )
+  })
+
+  it("디자인 시스템에서 고쳤으면 고친 그 화면을 쓴다", () => {
+    const screen = "/design?component=dialog&story=Default"
+    expect(systemUrlOf("shared/ui/button.tsx", screen)).toBe(screen)
+    expect(systemUrlOf("shared/ui/button.tsx", "/my-page")).toBe(
+      "/design?component=button"
+    )
+  })
+
+  it("디자인 시스템에 없는 것은 null이다", () => {
+    expect(systemUrlOf("pages/my-page/ui/MyPage.tsx", "/my-page")).toBeNull()
   })
 })

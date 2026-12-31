@@ -35,6 +35,7 @@ import {
   isFoundation,
   screenOf,
   shownIn,
+  systemUrlOf,
   titleOf,
 } from "../model/stories"
 import { seedSampleData, seedSession } from "../model/sample"
@@ -219,6 +220,7 @@ export function DesignEditorPage({ css }: { css: string }) {
     itemsOf(edits, tokens, base).map(({ id, key }) => [
       id === key ? "token" : "path",
       key,
+      systemUrlOf(key, edits.find((e) => e.target.id === id)?.screen),
     ]),
     reviewing
   )
@@ -939,7 +941,7 @@ export function DesignEditorPage({ css }: { css: string }) {
             )}
             onClick={() => setReviewing(!reviewing)}
           >
-            바뀌는 화면 모아 보기
+            바뀌는 곳 미리보기
           </button>
           <button
             type="button"

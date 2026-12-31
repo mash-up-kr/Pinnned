@@ -8,9 +8,9 @@ import type { Snapshot } from "./Comparison"
 /** 고치는 손이 이만큼 멈추면 미리 연다 */
 const IDLE = 1000
 
-/** 변경을 쓰는 화면을 떠 둔다. 고치는 동안 뒤에서 미리 열어, 모아 보기를 열면 바로 보인다 */
+/** 변경을 쓰는 화면과 디자인 시스템 화면(system)을 떠 둔다. 고치는 동안 뒤에서 미리 열어, 미리보기를 열면 바로 보인다 */
 export function useScreenShots(
-  wanted: Array<[by: "token" | "path", key: string]>,
+  wanted: Array<[by: "token" | "path", key: string, system: string | null]>,
   isOpen: boolean
 ) {
   /** 변경 → 쓰는 화면들 */
@@ -27,8 +27,9 @@ export function useScreenShots(
   React.useEffect(() => {
     const stopped = new AbortController()
     const run = async () => {
+      const all = JSON.parse(keys) as typeof wanted
       const found = await Promise.all(
-        (JSON.parse(keys) as typeof wanted).map(async ([by, key]) => [
+        all.map(async ([by, key]) => [
           key,
           await fetchScreens(by, key).catch((): Array<AppScreen> => []),
         ])
@@ -36,11 +37,10 @@ export function useScreenShots(
       if (stopped.signal.aborted) return
       const next = Object.fromEntries(found) as Record<string, Array<AppScreen>>
       setUsage(next)
-      const paths = Object.values(next).flatMap((screens) =>
-        screens.flatMap(({ open }) =>
-          open && !taken.current.has(open) ? [open] : []
-        )
-      )
+      const paths = [
+        ...all.map(([, , system]) => system),
+        ...Object.values(next).flatMap((screens) => screens.map((x) => x.open)),
+      ].flatMap((path) => (path && !taken.current.has(path) ? [path] : []))
       await captureScreens(
         [...new Set(paths)],
         (path, shot) => {

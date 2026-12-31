@@ -112,3 +112,15 @@ export function shownIn(url: string): Shown | null {
 /** 변경을 고친 자리로 돌아올 때 쓸 주소. 컴포넌트 화면은 뒤의 이름까지 있어야 찾는다 */
 export const screenOf = ({ pathname, search }: Location) =>
   pathname === GALLERY ? pathname + search : pathname
+
+/** 고친 파일이나 토큰을 디자인 시스템에서 보는 주소. 거기에 없으면 null */
+export function systemUrlOf(key: string, screen?: string): string | null {
+  // 고친 자리가 디자인 시스템이면 그 모습 그대로 보여준다
+  if (screen && shownIn(screen)) return screen
+  if (key.startsWith("text-")) return galleryUrl({ component: "typography" })
+  if (key.startsWith("color-")) return galleryUrl({ component: "color" })
+  const component = /^shared\/ui\/([\w-]+)\.tsx$/.exec(key)?.[1]
+  return component && COMPONENTS.includes(component)
+    ? galleryUrl({ component })
+    : null
+}
