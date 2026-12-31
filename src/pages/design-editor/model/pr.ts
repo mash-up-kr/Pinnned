@@ -26,6 +26,7 @@ export interface PrPreview {
 }
 
 export interface PrForm {
+  /** 비어 있으면 바뀐 내용으로 채운 제목을 쓴다 */
   summary: string
   reason: string
   figma: boolean
@@ -65,6 +66,20 @@ export function itemsOf(
   ]
 }
 
+export const SUMMARY_MAX = 60
+
+/** 디자이너가 제목을 안 써도 무슨 수정인지 알 수 있게 바뀐 내용으로 채운다 */
+export function summaryOf(items: Array<PrItem>) {
+  const all = items.flatMap(({ label, changes }) =>
+    changes.map((change) => `${label} ${change}`)
+  )
+  if (all.length === 0) return ""
+  const rest = all.length > 1 ? ` 외 ${all.length - 1}건` : ""
+  const room = SUMMARY_MAX - rest.length
+  const first = all[0].length > room ? `${all[0].slice(0, room - 1)}…` : all[0]
+  return first + rest
+}
+
 async function read<T>(res: Response): Promise<T> {
   const data = await res.json()
   if (!res.ok) throw new Error(data.message)
@@ -92,7 +107,7 @@ export const fetchPreview = (
     body: JSON.stringify({
       ...form,
       warnings,
-      summary: form.summary.trim(),
+      summary: form.summary.trim() || summaryOf(items),
       reason: form.reason.trim(),
       items,
       vars,
