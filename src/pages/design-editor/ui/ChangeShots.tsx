@@ -175,12 +175,14 @@ export function findShots(
     isDone && opened.length === 0 && !systemUrl && id in snapshots
       ? snapshots[id]
       : undefined
-  const system = systemUrl && shots.get(systemUrl)
   // 색은 그 색을 쓰는 다른 색에도 걸려, 토큰은 제 칸을 찾는다
   const systemSelector = subject.isToken
     ? `[data-token="${id}"]`
     : subject.selector
   const systemMark = subject.isToken ? "" : markOf(systemSelector)
+  const shot = systemUrl ? shots.get(systemUrl) : null
+  // 디자인 시스템의 예시에 없는 부분을 고쳤으면 보여줄 것이 없다
+  const system = shot?.root.querySelector(systemSelector) === null ? null : shot
   // 무엇 때문에 바뀌는지 보이도록 이 변경만 적용한다
   const pair = {
     selector: subject.selector,

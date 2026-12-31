@@ -44,7 +44,8 @@ export function useScreenShots(
       await captureScreens(
         [...new Set(paths)],
         (path, shot) => {
-          taken.current.add(path)
+          // 못 연 화면은 다음에 다시 연다
+          if (shot) taken.current.add(path)
           setShots((prev) => new Map(prev).set(path, shot))
         },
         () => stopped.signal.aborted,

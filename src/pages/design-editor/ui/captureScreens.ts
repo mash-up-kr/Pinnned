@@ -1,10 +1,13 @@
 import { FRAME } from "../model/frame"
 import { seedSession } from "../model/sample"
+import { shownIn } from "../model/stories"
 import { takeSnapshot } from "./Comparison"
 import type { Snapshot } from "./Comparison"
 
 /** 이만큼 조용하면 다 그린 것으로 친다 */
 const QUIET = 800
+/** 디자인 시스템 화면은 코드를 다 받은 뒤에야 그려져, 그때까지 기다린다 */
+const SLOWEST = 20000
 /** 지도처럼 계속 바뀌는 화면은 여기까지만 기다린다 */
 const LONGEST = 7000
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -49,6 +52,12 @@ async function capture(path: string): Promise<Snapshot | null> {
       return null
     const doc = frame.contentDocument
     if (!doc?.body) return null
+    if (shownIn(path)) {
+      const isEmpty = () => !doc.querySelector("main > *")
+      const until = performance.now() + SLOWEST
+      while (isEmpty() && performance.now() < until) await wait(100)
+      if (isEmpty()) return null
+    }
     let last = performance.now()
     const start = last
     const observer = new MutationObserver(() => (last = performance.now()))
