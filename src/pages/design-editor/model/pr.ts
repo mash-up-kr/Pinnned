@@ -12,17 +12,10 @@ export interface AppScreen {
   everywhere?: boolean
 }
 
-/** scripts/design-pr.mjs의 previewPr 결과 */
-export interface PrPreview {
-  title: string
-  branch: string
-  base: string
-  body: string
+/** scripts/design-pr.mjs의 previewPr 결과 가운데 편집기가 쓰는 것 */
+export interface PrVerdict {
   verdict: "pass" | "review" | "blocked"
   reasons: Array<string>
-  /** 고친 파일이나 토큰 → 그것을 쓰는 화면 */
-  screens: Record<string, Array<AppScreen>>
-  files: Array<{ path: string; diff: Array<string> }>
 }
 
 export interface PrForm {
@@ -95,20 +88,17 @@ export const fetchScreens = (
     read<Array<AppScreen>>(res)
   )
 
-export const fetchPreview = (
+/** 올려도 되는 수정인지 */
+export const fetchVerdict = (
   { edits, vars }: Changes,
   items: Array<PrItem>,
-  form: PrForm,
   warnings: Array<string>
-): Promise<PrPreview> =>
+): Promise<PrVerdict> =>
   fetch("/__design/pr", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      ...form,
       warnings,
-      summary: form.summary.trim() || summaryOf(items),
-      reason: form.reason.trim(),
       items,
       vars,
       edits: edits.map((edit) => ({
@@ -119,4 +109,4 @@ export const fetchPreview = (
         label: edit.label,
       })),
     }),
-  }).then((res) => read<PrPreview>(res))
+  }).then((res) => read<PrVerdict>(res))

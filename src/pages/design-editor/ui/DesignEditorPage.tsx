@@ -222,7 +222,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       key,
       systemUrlOf(key, edits.find((e) => e.target.id === id)?.screen),
     ]),
-    reviewing
+    reviewing || submitting
   )
   const isSplit =
     wantsBefore &&
@@ -1136,14 +1136,21 @@ export function DesignEditorPage({ css }: { css: string }) {
       )}
       {submitting && (
         <PrDialog
+          css={css}
           subjects={subjects}
           edits={edits}
           tokens={tokens}
           base={base}
           snapshots={snapshots}
+          usage={usage}
+          shots={shots}
           form={form}
           onFormChange={setForm}
           onOpenScreen={openScreen}
+          onOpenReview={() => {
+            setSubmitting(false)
+            setReviewing(true)
+          }}
           onClose={() => setSubmitting(false)}
         />
       )}

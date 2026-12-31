@@ -62,38 +62,12 @@ export function takeSnapshot(doc: Document): Snapshot {
   return { html: `<!doctype html>${root.outerHTML}`, root }
 }
 
-const SCALE = 0.62
-
 const pageOf = (snapshot: Snapshot, css: string) =>
   snapshot.html.replace(
     "</head>",
     () =>
       `<style>*,::before,::after{animation-delay:0s !important;animation-duration:0s !important;animation-iteration-count:1 !important}html{scrollbar-width:none}${css}</style></head>`
   )
-
-/** 한 화면에서 고친 것들은 한 장으로 묶는다. 떠 둔 화면이 없으면 missing */
-function groupShots(
-  subjects: Array<Subject>,
-  snapshots: Partial<Record<string, Snapshot>>
-) {
-  const shots: Array<{
-    snapshot: Snapshot
-    subject: Subject
-    labels: Array<string>
-  }> = []
-  const missing: Array<Subject> = []
-  for (const subject of subjects) {
-    const shown = shots.find(({ snapshot }) =>
-      snapshot.root.querySelector(subject.selector)
-    )
-    const snapshot = snapshots[subject.id]
-    if (shown) shown.labels.push(subject.label)
-    else if (snapshot)
-      shots.push({ snapshot, subject, labels: [subject.label] })
-    else missing.push(subject)
-  }
-  return { shots, missing }
-}
 
 /** 기준 화면과 좁은 안드로이드 휴대폰 */
 const WIDTHS = [FRAME.width, 360]
@@ -105,7 +79,11 @@ export async function checkLayout(
   tokens: DesignTokens,
   snapshots: Record<string, Snapshot>
 ): Promise<Array<string>> {
-  const { missing } = groupShots(subjects, snapshots)
+  const missing = subjects.filter(
+    ({ id, selector }) =>
+      !(id in snapshots) &&
+      !Object.values(snapshots).some((x) => x.root.querySelector(selector))
+  )
   // 공통 요소는 화면마다 다르게 깨질 수 있어 떠 둔 화면을 모두 본다
   const pages = [
     ...new Set(
@@ -215,13 +193,13 @@ export function Shot({
   selector,
   css,
   title,
-  scale = SCALE,
+  scale,
 }: {
   snapshot: Snapshot
   selector: string
   css: string
   title: string
-  scale?: number
+  scale: number
 }) {
   return (
     <figure className="flex flex-col gap-1.5">
@@ -243,49 +221,5 @@ export function Shot({
         />
       </div>
     </figure>
-  )
-}
-
-export function Comparison({
-  subjects,
-  edits,
-  tokens,
-  snapshots,
-}: {
-  subjects: Array<Subject>
-  edits: Array<Edit>
-  tokens: DesignTokens
-  snapshots: Record<string, Snapshot>
-}) {
-  const { shots, missing } = groupShots(subjects, snapshots)
-
-  return (
-    <div className="flex flex-col gap-4">
-      {shots.map(({ snapshot, subject: { id, selector }, labels }) => (
-        <div key={id}>
-          <p className="pb-2 font-semibold">{labels.join(", ")}</p>
-          <div className="flex gap-4">
-            <Shot
-              snapshot={snapshot}
-              selector={selector}
-              css=""
-              title="Before"
-            />
-            <Shot
-              snapshot={snapshot}
-              selector={selector}
-              css={previewCss(edits, tokens, snapshot.root)}
-              title="After"
-            />
-          </div>
-        </div>
-      ))}
-      {missing.length > 0 && (
-        <p className="text-fg-neutral-solid">
-          비교 화면이 아직 없어요: {missing.map((s) => s.label).join(", ")}.
-          쓰는 화면을 연 뒤 다시 수정 PR 올리기를 누르면 보여요.
-        </p>
-      )}
-    </div>
   )
 }
