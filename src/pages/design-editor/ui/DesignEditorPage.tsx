@@ -1,6 +1,12 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { MousePointer2, Play, RotateCcw, Undo2 } from "lucide-react"
+import {
+  ChevronDown,
+  MousePointer2,
+  Play,
+  RotateCcw,
+  Undo2,
+} from "lucide-react"
 
 import {
   MAIN,
@@ -53,7 +59,7 @@ import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
 import type { Layer } from "../model/layers"
 import type { PrForm } from "../model/pr"
-import type { Changes, DesignTokens, Vars } from "../model/tokens"
+import type { Changes, DesignTokens, TokenKind, Vars } from "../model/tokens"
 import { cn } from "@/shared/lib/utils"
 
 // 로그인한 사용자가 처음 만나는 화면. 여기서부터는 앱 안에서 직접 눌러 이동한다
@@ -124,9 +130,8 @@ export function DesignEditorPage({ css }: { css: string }) {
   const [shown, setShown] = React.useState(() => shownIn(startUrl))
   /** 창에 실제로 열려 있는 것이 Design system인지. 새 화면이 열릴 때까지는 앞의 화면이 남아 있다 */
   const [isSystemOpen, setSystemOpen] = React.useState(!!shown)
-  const foundation =
-    shown && isFoundation(shown.component) ? shown.component : undefined
-  /** Design system과 Pages를 오갈 때 다시 열 화면 */
+  const foundation = !!shown && isFoundation(shown.component)
+  /** Design system과 Service를 오갈 때 다시 열 화면 */
   const last = React.useRef({
     system: shown ? startUrl : galleryUrl({ component: FOUNDATIONS[0] }),
     page: shown ? START : startUrl,
@@ -158,7 +163,13 @@ export function DesignEditorPage({ css }: { css: string }) {
     setChanges((prev) => ({ ...prev, edits: update(prev.edits) }), key)
   }
   /** 오른쪽 패널에 열어 둔 토큰의 CSS 변수 이름 */
-  const [tokenId, setOpenToken] = React.useState<string | null>(null)
+  const [tokenId, setTokenId] = React.useState<string | null>(null)
+  /** 오른쪽 패널에서 새로 만드는 토큰의 종류 */
+  const [creating, setCreating] = React.useState<TokenKind | null>(null)
+  const setOpenToken = React.useCallback((id: string | null) => {
+    setTokenId(id)
+    setCreating(null)
+  }, [])
   // 새로 만든 것을 실행 취소하면 없는 토큰이 된다
   const openToken = tokenId && tokenId in tokens.all ? tokenId : null
   const [form, setForm] = React.useState(() =>
@@ -169,6 +180,11 @@ export function DesignEditorPage({ css }: { css: string }) {
   }, [form])
   /** 왼쪽 패널에서 Layers가 차지하는 몫. 나머지는 Changes */
   const [layersShare, setLayersShare] = React.useState(0.5)
+  /** Design system에서는 거의 다 눌러서 고를 수 있어 접어 두고 Changes를 넓게 쓴다 */
+  const [openLayers, setOpenLayers] = React.useState({
+    system: false,
+    page: true,
+  })
   const [layers, setLayers] = React.useState<Array<Layer>>([])
   /** Changes에서 눌러 찾아가는 레이어. 화면이 열리면 고른다 */
   const wanted = React.useRef<Target | null>(null)
@@ -517,7 +533,17 @@ export function DesignEditorPage({ css }: { css: string }) {
     if (!sheets || !win || !picking) return
     const doc = win.document
     const markOf = (e: Event) =>
-      (e.target as Element).closest("[data-ds],[data-token]")
+      (e.target as Element).closest("[data-ds],[data-token],[data-create]")
+    const pick = (e: Event) => {
+      const el = markOf(e)
+      const token = el?.getAttribute("data-token") ?? null
+      const kind = el?.getAttribute("data-create") as TokenKind | null
+      select(foundation ? null : el)
+      if (foundation) {
+        setOpenToken(token)
+        setCreating(kind)
+      }
+    }
     const clearHover = () =>
       doc.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
     const block = (e: Event) => {
@@ -533,24 +559,28 @@ export function DesignEditorPage({ css }: { css: string }) {
       // 클릭을 막으면 숫자 칸이 닫히지 않아 쓰던 계산식이 사라진다
       if (document.activeElement instanceof HTMLInputElement)
         document.activeElement.blur()
-      if (e.button !== 0) return
-      const el = markOf(e)
-      const token = el?.getAttribute("data-token") ?? null
-      select(token ? null : el)
-      if (token || foundation) setOpenToken(token)
+      if (e.button === 0) pick(e)
+    }
+    // 키보드(Tab, Enter)로 누르면 pointerdown 없이 click만 온다
+    const onClick = (e: MouseEvent) => {
+      if (!e.isTrusted) return
+      block(e)
+      if (e.detail === 0) pick(e)
     }
     const onOver = (e: Event) => {
       clearHover()
       markOf(e)?.setAttribute(HOVER, "")
     }
     doc.documentElement.setAttribute(PICKING, "")
-    const blocked = ["pointerup", "mousedown", "mouseup", "click"]
+    const blocked = ["pointerup", "mousedown", "mouseup"]
     for (const type of blocked) win.addEventListener(type, block, true)
+    win.addEventListener("click", onClick, true)
     win.addEventListener("pointerdown", onDown, true)
     win.addEventListener("pointerover", onOver, true)
     doc.documentElement.addEventListener("mouseleave", clearHover)
     return () => {
       for (const type of blocked) win.removeEventListener(type, block, true)
+      win.removeEventListener("click", onClick, true)
       win.removeEventListener("pointerdown", onDown, true)
       win.removeEventListener("pointerover", onOver, true)
       doc.documentElement.removeEventListener("mouseleave", clearHover)
@@ -558,7 +588,7 @@ export function DesignEditorPage({ css }: { css: string }) {
       clearHover()
       select(null)
     }
-  }, [sheets, picking, foundation, select])
+  }, [sheets, picking, foundation, select, setOpenToken])
 
   const target = React.useMemo(
     () => (selected ? parseTarget(selected.getAttribute(mark) ?? "") : null),
@@ -717,6 +747,8 @@ export function DesignEditorPage({ css }: { css: string }) {
   const changeCount = items.reduce((n, { changes }) => n + changes.length, 0)
   /** 색·글자 목록에는 고를 레이어가 없다 */
   const hasLayers = picking && !foundation
+  const mode = shown ? "system" : "page"
+  const isLayersOpen = hasLayers && openLayers[mode]
   const segment = "h-6 flex-1 rounded-[5px] disabled:opacity-40"
 
   return createPortal(
@@ -800,33 +832,51 @@ export function DesignEditorPage({ css }: { css: string }) {
         )}
         {hasLayers && (
           <section
-            className="min-h-0 basis-0 overflow-y-auto"
-            style={{ flexGrow: layersShare }}
+            className={cn(
+              isLayersOpen
+                ? "min-h-0 basis-0 overflow-y-auto"
+                : "shrink-0 border-b border-stroke-neutral-weak"
+            )}
+            style={{ flexGrow: isLayersOpen ? layersShare : 0 }}
           >
-            <h2 className="flex h-10 items-center px-4 font-semibold">
-              Layers
+            <h2 className="sticky top-0 bg-bg-neutral-weak font-semibold">
+              <button
+                type="button"
+                aria-expanded={isLayersOpen}
+                className="flex h-10 w-full items-center justify-between pr-3 pl-4 hover:bg-bg-neutral-solid"
+                onClick={() =>
+                  setOpenLayers({ ...openLayers, [mode]: !isLayersOpen })
+                }
+              >
+                Layers
+                <ChevronDown
+                  className={cn("size-4", !isLayersOpen && "-rotate-90")}
+                />
+              </button>
             </h2>
-            <LayerList
-              layers={layers}
-              selected={selected}
-              onSelect={(el) => {
-                select(el)
-                el.scrollIntoView({ block: "nearest" })
-              }}
-              onHover={(el) => {
-                const doc = frameRef.current?.contentDocument
-                doc?.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
-                el?.setAttribute(HOVER, "")
-              }}
-            />
+            {isLayersOpen && (
+              <LayerList
+                layers={layers}
+                selected={selected}
+                onSelect={(el) => {
+                  select(el)
+                  el.scrollIntoView({ block: "nearest" })
+                }}
+                onHover={(el) => {
+                  const doc = frameRef.current?.contentDocument
+                  doc?.querySelector(`[${HOVER}]`)?.removeAttribute(HOVER)
+                  el?.setAttribute(HOVER, "")
+                }}
+              />
+            )}
           </section>
         )}
-        {hasLayers && (
+        {isLayersOpen && (
           <SplitHandle share={layersShare} onChange={setLayersShare} />
         )}
         <section
           className="min-h-0 basis-0 overflow-y-auto"
-          style={{ flexGrow: hasLayers ? 1 - layersShare : 1 }}
+          style={{ flexGrow: isLayersOpen ? 1 - layersShare : 1 }}
         >
           <div className="sticky top-0 flex h-10 items-center justify-between bg-bg-neutral-weak pr-2 pl-4">
             <h2 className="flex items-center gap-1.5 font-semibold">
@@ -1010,24 +1060,25 @@ export function DesignEditorPage({ css }: { css: string }) {
             />
           ) : (
             <>
-              {!openToken && (
+              {!openToken && !creating && (
                 <p className="p-4 text-fg-neutral-solid">
                   {hidden && shown
                     ? `"${hidden.label}"은(는) 지금 화면에 없어요. 왼쪽 목록에서 그 컴포넌트를 다시 열어 주세요.`
                     : hidden
                       ? `"${hidden.label}"은(는) 지금 화면에 없어요. Preview(P)에서 ${hidden.path?.length ? `${hidden.path.map((name) => `"${name}"`).join(" → ")}을(를) 누른` : "메뉴나 창을 열거나 상태를 바꾼"} 뒤 Edit(V)을 누르면 바로 선택돼요.`
                       : foundation
-                        ? "고칠 것을 화면이나 아래 목록에서 선택해 주세요. 쓰는 화면이 모두 함께 바뀌어요."
+                        ? "고칠 것을 가운데에서 선택해 주세요. 쓰는 화면이 모두 함께 바뀌어요."
                         : picking
                           ? "고칠 레이어를 화면에서 선택해 주세요."
                           : "앱을 실제처럼 눌러 고칠 화면으로 이동한 뒤, 왼쪽에서 Edit(V)을 눌러 레이어를 선택해 주세요."}
                 </p>
               )}
               <TokenPanel
-                kind={foundation}
                 tokens={tokens}
                 open={openToken}
+                creating={creating}
                 onOpen={setOpenToken}
+                onClose={() => setOpenToken(null)}
                 onOpenScreen={openScreen}
                 onChange={changeToken}
               />

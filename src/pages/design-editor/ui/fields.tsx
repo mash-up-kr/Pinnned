@@ -200,14 +200,10 @@ export function ModeSelect({
 export function TokenList<T extends { name: string; value?: string }>({
   tokens,
   selected,
-  noteOf,
-  isChanged,
   onPick,
 }: {
   tokens: Array<T>
   selected?: string
-  noteOf?: (token: T) => string
-  isChanged?: (token: T) => boolean
   onPick: (token: T) => void
 }) {
   const currentRef = React.useRef<HTMLButtonElement>(null)
@@ -235,19 +231,7 @@ export function TokenList<T extends { name: string; value?: string }>({
                 style={{ backgroundColor: token.value }}
               />
             )}
-            <span
-              className={cn(
-                "truncate",
-                isChanged?.(token) && "font-semibold text-[#0d99ff]"
-              )}
-            >
-              {token.name}
-            </span>
-            {noteOf && (
-              <span className="ml-auto shrink-0 text-fg-neutral-solid">
-                {noteOf(token)}
-              </span>
-            )}
+            <span className="truncate">{token.name}</span>
           </button>
         </li>
       ))}

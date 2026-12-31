@@ -184,6 +184,22 @@ it("고친 토큰은 실제 값으로 풀어 화면 전체에 넣는다", () => 
   expect(preview({})).toBe("")
 })
 
+it("토큰 목록에 적힌 값은 미리보기에서만 새 값으로 바뀐다", () => {
+  const root = document.createElement("div")
+  root.innerHTML = '<button data-token="color-bg-brand-solid"></button>'
+  const vars = {
+    "color-bg-brand-solid": "var(--color-red-500)",
+    "text-h5": "19px",
+  }
+  expect(previewCss([], parseTokens(css, vars), root)).toContain(
+    '[data-token="color-bg-brand-solid"]{--note:"red-500";'
+  )
+  // 화면에 없는 토큰은 적지 않는다
+  expect(previewCss([], parseTokens(css, vars), root)).not.toContain(
+    '[data-token="text-h5"]'
+  )
+})
+
 /** 미리보기 CSS가 이 요소에 마지막으로 남기는 값 */
 function shown(el: Element, edits: Array<Edit>) {
   const now: Record<string, string> = {}

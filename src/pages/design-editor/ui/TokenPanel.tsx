@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronLeft, Plus } from "lucide-react"
+import { X } from "lucide-react"
 
 import { parseHex } from "../model/color"
 import { nextStep } from "../model/history"
@@ -7,12 +7,9 @@ import { WEIGHTS } from "../model/styles"
 import {
   aliasOf,
   aliasTo,
-  idOf,
   isSemantic,
   nameProblem,
   newVars,
-  textNote,
-  valueText,
 } from "../model/tokens"
 import { NumberField } from "./NumberField"
 import { Usage } from "./PrDialog"
@@ -32,77 +29,77 @@ const SIZES = [
   ["--letter-spacing", "Letter spacing", "|A|", -10, 50, 0.1],
 ] as const
 
+const CREATE = {
+  semantic: ["Semantic color", "Create variable"],
+  palette: ["Color palette", "Create variable"],
+  text: ["Text styles", "Create style"],
+} as const
+
+/** 이름을 적어 새 토큰을 만든다. 만들면 바로 그 토큰을 연다 */
 function Create({
   kind,
-  title,
-  button,
   tokens,
-  children,
   onChange,
-  onOpen,
+  onCreated,
+  onClose,
 }: {
   kind: TokenKind
-  title: string
-  button: string
   tokens: DesignTokens
-  children: React.ReactNode
   onChange: OnChange
-  onOpen: (id: string) => void
+  onCreated: (id: string) => void
+  onClose: () => void
 }) {
-  const [name, setName] = React.useState<string | null>(null)
+  const [name, setName] = React.useState("")
   const hintId = React.useId()
-  const problem = nameProblem(kind, name ?? "", tokens)
+  const problem = nameProblem(kind, name, tokens)
+  const [title, button] = CREATE[kind]
   return (
     <Section
-      title={title}
+      title={button}
+      hint={title}
       action={
-        <IconButton
-          label={`${button} (${title})`}
-          title={button}
-          aria-expanded={name !== null}
-          onClick={() => setName(name === null ? "" : null)}
-        >
-          <Plus className="size-3.5" />
+        <IconButton label="Close" onClick={onClose}>
+          <X className="size-4" />
         </IconButton>
       }
     >
-      {name !== null && (
-        <form
-          className="flex flex-col gap-1.5 pb-1"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (problem) return
-            onChange(newVars(kind, name, tokens))
-            onOpen(`${kind === "text" ? "text" : "color"}-${name}`)
-          }}
-        >
-          <div className="flex gap-2">
-            <input
-              type="text"
-              aria-label="Name"
-              aria-describedby={hintId}
-              placeholder="Name"
-              autoFocus
-              autoComplete="off"
-              spellCheck={false}
-              className="h-6 min-w-0 flex-1 rounded-[5px] border border-transparent bg-bg-neutral-solid px-2 outline-none focus:border-[#0d99ff]"
-              value={name}
-              onChange={(e) => setName(e.target.value.trim())}
-            />
-            <button
-              type="submit"
-              disabled={problem !== ""}
-              className="h-6 shrink-0 rounded-[5px] bg-[#0d99ff] px-2 font-semibold text-white disabled:opacity-40"
-            >
-              {button}
-            </button>
-          </div>
-          <p id={hintId} className="min-h-4 text-fg-neutral-solid">
-            {problem}
-          </p>
-        </form>
-      )}
-      {children}
+      <form
+        className="flex flex-col gap-1.5 pb-1"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose()
+        }}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (problem) return
+          onChange(newVars(kind, name, tokens))
+          onCreated(`${kind === "text" ? "text" : "color"}-${name}`)
+        }}
+      >
+        <div className="flex gap-2">
+          <input
+            type="text"
+            aria-label="Name"
+            aria-describedby={hintId}
+            placeholder="Name"
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            className="h-6 min-w-0 flex-1 rounded-[5px] border border-transparent bg-bg-neutral-solid px-2 outline-none focus:border-[#0d99ff]"
+            value={name}
+            onChange={(e) => setName(e.target.value.trim())}
+          />
+          <button
+            type="submit"
+            disabled={problem !== ""}
+            className="h-6 shrink-0 rounded-[5px] bg-[#0d99ff] px-2 font-semibold text-white disabled:opacity-40"
+          >
+            Create
+          </button>
+        </div>
+        <p id={hintId} className="min-h-4 text-fg-neutral-solid">
+          {problem}
+        </p>
+      </form>
     </Section>
   )
 }
@@ -163,13 +160,13 @@ function HexField({
 function Detail({
   id,
   tokens,
-  onBack,
+  onClose,
   onOpenScreen,
   onChange,
 }: {
   id: string
   tokens: DesignTokens
-  onBack: () => void
+  onClose: () => void
   onOpenScreen: (path: string) => void
   onChange: OnChange
 }) {
@@ -182,19 +179,19 @@ function Detail({
 
   return (
     <div>
-      <div className="flex items-center gap-1 px-2 py-3">
-        <IconButton label="Back" autoFocus onClick={onBack}>
-          <ChevronLeft className="size-4" />
-        </IconButton>
+      <div className="flex items-center justify-between gap-1 py-3 pr-2 pl-4">
         <h2 className="min-w-0 truncate font-semibold" title={name}>
           {name}
         </h2>
+        <IconButton label="Close" autoFocus onClick={onClose}>
+          <X className="size-4" />
+        </IconButton>
       </div>
       <div className="px-4 pb-3">
         {screens?.length === 0 && (
           <Hint>
-            아직 쓰는 화면이 없어요. Pages에서 레이어를 골라 {name}을(를) 고르면
-            화면에 나와요.
+            아직 쓰는 화면이 없어요. Service에서 레이어를 골라 {name}을(를)
+            고르면 화면에 나와요.
           </Hint>
         )}
         {screens && screens.length > 0 && (
@@ -296,82 +293,46 @@ function Detail({
   )
 }
 
-/** 색과 글자 스타일 자체를 고치고 새로 만든다. 쓰는 화면이 모두 함께 바뀐다 */
+/** 가운데에서 고른 색이나 글자 스타일을 고치거나 새로 만든다. 쓰는 화면이 모두 함께 바뀐다 */
 export function TokenPanel({
-  kind,
   tokens,
   open,
+  creating,
   onOpen,
+  onClose,
   onOpenScreen,
   onChange,
 }: {
-  /** 목록으로 보여줄 것. 없으면 열어 둔 토큰만 */
-  kind?: string
   tokens: DesignTokens
   /** 열어 둔 토큰의 CSS 변수 이름 */
   open: string | null
-  onOpen: (id: string | null) => void
+  creating: TokenKind | null
+  onOpen: (id: string) => void
+  onClose: () => void
   onOpenScreen: (path: string) => void
   onChange: OnChange
 }) {
-  // 새로 만든 것을 실행 취소하면 없는 토큰이 된다
-  if (open && open in tokens.all)
+  if (open)
     return (
       <Detail
         key={open}
         id={open}
         tokens={tokens}
-        onBack={() => onOpen(null)}
+        onClose={onClose}
         onOpenScreen={onOpenScreen}
         onChange={onChange}
       />
     )
-  const changed = new Set(Object.keys(tokens.vars).map(idOf))
-  const colorSection = (
-    of: TokenKind,
-    title: string,
-    has: (name: string) => boolean
-  ) => (
-    <Create
-      kind={of}
-      title={title}
-      button="Create variable"
-      tokens={tokens}
-      onChange={onChange}
-      onOpen={onOpen}
-    >
-      <TokenList
-        tokens={tokens.colors.filter((c) => has(c.name))}
-        noteOf={({ name }) => valueText(tokens.all[`color-${name}`])}
-        isChanged={({ name }) => changed.has(`color-${name}`)}
-        onPick={({ name }) => onOpen(`color-${name}`)}
-      />
-    </Create>
-  )
-  if (kind === "color")
-    return (
-      <>
-        {colorSection("semantic", "Semantic color", isSemantic)}
-        {colorSection("palette", "Color palette", isPalette)}
-      </>
-    )
   return (
-    kind === "typography" && (
+    creating && (
       <Create
-        kind="text"
-        title="Text styles"
-        button="Create style"
+        key={creating}
+        kind={creating}
         tokens={tokens}
         onChange={onChange}
-        onOpen={onOpen}
-      >
-        <TokenList
-          tokens={tokens.texts}
-          noteOf={textNote}
-          isChanged={({ name }) => changed.has(`text-${name}`)}
-          onPick={({ name }) => onOpen(`text-${name}`)}
-        />
-      </Create>
+        onCreated={onOpen}
+        onClose={onClose}
+      />
     )
   )
 }

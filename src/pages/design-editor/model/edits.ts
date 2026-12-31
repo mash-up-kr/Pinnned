@@ -10,6 +10,7 @@ import {
   spacing,
   styleOf,
 } from "./styles"
+import { idOf, noteOf } from "./tokens"
 import type { Flow, StyleProp } from "./styles"
 import type { DesignTokens, TextToken } from "./tokens"
 import { cn } from "@/shared/lib/utils"
@@ -516,11 +517,19 @@ export function previewCss(
     ([name, raw]) =>
       `--${name}:${tokens.colors.find((c) => `color-${c.name}` === name)?.value ?? raw}`
   )
+  // 토큰 목록에 글자로 적힌 값도 색처럼 고친 화면에서만 바뀐다
+  const notes = [...new Set(Object.keys(tokens.vars).map(idOf))]
+    .filter((id) => root.querySelector(`[data-token="${id}"]`))
+    .map(
+      (id) =>
+        `[data-token="${id}"]{--note:${quote(noteOf(id, tokens))};--note-color:#0d99ff;--note-shown:visible}`
+    )
   const of = (isKind: (kind: Target["kind"]) => boolean) =>
     edits.filter((e) => isKind(e.target.kind))
   // 코드에서처럼 원본 < 종류 < 쓰는 쪽 순서로 이기게 뒤에 넣는다
   return [
     ...(vars.length > 0 ? [`:root{${vars.join(";")}}`] : []),
+    ...notes,
     ...of((kind) => kind === "c").flatMap((e) =>
       rulesFor(e, markedBy(MAIN, e.target))
     ),

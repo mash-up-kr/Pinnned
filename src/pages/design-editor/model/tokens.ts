@@ -204,6 +204,12 @@ export function valueText(raw: string): string {
 export const textNote = ({ weight, size, lineHeight }: TextToken): string =>
   `${WEIGHTS[weight] ?? weight} · ${parseFloat(size)}/${parseFloat(lineHeight)}`
 
+/** 토큰 이름 옆에 적는 값. 색은 가리키는 색이나 색 코드, 글자는 굵기와 크기 */
+export const noteOf = (id: string, { all, texts }: DesignTokens): string => {
+  const text = texts.find(({ name }) => id === `text-${name}`)
+  return text ? textNote(text) : valueText(all[id])
+}
+
 /** 글자 스타일 하나를 이루는 네 변수는 앞부분이 같다 */
 export const idOf = (name: string): string => name.replace(/--.*/, "")
 
