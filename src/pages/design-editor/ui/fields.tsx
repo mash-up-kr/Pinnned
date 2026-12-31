@@ -6,6 +6,15 @@ import { NumberField } from "./NumberField"
 import type { LengthProp, Prop, Values } from "../model/edits"
 import { cn } from "@/shared/lib/utils"
 
+/** Safari는 선택 칸을 제 모양으로 그려, 화살표까지 직접 그린다 */
+export const SELECT_STYLE: React.CSSProperties = {
+  appearance: "none",
+  backgroundImage: `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" stroke="#4e5568" stroke-width="1.5"><path d="m3 4.5 3 3 3-3"/></svg>')}")`,
+  backgroundRepeat: "no-repeat",
+  backgroundPosition: "right 4px center",
+  paddingRight: 20,
+}
+
 export const LOCKED = "상황에 따라 달라지는 값이라 FE에게 요청해 주세요"
 
 /** 패널의 칸들이 함께 보는 값과 바꾸는 법 */

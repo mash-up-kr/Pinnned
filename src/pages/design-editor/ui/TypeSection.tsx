@@ -10,6 +10,7 @@ import {
   IconButton,
   LengthField,
   ReadOnly,
+  SELECT_STYLE,
   Section,
 } from "./fields"
 import type { TextToken } from "../model/tokens"
@@ -37,6 +38,7 @@ function Select({
   const off = locked(prop)
   return (
     <select
+      style={SELECT_STYLE}
       aria-label={label}
       title={off ?? label}
       disabled={Boolean(off)}

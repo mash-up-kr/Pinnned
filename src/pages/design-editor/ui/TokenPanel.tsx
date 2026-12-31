@@ -15,7 +15,14 @@ import {
 } from "../model/tokens"
 import { NumberField } from "./NumberField"
 import { Usage } from "./PrDialog"
-import { Field, Hint, IconButton, Section, TokenList } from "./fields"
+import {
+  Field,
+  Hint,
+  IconButton,
+  SELECT_STYLE,
+  Section,
+  TokenList,
+} from "./fields"
 import { useScreens } from "./useScreens"
 import type { DesignTokens, TokenKind, Vars } from "../model/tokens"
 import { cn } from "@/shared/lib/utils"
@@ -229,6 +236,7 @@ function Detail({
           <div className="grid grid-cols-2 gap-2">
             <Field label="Weight">
               <select
+                style={SELECT_STYLE}
                 aria-label="Weight"
                 className={cn(
                   "h-6 w-full min-w-0 rounded-[5px] bg-bg-neutral-solid px-1.5",

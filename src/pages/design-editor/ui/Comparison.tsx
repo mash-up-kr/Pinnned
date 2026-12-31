@@ -55,6 +55,22 @@ export function takeSnapshot(doc: Document): Snapshot {
     img.src = canvas.toDataURL("image/jpeg", 0.8)
     videos[i].replaceWith(img)
   })
+  // 지도의 지역 색은 canvas에 그린다. 복사하면 그린 것이 사라진다
+  const canvases = root.querySelectorAll("canvas")
+  doc.querySelectorAll("canvas").forEach((canvas, i) => {
+    const img = document.createElement("img")
+    for (const { name, value } of canvases[i].attributes)
+      img.setAttribute(name, value)
+    // 앱의 img 공통 스타일(max-width: 100%)에 줄지 않게 한다
+    img.style.maxWidth = "none"
+    try {
+      img.src = canvas.toDataURL()
+    } catch {
+      // 다른 사이트의 그림이 섞인 canvas는 읽을 수 없다
+      return
+    }
+    canvases[i].replaceWith(img)
+  })
   for (const el of root.querySelectorAll(
     `script,iframe,link[rel*=preload],[data-testid="tanstack_devtools"]`
   ))
