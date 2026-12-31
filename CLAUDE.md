@@ -12,6 +12,7 @@ TanStack Start(SSR) · React 19 · TS strict · Tailwind 4 · shadcn/ui · pnpm.
 ## Branches
 
 - 작업 브랜치는 `dev`에서 따고 `dev`로 PR(→ dev.pinnned.co.kr). `main`은 운영(→ www, 앱 WebView)이며 `release-pr.yml`의 dev → main PR(merge commit)로만 반영. 매주 월요일 자동 검토·CI 통과 시 자동 병합되고, 로그인·업로드·저장 파일이 바뀌면 사람이 병합한다(보류는 `hold` 라벨). hotfix만 main 직행 후 dev에 병합.
+- 버전: 운영 배포가 성공하면 `deploy.yml`이 태그·GitHub 릴리즈를 만든다(`v1.0`부터 두 자리). `feat`가 있으면 뒷자리를 올리고, 수정만 있으면 만들지 않고 다음 릴리즈의 "고친 것"에 싣는다. 앞자리는 `deploy.yml` 수동 실행(main, major 체크)으로만. `feat`·`fix`·`hotfix`·`perf` 커밋 제목은 패치노트에 그대로 공개되니 사용자가 겪는 변화가 아니면 `ci`·`chore` 등으로 적는다.
 
 ## Rules (`.claude/rules`, 자동 로드)
 

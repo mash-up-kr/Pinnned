@@ -23,6 +23,7 @@ Source of truth is `.claude/`. This file is a map. Do not restate rules here.
 - Any commit request → follow `.claude/skills/commit/SKILL.md`. Any PR request → `.claude/skills/pr/SKILL.md`. Natural-language skill triggers are unreliable; follow the file regardless.
 - Change only what the request requires. Reuse `src/shared` code and design tokens before adding anything new.
 - Branch from `dev` and open PRs to `dev` (dev deploy). `main` is production; it only receives the `release-pr.yml` dev → main PR (merge commit) or hotfixes. That PR auto-merges every Monday after automated review and CI, unless login/upload/data-saving files changed or it has the `hold` label.
+- Versions: after a successful production deploy, `deploy.yml` creates the tag and GitHub release (two digits, from `v1.0`). A `feat` bumps the second digit; fix-only deploys create nothing and their fixes go into the next release. The first digit is bumped only by running `deploy.yml` manually (branch `main`, `major` checked). `feat`/`fix`/`hotfix`/`perf` commit titles are published as patch notes, so use `ci`/`chore` etc. for changes users don't notice.
 - Production errors flow `/report-error` → Notion QA DB. Weekly triage prompt: `.github/weekly-triage/PROMPT.md`; Notion CLI: `scripts/qa-notion.mjs`.
 
 ## Skills, agents, hooks
