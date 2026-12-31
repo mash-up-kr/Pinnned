@@ -310,13 +310,13 @@ describe("쓰임새가 정해진 색에 색 코드를 넣으면", () => {
       "fg-danger-solid",
       "stroke-danger-solid",
     ])
-    const vars = recolor(id, "#aa0000", false, base)
+    const vars = recolor(id, { hex: "#aa0000" }, false, base)
     expect(vars).toEqual({ "color-red-500": "#aa0000" })
     expect(colorOf(vars, "fg-danger-solid")).toBe("#aa0000")
   })
 
   it("이 색만 바꾸면 새 색을 만들어 가리킨다", () => {
-    const vars = recolor(id, "#aa0000", true, base)
+    const vars = recolor(id, { hex: "#aa0000" }, true, base)
     expect(vars).toEqual({
       [id]: "var(--color-red-510)",
       "color-red-510": "#aa0000",
@@ -328,8 +328,8 @@ describe("쓰임새가 정해진 색에 색 코드를 넣으면", () => {
   })
 
   it("만든 색을 다시 고치면 또 만들지 않는다", () => {
-    const made = parseTokens(css, recolor(id, "#aa0000", true, base))
-    expect(recolor(id, "#bb0000", true, made)).toEqual({
+    const made = parseTokens(css, recolor(id, { hex: "#aa0000" }, true, base))
+    expect(recolor(id, { hex: "#bb0000" }, true, made)).toEqual({
       [id]: "var(--color-red-510)",
       "color-red-510": "#bb0000",
     })
@@ -337,10 +337,23 @@ describe("쓰임새가 정해진 색에 색 코드를 넣으면", () => {
 
   it("이미 있는 이름은 건너뛰고 불투명도는 남긴다", () => {
     const taken = parseTokens(css, { "color-neutral-910": "#111111" })
-    expect(recolor("color-bg-dim-solid", "#222222", true, taken)).toEqual({
+    expect(
+      recolor("color-bg-dim-solid", { hex: "#222222" }, true, taken)
+    ).toEqual({
       "color-bg-dim-solid":
         "color-mix(in srgb, var(--color-neutral-920) 50%, transparent)",
       "color-neutral-920": "#222222",
+    })
+  })
+
+  it("불투명도까지 적으면 이 색에만 넣고, 색이 같으면 새로 만들지 않는다", () => {
+    expect(recolor(id, { hex: "#aa0000", opacity: 50 }, false, base)).toEqual({
+      "color-red-500": "#aa0000",
+      [id]: "color-mix(in srgb, var(--color-red-500) 50%, transparent)",
+    })
+    const same = { hex: base.all["color-red-500"], opacity: 50 }
+    expect(recolor(id, same, true, base)).toEqual({
+      [id]: "color-mix(in srgb, var(--color-red-500) 50%, transparent)",
     })
   })
 })

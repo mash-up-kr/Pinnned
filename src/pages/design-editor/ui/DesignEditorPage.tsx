@@ -1090,6 +1090,7 @@ export function DesignEditorPage({ css }: { css: string }) {
               )}
               <TokenPanel
                 tokens={tokens}
+                base={base}
                 open={openToken}
                 creating={creating}
                 onOpen={setOpenToken}

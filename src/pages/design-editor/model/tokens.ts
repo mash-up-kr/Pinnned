@@ -213,14 +213,21 @@ export function ownColor(name: string, tokens: DesignTokens): string {
 /** 쓰임새가 정해진 색을 색 코드로 고친다. 늘 팔레트 색을 가리키므로 그 색을 고치거나 새로 만든다 */
 export function recolor(
   id: string,
-  hex: string,
+  { hex, opacity }: { hex: string; opacity?: number },
   isAlone: boolean,
   tokens: DesignTokens
 ): Vars {
-  const alias = aliasOf(tokens.all[id])
-  if (!alias) return {}
-  if (!isAlone) return { [`color-${alias.name}`]: hex }
-  const name = ownColor(alias.name, tokens)
+  const old = aliasOf(tokens.all[id])
+  if (!old) return {}
+  const alias = { ...old, opacity: opacity ?? old.opacity }
+  // 불투명도는 늘 이 색에만 적용된다
+  if (hex === tokens.all[`color-${old.name}`]) return { [id]: aliasTo(alias) }
+  if (!isAlone)
+    return {
+      [`color-${old.name}`]: hex,
+      ...(alias.opacity !== old.opacity && { [id]: aliasTo(alias) }),
+    }
+  const name = ownColor(old.name, tokens)
   return { [id]: aliasTo({ ...alias, name }), [`color-${name}`]: hex }
 }
 

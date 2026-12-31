@@ -29,10 +29,32 @@ export function hexOf(color = ""): string {
   return alpha < 1 ? hex + suffix : hex
 }
 
-/** 직접 적은 색 코드를 #rrggbb로 맞춘다. 색 코드가 아니면 null */
-export function parseHex(text: string): string | null {
-  const [, hex] = /^#?([\da-f]{3}|[\da-f]{6})$/i.exec(text.trim()) ?? []
-  if (!hex) return null
-  const full = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex
-  return `#${full.toLowerCase()}`
+/** 직접 적은 #rrggbb, #rrggbbaa, rgba(…)를 읽는다. 불투명도(%)는 적었을 때만. 색이 아니면 null */
+export function parseColor(
+  text: string
+): { hex: string; opacity?: number } | null {
+  const [, code] =
+    /^#?([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(text.trim()) ?? []
+  if (code) {
+    const full = (
+      code.length < 6 ? code.replace(/./g, "$&$&") : code
+    ).toLowerCase()
+    const hex = `#${full.slice(0, 6)}`
+    return full.length === 8
+      ? { hex, opacity: percent(parseInt(full.slice(6), 16) / 255) }
+      : { hex }
+  }
+  const [, r, g, b, alpha, unit] =
+    /^rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:\s*[,/]\s*(\d*\.?\d+)(%?))?\s*\)$/i.exec(
+      text.trim()
+    ) ?? []
+  if (!r || [r, g, b].some((n) => Number(n) > 255)) return null
+  const hex = `#${[r, g, b].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`
+  return alpha
+    ? { hex, opacity: percent(Number(alpha) / (unit ? 100 : 1)) }
+    : { hex }
 }
+
+/** Opacity 칸처럼 1~100 */
+const percent = (alpha: number) =>
+  Math.min(100, Math.max(1, Math.round(alpha * 100)))

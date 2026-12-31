@@ -1,7 +1,7 @@
 import * as React from "react"
-import { X } from "lucide-react"
+import { ChevronDown, X } from "lucide-react"
 
-import { parseHex } from "../model/color"
+import { parseColor } from "../model/color"
 import { nextStep } from "../model/history"
 import { WEIGHTS } from "../model/styles"
 import {
@@ -10,7 +10,6 @@ import {
   isSemantic,
   nameProblem,
   newVars,
-  ownColor,
   recolor,
   sharersOf,
 } from "../model/tokens"
@@ -107,7 +106,7 @@ function Create({
   )
 }
 
-/** 색 코드를 적거나, 앞의 색을 눌러 고르개에서 고른다 */
+/** 색 코드나 rgba(…)를 적거나, 앞의 색을 눌러 고르개에서 고른다 */
 function HexField({
   value,
   changed,
@@ -115,7 +114,7 @@ function HexField({
 }: {
   value: string
   changed: boolean
-  onChange: (hex: string, step?: number) => void
+  onChange: (color: { hex: string; opacity?: number }, step?: number) => void
 }) {
   const [draft, setDraft] = React.useState<string | null>(null)
   const step = React.useRef(0)
@@ -132,7 +131,7 @@ function HexField({
           className="absolute inset-0 size-full cursor-pointer opacity-0"
           value={value}
           onClick={() => (step.current = nextStep())}
-          onChange={(e) => onChange(e.target.value, step.current)}
+          onChange={(e) => onChange({ hex: e.target.value }, step.current)}
         />
       </span>
       <input
@@ -148,8 +147,8 @@ function HexField({
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => {
-          const hex = parseHex(draft ?? "")
-          if (hex && hex !== value) onChange(hex)
+          const color = parseColor(draft ?? "")
+          if (color && (color.hex !== value || color.opacity)) onChange(color)
           setDraft(null)
         }}
         onKeyDown={(e) => {
@@ -163,12 +162,15 @@ function HexField({
 function Detail({
   id,
   tokens,
+  base,
   onClose,
   onOpenScreen,
   onChange,
 }: {
   id: string
   tokens: DesignTokens
+  /** 고치기 전 */
+  base: DesignTokens
   onClose: () => void
   onOpenScreen: (path: string) => void
   onChange: OnChange
@@ -179,9 +181,14 @@ function Detail({
   const isText = id.startsWith("text-")
   const alias = aliasOf(all[id]) ?? { name: "", opacity: 100 }
   const weight = `${id}--font-weight`
-  const [isAlone, setAlone] = React.useState(false)
+  const isNew = !(id in base.all)
+  // 새로 만든 색은 임시로 흰색을 가리킨다. 함께 바꾸면 앱의 흰색이 모두 바뀐다
+  const [isAlone, setAlone] = React.useState(isNew)
+  const [isListOpen, setListOpen] = React.useState(isNew)
   const palette = `color-${alias.name}`
-  const sharers = sharersOf(alias.name, tokens)
+  const others = sharersOf(alias.name, tokens).filter((each) => each !== name)
+  const isKin = (each: string) =>
+    each.split("-")[0] === alias.name.split("-")[0]
 
   return (
     <div>
@@ -261,70 +268,33 @@ function Detail({
           <HexField
             value={all[id]}
             changed={id in vars}
-            onChange={(hex, step) => onChange({ [id]: hex }, step)}
+            onChange={({ hex }, step) => onChange({ [id]: hex }, step)}
           />
         </Section>
       )}
       {!isText && isSemantic(name) && (
         <Section title="Value">
-          {alias.name && (
-            <HexField
-              value={all[palette]}
-              changed={palette in vars}
-              onChange={(hex, step) =>
-                onChange(recolor(id, hex, isAlone, tokens), step)
-              }
-            />
-          )}
-          {sharers.length > 1 && (
-            <fieldset className="flex flex-col gap-1.5 pb-1">
-              <legend className="sr-only">색을 바꿀 범위</legend>
-              {(
-                [
-                  [
-                    false,
-                    `${alias.name} 바꾸기`,
-                    `함께 바뀌는 색: ${sharers.join(", ")}`,
-                  ],
-                  [
-                    true,
-                    "이 색만 바꾸기",
-                    `새로 만들어 연결할 색: ${ownColor(alias.name, tokens)}`,
-                  ],
-                ] as const
-              ).map(([value, label, note]) => (
-                <label key={label} className="flex cursor-pointer gap-1.5">
-                  <input
-                    type="radio"
-                    name="scope"
-                    className="mt-0.5 size-3 shrink-0 accent-[#0d99ff]"
-                    checked={isAlone === value}
-                    onChange={() => setAlone(value)}
-                  />
-                  <span>
-                    {label}
-                    <span className="block text-fg-neutral-solid">{note}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <TokenList
-            tokens={colors.filter((c) => isPalette(c.name))}
-            selected={alias.name}
-            onPick={(c) =>
-              onChange({ [id]: aliasTo({ ...alias, name: c.name }) })
-            }
-          />
-          <Field label="Opacity">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <HexField
+                value={all[palette]}
+                changed={palette in vars}
+                onChange={(color, step) =>
+                  onChange(recolor(id, color, isAlone, tokens), step)
+                }
+              />
+            </div>
+            <div className="w-16 shrink-0">
               <NumberField
                 icon="%"
                 label="Opacity"
                 min={1}
                 max={100}
-                disabled={!alias.name}
-                changed={id in vars}
+                changed={
+                  id in vars &&
+                  alias.opacity !==
+                    (aliasOf(base.all[id] ?? "")?.opacity ?? 100)
+                }
                 value={alias.opacity}
                 onChange={(n, step) =>
                   onChange(
@@ -334,7 +304,47 @@ function Detail({
                 }
               />
             </div>
-          </Field>
+          </div>
+          {others.length > 0 && (
+            <label className="flex cursor-pointer gap-1.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-3 shrink-0 accent-[#0d99ff]"
+                checked={!isAlone}
+                onChange={(e) => setAlone(!e.target.checked)}
+              />
+              <span>
+                같은 색을 쓰는 {others.length}개도 함께 바꾸기
+                <span className="block text-fg-neutral-solid">
+                  {others.join(", ")}
+                </span>
+              </span>
+            </label>
+          )}
+          <button
+            type="button"
+            aria-expanded={isListOpen}
+            className="-mx-1 flex h-7 items-center gap-1.5 rounded-[5px] px-1 hover:bg-bg-neutral-solid"
+            onClick={() => setListOpen(!isListOpen)}
+          >
+            다른 등록 색에 연결
+            <span className="ml-auto text-fg-neutral-solid">{alias.name}</span>
+            <ChevronDown
+              className={cn("size-3.5", !isListOpen && "-rotate-90")}
+            />
+          </button>
+          {isListOpen && (
+            <TokenList
+              // 같은 계열을 먼저 보여준다
+              tokens={colors
+                .filter((c) => isPalette(c.name))
+                .sort((a, b) => Number(isKin(b.name)) - Number(isKin(a.name)))}
+              selected={alias.name}
+              onPick={(c) =>
+                onChange({ [id]: aliasTo({ ...alias, name: c.name }) })
+              }
+            />
+          )}
         </Section>
       )}
     </div>
@@ -344,6 +354,7 @@ function Detail({
 /** 가운데에서 고른 색이나 글자 스타일을 고치거나 새로 만든다. 쓰는 화면이 모두 함께 바뀐다 */
 export function TokenPanel({
   tokens,
+  base,
   open,
   creating,
   onOpen,
@@ -352,6 +363,7 @@ export function TokenPanel({
   onChange,
 }: {
   tokens: DesignTokens
+  base: DesignTokens
   /** 열어 둔 토큰의 CSS 변수 이름 */
   open: string | null
   creating: TokenKind | null
@@ -366,6 +378,7 @@ export function TokenPanel({
         key={open}
         id={open}
         tokens={tokens}
+        base={base}
         onClose={onClose}
         onOpenScreen={onOpenScreen}
         onChange={onChange}
