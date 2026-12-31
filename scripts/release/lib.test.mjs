@@ -121,35 +121,31 @@ describe("본문 정리", () => {
 
 describe("기능 설명", () => {
   const body = (message) => plan({ messages: [message] }).body
+  const withDetail = "## 새로 생긴 것\n\n- 앨범\n  - 나라별 보기\n"
+  const nameOnly = "## 새로 생긴 것\n\n- 앨범\n"
 
-  it("커밋 본문의 '- ' 줄을 기능 아래에 붙인다", () => {
+  it("커밋 본문의 첫 '- ' 줄만 기능 아래에 붙인다", () => {
     expect(
-      body(
-        "feat: 지도를 전 세계로\n\n- 세계 전체가 보이게 축소한다 (#12)\r\n- 가까운 나라는 묶는다 https://notion.so/a\n"
-      )
-    ).toBe(
-      "## 새로 생긴 것\n\n- 지도를 전 세계로\n  - 세계 전체가 보이게 축소한다\n  - 가까운 나라는 묶는다\n"
-    )
+      body("feat: 앨범\r\n\r\n- 나라별 보기 (#12)\r\n- 내부 구조 정리\r\n")
+    ).toBe(withDetail)
   })
 
   it("제목과 본문 사이에 빈 줄이 없어도 나눈다", () => {
-    expect(body("feat: 앨범\n- 나라별로 본다")).toBe(
-      "## 새로 생긴 것\n\n- 앨범\n  - 나라별로 본다\n"
-    )
+    expect(body("feat: 앨범\n- 나라별 보기")).toBe(withDetail)
   })
 
-  it("목록이 아닌 줄과 지우고 나서 빈 줄은 싣지 않는다", () => {
+  it("목록이 아닌 줄과 링크만 있는 줄은 건너뛴다", () => {
     expect(
-      body("feat: 앨범\n\n배경 설명\n- https://notion.so/a\n\nRefs: x")
-    ).toBe("## 새로 생긴 것\n\n- 앨범\n")
+      body("feat: 앨범\n\n배경\n- https://notion.so/a\n- 나라별 보기")
+    ).toBe(withDetail)
   })
 
-  it("스쿼시 병합이 붙인 커밋 목록('* ')부터는 싣지 않는다", () => {
-    expect(
-      body(
-        "feat: 앨범 (#3)\n\n- 나라별로 본다\n\n* fix: 리뷰 반영\n\n- 내부 수정"
-      )
-    ).toBe("## 새로 생긴 것\n\n- 앨범\n  - 나라별로 본다\n")
+  it("설명이 없으면 이름만 싣는다", () => {
+    expect(body("feat: 앨범\n\n배경")).toBe(nameOnly)
+  })
+
+  it("스쿼시 병합이 붙인 커밋 목록('* ')은 설명이 아니다", () => {
+    expect(body("feat: 앨범 (#3)\n\n* fix: 리뷰\n\n- 내부 수정")).toBe(nameOnly)
   })
 })
 

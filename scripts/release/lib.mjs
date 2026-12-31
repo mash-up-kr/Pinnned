@@ -24,7 +24,7 @@ function clean(text) {
     .trim()
 }
 
-/** feat 커밋 메시지 → 기능 이름과 설명(본문의 "- " 줄). feat가 아니면 null */
+/** feat 커밋 메시지 → 기능 이름과 핵심 설명(본문의 첫 "- " 줄). feat가 아니면 null */
 function parseFeature(message) {
   const [title, ...lines] = message.trim().split(/\r?\n/)
   const match = /^feat(?:\([^)]*\))?!?:\s*(.+)$/.exec(title)
@@ -32,12 +32,12 @@ function parseFeature(message) {
   if (!name) return null
   // "* " 줄부터는 스쿼시 병합이 붙인 커밋 목록이라 설명이 아니다
   const squashed = lines.findIndex((line) => line.startsWith("* "))
-  const details = lines
+  const [detail] = lines
     .slice(0, squashed === -1 ? undefined : squashed)
     .filter((line) => line.startsWith("- "))
     .map((line) => clean(line.slice(2)))
     .filter(Boolean)
-  return { name, details }
+  return { name, detail }
 }
 
 /**
@@ -65,10 +65,9 @@ export function planRelease({
     seen.add(feature.name)
     return true
   })
-  const list = features.flatMap(({ name, details }) => [
-    `- ${name}`,
-    ...details.map((detail) => `  - ${detail}`),
-  ])
+  const list = features.flatMap(({ name, detail }) =>
+    detail ? [`- ${name}`, `  - ${detail}`] : [`- ${name}`]
+  )
   const body = `## 새로 생긴 것\n\n${list.join("\n")}\n`
 
   const version = parseTag(latest)
