@@ -17,11 +17,8 @@ if (!notesFile) {
 const git = (...command) =>
   execFileSync("git", command, { encoding: "utf8", maxBuffer: 64 * 1024 ** 2 })
 const listTags = (...options) => git("tag", ...options).split("\n")
-// 제목과 본문 사이에 빈 줄이 없는 커밋은 %s가 본문까지 이어 붙이므로 첫 줄만 쓴다
-const listTitles = (range) =>
-  git("log", "--no-merges", "--format=%B%x00", range)
-    .split("\0")
-    .map((message) => message.trim().split("\n")[0].trim())
+const listMessages = (range) =>
+  git("log", "--no-merges", "--format=%B%x00", range).split("\0")
 
 const tags = listTags()
 const latest = latestTag(tags)
@@ -29,8 +26,8 @@ const release = planRelease({
   tags,
   mergedTags: listTags("--merged", "HEAD"),
   headTags: listTags("--points-at", "HEAD"),
-  titles: latest ? listTitles(`${latest}..HEAD`) : [],
-  pastTitles: latest ? listTitles(latest) : [],
+  messages: latest ? listMessages(`${latest}..HEAD`) : [],
+  pastMessages: latest ? listMessages(latest) : [],
   major: args.includes("--major"),
 })
 
