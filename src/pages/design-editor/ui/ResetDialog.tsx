@@ -27,8 +27,7 @@ export function ResetDialog({
         바꾼 것을 모두 되돌릴까요?
       </h2>
       <p id="reset-note" className="pt-1 text-fg-neutral-solid">
-        변경 {count}개가 사라져요. 실수로 눌렀다면 Ctrl+Z로 다시 가져올 수
-        있어요.
+        변경 {count}개가 사라져요.
       </p>
       <div className="flex justify-end gap-2 pt-5">
         <button
