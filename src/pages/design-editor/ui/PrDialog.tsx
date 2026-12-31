@@ -249,14 +249,16 @@ export function PrDialog({
         </section>
         <section className="flex flex-col gap-3">
           <div>
-            <h3 className="text-[15px] leading-6 font-semibold">바뀐 내용</h3>
+            <h3 className="text-[15px] leading-6 font-semibold">
+              바뀐 내용 {items.length}개
+            </h3>
             <p className="text-fg-neutral-solid">
               화면 이름을 누르면 바뀐 모습을 바로 볼 수 있어요. 점선은 앱에서
               직접 들어가야 해요.
             </p>
           </div>
-          <ul className="flex flex-col gap-3">
-            {items.map(({ id, key, label, changes }) => {
+          <ol className="flex flex-col gap-6">
+            {items.map(({ id, key, label, changes }, i) => {
               const subject = subjects.find((x) => x.id === id)
               const screens = usage[key] ?? []
               const found =
@@ -268,10 +270,12 @@ export function PrDialog({
               return (
                 <li
                   key={id}
-                  className="flex flex-col gap-3 rounded-lg border border-stroke-neutral-weak p-3"
+                  className="flex flex-col gap-4 rounded-xl border border-stroke-neutral-subtle p-4"
                 >
                   <div>
-                    <p className="font-semibold">{label}</p>
+                    <p className="text-[15px] leading-6 font-semibold">
+                      {i + 1}. {label}
+                    </p>
                     <p className="text-fg-neutral-solid">
                       {changes.join(", ")}
                     </p>
@@ -308,7 +312,7 @@ export function PrDialog({
                 </li>
               )
             })}
-          </ul>
+          </ol>
         </section>
       </div>
       <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-stroke-neutral-weak px-5 py-3">

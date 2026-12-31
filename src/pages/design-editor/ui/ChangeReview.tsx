@@ -52,7 +52,7 @@ export function ChangeReview({
         </button>
       </header>
       <ol className="mx-auto flex w-fit flex-col gap-6 p-6">
-        {items.map(({ id, key, label, changes, subject }) => {
+        {items.map(({ id, key, label, changes, subject }, i) => {
           const found = findShots(
             { id, key, subject },
             { css, edits, tokens, base, snapshots, usage, shots }
@@ -67,10 +67,12 @@ export function ChangeReview({
           return (
             <li
               key={id}
-              className="flex w-[672px] flex-col gap-5 rounded-xl bg-bg-neutral-weak p-6"
+              className="flex w-[712px] flex-col gap-4 rounded-xl bg-bg-neutral-weak p-6"
             >
               <div>
-                <h3 className="text-[15px] leading-6 font-semibold">{label}</h3>
+                <h3 className="text-[15px] leading-6 font-semibold">
+                  {i + 1}. {label}
+                </h3>
                 <ul className="text-[13px] leading-5">
                   {changes.map((change) => (
                     <li key={change}>{change}</li>

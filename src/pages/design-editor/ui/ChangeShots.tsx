@@ -218,11 +218,11 @@ export function ChangeShots({
   return (
     <>
       {systemUrl && system !== null && (
-        <div>
+        <div className="flex flex-col gap-3 rounded-lg bg-bg-neutral-solid p-4">
           <button
             type="button"
             title="디자인 시스템에서 확인하기"
-            className="pb-2 text-[13px] font-semibold hover:underline"
+            className="w-fit text-[13px] font-semibold hover:underline"
             onClick={() => onOpenScreen(systemUrl)}
           >
             디자인 시스템
@@ -250,11 +250,14 @@ export function ChangeShots({
         </div>
       )}
       {opened.slice(0, max).map(({ name, open, snapshot }) => (
-        <div key={name}>
+        <div
+          key={name}
+          className="flex flex-col gap-3 rounded-lg bg-bg-neutral-solid p-4"
+        >
           <button
             type="button"
             title="이 화면을 열어 확인하기"
-            className="pb-2 text-[13px] font-semibold hover:underline"
+            className="w-fit text-[13px] font-semibold hover:underline"
             onClick={() => onOpenScreen(open)}
           >
             {name}
@@ -263,8 +266,8 @@ export function ChangeShots({
         </div>
       ))}
       {seen && (
-        <div>
-          <p className="pb-2 text-[13px] font-semibold">고칠 때 본 화면</p>
+        <div className="flex flex-col gap-3 rounded-lg bg-bg-neutral-solid p-4">
+          <p className="text-[13px] font-semibold">고칠 때 본 화면</p>
           <Pair snapshot={seen} {...pair} />
         </div>
       )}
