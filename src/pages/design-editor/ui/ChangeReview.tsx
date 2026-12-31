@@ -3,9 +3,8 @@ import { X } from "lucide-react"
 
 import { previewCss } from "../model/edits"
 import { FRAME } from "../model/frame"
-import { fetchScreens, itemsOf } from "../model/pr"
+import { itemsOf } from "../model/pr"
 import { tokensOnly } from "../model/tokens"
-import { captureScreens } from "./captureScreens"
 import { Shot } from "./Comparison"
 import { ScreenList } from "./PrDialog"
 import type { Edit } from "../model/edits"
@@ -75,7 +74,8 @@ export function ChangeReview({
   tokens,
   base,
   snapshots,
-  screenShots,
+  usage,
+  shots,
   onOpenScreen,
   onClose,
 }: {
@@ -87,52 +87,17 @@ export function ChangeReview({
   base: DesignTokens
   /** 고칠 때 떠 둔 화면 */
   snapshots: Record<string, Snapshot>
-  /** 주소 → 떠 둔 화면. 못 열었으면 null. 닫았다 열어도 다시 열지 않게 바깥에서 들고 있다 */
-  screenShots: Map<string, Snapshot | null>
+  /** 변경 → 쓰는 화면들. 아직 모르면 없다 */
+  usage: Partial<Record<string, Array<AppScreen>>>
+  /** 주소 → 떠 둔 화면. 못 열었으면 null */
+  shots: ReadonlyMap<string, Snapshot | null>
   onOpenScreen: (path: string) => void
   onClose: () => void
 }) {
-  const [usage, setUsage] = React.useState<Record<string, Array<AppScreen>>>({})
-  const [, redraw] = React.useReducer((n: number) => n + 1, 0)
   const items = itemsOf(edits, tokens, base).flatMap((item) => {
     const subject = subjects.find(({ id }) => id === item.id)
     return subject ? [{ ...item, subject }] : []
   })
-  const keys = JSON.stringify(
-    items.map(({ key, subject }) => [subject.isToken ? "token" : "path", key])
-  )
-
-  React.useEffect(() => {
-    const stopped = new AbortController()
-    const wanted = JSON.parse(keys) as Array<["token" | "path", string]>
-    void (async () => {
-      const found = await Promise.all(
-        wanted.map(async ([by, key]) => [
-          key,
-          await fetchScreens(by, key).catch((): Array<AppScreen> => []),
-        ])
-      )
-      if (stopped.signal.aborted) return
-      const next = Object.fromEntries(found) as Record<string, Array<AppScreen>>
-      setUsage(next)
-      const paths = Object.values(next).flatMap((screens) =>
-        screens.flatMap(({ open }) =>
-          open && !screenShots.has(open) ? [open] : []
-        )
-      )
-      await captureScreens(
-        [...new Set(paths)],
-        (path, shot) => {
-          screenShots.set(path, shot)
-          if (!stopped.signal.aborted) redraw()
-        },
-        () => stopped.signal.aborted
-      )
-    })()
-    return () => {
-      stopped.abort()
-    }
-  }, [keys, screenShots])
 
   return (
     <section
@@ -159,21 +124,21 @@ export function ChangeReview({
       </header>
       <ol className="mx-auto flex w-fit flex-col gap-6 p-6">
         {items.map(({ id, key, label, changes, subject }) => {
-          const screens = usage[key] as Array<AppScreen> | undefined
+          const screens = usage[key]
           const opened = (screens ?? []).flatMap(({ name, open }) => {
-            const snapshot = open && screenShots.get(open)
+            const snapshot = open && shots.get(open)
             return snapshot && snapshot.root.querySelector(subject.selector)
               ? [{ name, open, snapshot }]
               : []
           })
           const waiting = (screens ?? []).filter(
-            ({ open }) => open && !screenShots.has(open)
+            ({ open }) => open && !shots.has(open)
           ).length
           const isDone = screens && waiting === 0
           const rest = (screens ?? []).filter(
             ({ name, open, everywhere }) =>
               !everywhere &&
-              (!open || screenShots.has(open)) &&
+              (!open || shots.has(open)) &&
               !opened.some((s) => s.name === name)
           )
           const seen =

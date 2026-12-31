@@ -39,6 +39,7 @@ import {
 } from "../model/stories"
 import { seedSampleData, seedSession } from "../model/sample"
 import { flowOf } from "../model/styles"
+import { itemsOf } from "../model/pr"
 import { subjectsOf, takeSnapshot } from "./Comparison"
 import { BeforeFrame } from "./BeforeFrame"
 import { ChangeReview } from "./ChangeReview"
@@ -49,6 +50,7 @@ import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
 import { SplitHandle } from "./SplitHandle"
 import { TokenPanel } from "./TokenPanel"
+import { useScreenShots } from "./useScreenShots"
 import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
 import type { Layer } from "../model/layers"
@@ -159,8 +161,6 @@ export function DesignEditorPage({ css }: { css: string }) {
   /** 지금 화면의 고치기 전 모습 */
   const [still, setStill] = React.useState<Snapshot | null>(null)
   const [reviewing, setReviewing] = React.useState(false)
-  /** 바뀌는 화면 모아 보기에서 한 번 연 화면. 주소 → 고치기 전 모습 */
-  const screenShots = React.useRef(new Map<string, Snapshot | null>())
   const [history, setHistory] = React.useState(() =>
     startHistory(loadChanges(css, base))
   )
@@ -212,6 +212,13 @@ export function DesignEditorPage({ css }: { css: string }) {
   const subjects = React.useMemo(
     () => subjectsOf(edits, tokens, base),
     [edits, tokens, base]
+  )
+  const { usage, shots } = useScreenShots(
+    itemsOf(edits, tokens, base).map(({ id, key }) => [
+      id === key ? "token" : "path",
+      key,
+    ]),
+    reviewing
   )
   const isSplit =
     wantsBefore &&
@@ -1110,7 +1117,8 @@ export function DesignEditorPage({ css }: { css: string }) {
           tokens={tokens}
           base={base}
           snapshots={snapshots}
-          screenShots={screenShots.current}
+          usage={usage}
+          shots={shots}
           onOpenScreen={openScreen}
           onClose={() => setReviewing(false)}
         />

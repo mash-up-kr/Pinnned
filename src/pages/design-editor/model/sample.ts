@@ -1,9 +1,12 @@
 const me = { id: "user-1", nickname: "디자이너", profileImageUrl: null }
 
 /** 가짜 로그인. 랜딩은 로그인하지 않아야 열리고 나머지는 로그인해야 열린다 */
-export function seedSession(path: string) {
+export function seedSession(
+  path: string,
+  storage: Pick<Storage, "setItem"> = localStorage
+) {
   const isAuthenticated = path !== "/"
-  localStorage.setItem(
+  storage.setItem(
     "photato-session-mock",
     JSON.stringify({
       state: { currentUser: isAuthenticated ? me : null, isAuthenticated },
