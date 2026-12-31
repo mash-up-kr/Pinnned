@@ -34,3 +34,12 @@ export function seedSampleData() {
   )
   document.cookie = "pinnned_locale=ko; Path=/; SameSite=Lax"
 }
+
+/** 처음 한 번만 지도를 덮는 안내를 본 것으로 해 둔다. 뜰 때도 안 뜰 때도 있으면 비교 화면이 매번 달라진다 */
+export function skipMapTips(storage: Pick<Storage, "setItem">) {
+  // 이름은 features/onboarding의 openMapTipsOverlay와 같다
+  storage.setItem(
+    "photato-map-tips-seen-pots",
+    JSON.stringify(["pot-1", "pot-album-1"])
+  )
+}

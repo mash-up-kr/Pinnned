@@ -1,5 +1,5 @@
 import { FRAME } from "../model/frame"
-import { seedSession } from "../model/sample"
+import { seedSession, skipMapTips } from "../model/sample"
 import { shownIn } from "../model/stories"
 import { takeSnapshot } from "./Comparison"
 import type { Snapshot } from "./Comparison"
@@ -38,6 +38,7 @@ async function capture(path: string): Promise<Snapshot | null> {
   document.body.append(frame)
   const storage = copyStorage()
   seedSession(path, storage)
+  skipMapTips(storage)
   // 같은 출처면 빈 창의 window가 그대로 이어져, 화면의 코드가 돌기 전에 바꿔 둘 수 있다
   const win = frame.contentWindow as (Window & typeof globalThis) | null
   if (win) {
