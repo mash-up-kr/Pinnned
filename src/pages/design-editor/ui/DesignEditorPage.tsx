@@ -50,6 +50,7 @@ import { LayerList } from "./LayerList"
 import { PrDialog } from "./PrDialog"
 import { SplitHandle } from "./SplitHandle"
 import { TokenPanel } from "./TokenPanel"
+import { ResetDialog } from "./ResetDialog"
 import { useScreenShots } from "./useScreenShots"
 import type { Snapshot } from "./Comparison"
 import type { Edit, Prop, Target, Values } from "../model/edits"
@@ -161,6 +162,7 @@ export function DesignEditorPage({ css }: { css: string }) {
   /** 지금 화면의 고치기 전 모습 */
   const [still, setStill] = React.useState<Snapshot | null>(null)
   const [reviewing, setReviewing] = React.useState(false)
+  const [isResetting, setResetting] = React.useState(false)
   const [history, setHistory] = React.useState(() =>
     startHistory(loadChanges(css, base))
   )
@@ -915,10 +917,7 @@ export function DesignEditorPage({ css }: { css: string }) {
                 type="button"
                 title="바꾼 것 모두 되돌리기"
                 className="h-7 rounded-[5px] border border-stroke-neutral-weak px-2 font-semibold text-fg-danger-solid hover:bg-bg-neutral-solid"
-                onClick={() => {
-                  if (window.confirm("바꾼 것을 모두 되돌릴까요?"))
-                    setChanges(() => ({ edits: [], vars: {} }))
-                }}
+                onClick={() => setResetting(true)}
               >
                 Reset all
               </button>
@@ -1109,6 +1108,16 @@ export function DesignEditorPage({ css }: { css: string }) {
           )}
         </div>
       </aside>
+      {isResetting && (
+        <ResetDialog
+          count={changeCount}
+          onReset={() => {
+            setChanges(() => ({ edits: [], vars: {} }))
+            setResetting(false)
+          }}
+          onClose={() => setResetting(false)}
+        />
+      )}
       {reviewing && (
         <ChangeReview
           css={css}
