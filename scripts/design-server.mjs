@@ -1,13 +1,9 @@
 // 디자인 편집기 서버가 하는 일: 쓰는 화면 찾기, 올려도 되는지 검사, PR 올리기, 올린 PR의 상태 읽기.
-// 편집기는 누구나 열 수 있으므로 GitHub를 바꾸는 올리기만 팀 비밀번호를 확인한다.
-import { createHash, timingSafeEqual } from "node:crypto"
-
+// 로그인이나 비밀번호 없이 누구나 올릴 수 있다. dev에 반영하는 것은 FE가 PR을 보고 정한다.
 import { githubOf, statusOf, submitPr } from "./design-github.mjs"
 import { previewPr, screensFor } from "./design-pr.mjs"
 
 const MAX_BODY = 1024 * 1024
-
-const hash = (text) => createHash("sha256").update(String(text)).digest()
 
 /** 여러 사람이 함께 봐도 GitHub에 덜 묻도록 잠깐 들고 있는다 */
 const FRESH = 3000
@@ -25,8 +21,8 @@ export async function respond(request, project, env = process.env) {
   // 앱의 서비스 워커(public/sw.js)는 /api/ 밖의 답을 저장해 두고 계속 돌려준다
   if (!url.pathname.startsWith("/api/design/")) return null
   const reply = (status, data) => Response.json(data, { status })
-  const { DESIGN_GITHUB_TOKEN: token, DESIGN_PASSWORD: password } = env
-  const isReady = Boolean(token && password)
+  const { DESIGN_GITHUB_TOKEN: token } = env
+  const isReady = Boolean(token)
   const github = githubOf({ token, api: env.DESIGN_GITHUB_API })
   try {
     if (url.pathname === "/api/design/ready")
@@ -58,13 +54,7 @@ export async function respond(request, project, env = process.env) {
     const data = JSON.parse(body)
     if (!isSubmit) return reply(200, await previewPr(project(), data))
     if (!isReady) return reply(503, { message: "아직 올릴 수 없어요." })
-    const { password: given = "", ...change } = data
-    if (!timingSafeEqual(hash(given), hash(password))) {
-      // 마구 넣어 보는 것을 늦춘다
-      await new Promise((done) => setTimeout(done, 1000))
-      return reply(401, { message: "비밀번호가 맞지 않아요." })
-    }
-    const pr = await submitPr(project(), change, github)
+    const pr = await submitPr(project(), data, github)
     statuses.delete(pr.number)
     return reply(200, pr)
   } catch (e) {

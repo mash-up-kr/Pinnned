@@ -37,27 +37,11 @@ const answer = async (path, init, env) => {
   return [res.status, await res.json()]
 }
 
-it("토큰과 비밀번호가 모두 있어야 올릴 수 있다고 답한다", async () => {
-  const ready = (env) => answer("/api/design/ready", {}, env)
+it("토큰이 있어야 올릴 수 있다", async () => {
+  const env = { DESIGN_GITHUB_TOKEN: "t" }
+  const ready = (given) => answer("/api/design/ready", {}, given)
   expect(await ready({})).toEqual([200, { ready: false }])
-  expect(await ready({ DESIGN_GITHUB_TOKEN: "t" })).toEqual([
-    200,
-    { ready: false },
-  ])
-  expect(
-    await ready({ DESIGN_GITHUB_TOKEN: "t", DESIGN_PASSWORD: "p" })
-  ).toEqual([200, { ready: true }])
-})
-
-it("비밀번호가 틀리거나 준비가 안 됐으면 올리지 않는다", async () => {
-  const submit = (password, env) =>
-    answer(
-      "/api/design/submit",
-      { method: "POST", body: JSON.stringify({ password }) },
-      env
-    )
-  const env = { DESIGN_GITHUB_TOKEN: "t", DESIGN_PASSWORD: "p" }
-  expect((await submit("x", env))[0]).toBe(401)
-  expect((await submit(undefined, env))[0]).toBe(401)
-  expect((await submit("p", {}))[0]).toBe(503)
+  expect(await ready(env)).toEqual([200, { ready: true }])
+  const init = { method: "POST", body: "{}" }
+  expect((await answer("/api/design/submit", init, {}))[0]).toBe(503)
 })

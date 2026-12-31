@@ -134,7 +134,6 @@ export function PrDialog({
   const [warnings, setWarnings] = React.useState<Array<string> | null>(null)
   /** 이 편집기에서 올릴 수 있는지. 확인하기 전에는 null */
   const [isReady, setReady] = React.useState<boolean | null>(null)
-  const [password, setPassword] = React.useState("")
   const [isSending, setSending] = React.useState(false)
   const [failure, setFailure] = React.useState("")
   const dialogRef = React.useRef<HTMLDialogElement>(null)
@@ -174,7 +173,6 @@ export function PrDialog({
         {
           ...form,
           summary: form.summary || summaryOf(items),
-          password,
           ...(old && { pr: { number: old.number, sha: old.sha } }),
         },
         { edits, vars: tokens.vars },
@@ -416,24 +414,12 @@ export function PrDialog({
                 : old &&
                   `앞서 올린 PR(#${old.number})을 지금 Changes에 있는 내용으로 바꿔요.`}
             </p>
-            {isReady && (
-              <input
-                type="password"
-                aria-label="팀 비밀번호"
-                placeholder="팀 비밀번호"
-                autoComplete="current-password"
-                className="h-8 w-40 rounded-lg border border-stroke-neutral-weak px-3 outline-none focus:border-[#0d99ff]"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            )}
             <button
               type="submit"
               disabled={
                 !isReady ||
                 !checked ||
                 checked.verdict === "blocked" ||
-                !password ||
                 isSending
               }
               className="h-8 rounded-lg bg-[#0d99ff] px-4 font-semibold text-white disabled:opacity-40"

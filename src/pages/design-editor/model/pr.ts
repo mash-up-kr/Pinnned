@@ -192,7 +192,7 @@ export const fetchStatus = (pr: number) =>
 
 /** PR로 올린다. pr은 이어서 고칠 PR */
 export const submitPr = (
-  form: PrForm & { password: string; pr?: { number: number; sha: string } },
+  form: PrForm & { pr?: { number: number; sha: string } },
   ...args: Parameters<typeof bodyOf>
 ) =>
   post("submit", { ...bodyOf(...args), ...form }).then((res) =>
