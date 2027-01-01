@@ -4,7 +4,7 @@ name: Deploy Design Editor to Vercel
 # 고칠 코드를 빌드에 담으므로 dev가 바뀔 때마다 새로 올린다.
 on:
   push:
-    branches: [dev, feat/design-fix]
+    branches: [dev]
 
 concurrency:
   group: deploy-design
