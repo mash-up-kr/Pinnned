@@ -5,7 +5,7 @@ name: Design Check
 #
 # pull_request_target: PR이 검사 규칙을 바꿔 통과하지 못하게 base(dev)의 스크립트를 쓴다.
 # PR 코드는 git으로 읽기만 한다. PR 브랜치를 checkout하거나 실행하는 단계를 추가하지 말 것 (쓰기 토큰이 있다).
-# 이 이벤트의 워크플로 파일은 기본 브랜치(main)의 것이 쓰인다 — main 반영 전에는 돌지 않는다.
+# 이 이벤트의 워크플로 파일은 기본 브랜치(dev)의 것이 쓰인다 — dev에 합친 뒤부터 돈다.
 on:
   pull_request_target:
     branches: [dev]
