@@ -71,3 +71,9 @@ gh pr create --base dev --title "<title>" --body "<filled template>"
 
 base 브랜치는 `dev`로 한다. 운영 반영(dev → main)은 `release-pr.yml` 워크플로가 연다.
 force push는 하지 않는다.
+
+## 리뷰 대응
+
+- 추가된 코드가 2,000줄을 넘으면 만들기 전에 기능별 PR로 나누는 것을 먼저 제안한다.
+- 봇 지적은 전부 확인한 뒤 수정을 모아 한 번만 push한다 (push마다 봇이 다시 리뷰한다).
+- 지적마다 반영 내용이나 반영하지 않는 근거를 답글로 달고 스레드를 닫는다. 열어 두면 봇이 같은 지적을 반복한다. 스레드를 먼저 닫고 push한다.
