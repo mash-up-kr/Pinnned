@@ -1,8 +1,16 @@
 name: Deploy FE to Vercel
 
+# 배포가 성공하면 버전 태그와 GitHub 릴리즈를 만든다 (규칙은 scripts/release/lib.mjs).
+# 앞자리(v2.0) 올리기: Actions 탭 → Run workflow → 브랜치 main, major 체크. 같은 커밋을 다시 배포한 뒤 올린다.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      major:
+        description: "버전 앞자리 올리기 (v1.4 → v2.0). 브랜치는 main을 고른다"
+        type: boolean
+        default: false
 
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
@@ -10,6 +18,8 @@ env:
 
 jobs:
   deploy:
+    # 수동 실행은 다른 브랜치도 고를 수 있다 — main만 운영에 배포한다
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -35,3 +45,41 @@ jobs:
           NITRO_PRESET: vercel
       - name: Deploy
         run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+  # 실패해도 배포는 그대로다. 이 job만 다시 실행할 수 있고, 못 만든 내용은 다음 릴리즈에 실린다.
+  release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # 한 번에 하나씩 순서대로. queue: max가 없으면 기다리던 실행이 새 실행에 밀려 취소된다
+    concurrency:
+      group: release
+      queue: max
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # 직전 태그와 그 뒤 커밋을 읽는다
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAJOR: ${{ inputs.major }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notes.md"
+          args=("$notes")
+          if [ "$MAJOR" = "true" ]; then args+=(--major); fi
+          tag=$(node scripts/release.mjs "${args[@]}")
+          if [ -z "$tag" ]; then
+            echo "::notice::새 기능이 없거나 이미 릴리즈한 커밋이라 만들지 않는다"
+            exit 0
+          fi
+
+          # --target이 없으면 기본 브랜치(dev)에 태그가 붙는다
+          if ! gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$notes" --latest; then
+            echo "::error::$tag 릴리즈를 만들지 못했다 (배포는 성공). 403·404면 main과 dev의 워크플로 파일이 달라 GitHub가 기본 토큰을 거절한 것이다. 내용은 다음 릴리즈에 실린다"
+            exit 1
+          fi
