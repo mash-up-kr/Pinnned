@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
-import { SUMMARY_MAX, overallOf, summaryOf } from "./pr"
+import { SUMMARY_MAX, fetchReady, overallOf, summaryOf } from "./pr"
 import type { PrItem, PrStep } from "./pr"
 
 const item = (
@@ -94,4 +94,20 @@ describe("overallOf", () => {
       "merged"
     )
   })
+})
+
+it("편집기 서버와 연결이 끊기거나 답이 깨지면 알 수 있는 말로 알린다", async () => {
+  const broken = [
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    () => Promise.resolve(new Response("<html>", { status: 504 })),
+  ]
+  for (const send of broken) {
+    vi.stubGlobal("fetch", send)
+    await expect(fetchReady()).rejects.toThrow("편집기 서버가 답하지 않아요")
+  }
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(Response.json({ message: "없는 파일" }, { status: 400 }))
+  )
+  await expect(fetchReady()).rejects.toThrow("없는 파일")
+  vi.unstubAllGlobals()
 })

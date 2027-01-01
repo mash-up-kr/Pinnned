@@ -140,8 +140,16 @@ export function overallOf({ state, steps }: PrStatus) {
   return steps.some((s) => s.state === "failed") ? "failed" : "passed"
 }
 
-async function read<T>(res: Response): Promise<T> {
-  const data = await res.json()
+async function ask<T>(path: string, init?: RequestInit): Promise<T> {
+  let res, data
+  try {
+    res = await fetch(`/api/design/${path}`, init)
+    data = await res.json()
+  } catch {
+    throw new Error(
+      "편집기 서버가 답하지 않아요. 인터넷 연결을 확인하고 다시 해 주세요."
+    )
+  }
   if (!res.ok) throw new Error(data.message)
   return data
 }
@@ -150,13 +158,10 @@ async function read<T>(res: Response): Promise<T> {
 export const fetchScreens = (
   by: "path" | "token",
   id: string
-): Promise<Array<AppScreen>> =>
-  fetch(`/api/design/screens?${by}=${encodeURIComponent(id)}`).then((res) =>
-    read<Array<AppScreen>>(res)
-  )
+): Promise<Array<AppScreen>> => ask(`screens?${by}=${encodeURIComponent(id)}`)
 
-const post = (path: string, body: object) =>
-  fetch(`/api/design/${path}`, {
+const post = <T>(path: string, body: object) =>
+  ask<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -181,20 +186,19 @@ const bodyOf = (
 
 /** 올려도 되는 수정인지 */
 export const fetchVerdict = (...args: Parameters<typeof bodyOf>) =>
-  post("pr", bodyOf(...args)).then((res) => read<PrVerdict>(res))
+  post<PrVerdict>("pr", bodyOf(...args))
 
 /** 이 편집기에서 PR을 올릴 수 있게 준비돼 있는지 */
-export const fetchReady = () =>
-  fetch("/api/design/ready").then((res) => read<{ ready: boolean }>(res))
+export const fetchReady = () => ask<{ ready: boolean }>("ready")
 
-export const fetchStatus = (pr: number) =>
-  fetch(`/api/design/status?pr=${pr}`).then((res) => read<PrStatus>(res))
+export const fetchStatus = (pr: number) => ask<PrStatus>(`status?pr=${pr}`)
 
 /** PR로 올린다. pr은 이어서 고칠 PR */
 export const submitPr = (
   form: PrForm & { pr?: { number: number; sha: string } },
   ...args: Parameters<typeof bodyOf>
 ) =>
-  post("submit", { ...bodyOf(...args), ...form }).then((res) =>
-    read<Pick<UploadedPr, "number" | "url" | "sha">>(res)
-  )
+  post<Pick<UploadedPr, "number" | "url" | "sha">>("submit", {
+    ...bodyOf(...args),
+    ...form,
+  })
