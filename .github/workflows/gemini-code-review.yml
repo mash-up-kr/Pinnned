@@ -21,6 +21,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 리뷰 액션은 push마다 PR 전체를 처음부터 다시 본다. 이번 push에서 안 바뀐 파일은 빼서 같은 지적이 반복되지 않게 한다.
+      # 목록을 못 구하면 빼지 않고 전체를 리뷰한다.
+      - name: List files unchanged in this push
+        id: unchanged
+        if: github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          changed=$(gh api "repos/$REPOSITORY/compare/$BEFORE...$AFTER" --jq '.files[].filename') || exit 0
+          # compare는 파일을 300개까지만 준다
+          if [ "$(wc -l <<< "$changed")" -ge 300 ]; then exit 0; fi
+          files=$(gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename') || exit 0
+          # 액션이 파일 이름의 $를 정규식으로 읽어 ?(아무 글자 하나)로 바꾼다
+          skip=$(grep -vxF -f <(echo "$changed") <<< "$files" | tr '$' '?' | paste -sd, -) || true
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
       - name: Run Gemini Code Review
         uses: petarzarkov/gemini-code-review-action@v1.1.3
         with:
@@ -28,7 +48,7 @@ jobs:
           enable_conversation_context: true
           skip_draft_prs: true
           language: Korean
-          exclude: "*.md,**/*.md,*.json,**/*.json,*.yml,**/*.yml,*.yaml,**/*.yaml,*.lock,**/*.lock,pnpm-lock.yaml,package-lock.json,yarn.lock,**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx,**/*.stories.ts,**/*.stories.tsx,**/__tests__/**,test/**,tests/**,dist/**,build/**,.output/**,storybook-static/**"
+          exclude: "*.md,**/*.md,*.json,**/*.json,*.yml,**/*.yml,*.yaml,**/*.yaml,*.lock,**/*.lock,pnpm-lock.yaml,package-lock.json,yarn.lock,**/*.test.ts,**/*.test.tsx,**/*.spec.ts,**/*.spec.tsx,**/*.stories.ts,**/*.stories.tsx,**/__tests__/**,test/**,tests/**,dist/**,build/**,.output/**,storybook-static/**,${{ steps.unchanged.outputs.skip }}"
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
