@@ -29,10 +29,11 @@ export function BeforeFrame({
   React.useEffect(() => {
     const doc = live.current?.contentDocument
     if (!win || !doc) return
-    const from = elementsOf(doc)
     const to = elementsOf(win.document)
+    const twins = new Map(elementsOf(doc).map((el, i) => [el, to.at(i)]))
     const follow = (el: Element) => {
-      const twin = to.at(from.indexOf(el))
+      // 스냅샷을 뜬 뒤에 생긴 것은 짝이 없다
+      const twin = twins.get(el)
       if (el.isConnected && twin)
         twin.scrollTo({
           left: el.scrollLeft,
@@ -40,7 +41,7 @@ export function BeforeFrame({
           behavior: "instant",
         })
     }
-    for (const el of from) if (el.scrollTop || el.scrollLeft) follow(el)
+    for (const el of twins.keys()) if (el.scrollTop || el.scrollLeft) follow(el)
     const onScroll = (e: Event) =>
       follow(e.target === doc ? doc.documentElement : (e.target as Element))
     doc.addEventListener("scroll", onScroll, true)
