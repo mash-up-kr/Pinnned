@@ -19,7 +19,8 @@ Source of truth is `.claude/`. This file is a map. Do not restate rules here.
 
 ## Non-negotiable
 
-- No `git commit` without the user approving that specific commit. Exceptions: `/gone-gaming`, and the `weekly-triage` GitHub Actions run (`.github/weekly-triage/PROMPT.md`) after verification passes.
+- No `git commit` without the user approving that specific commit. Exceptions: `/gone-gaming`, the `weekly-triage` GitHub Actions run (`.github/weekly-triage/PROMPT.md`) after verification passes, and design-fix after the designer approves the before/after.
+- On a `design/*` branch, or when the user says they are a designer or asks for a small visual fix as one → follow `.claude/skills/design-fix/SKILL.md` (open the file directly; do not rely on skill discovery).
 - Any commit request → follow `.claude/skills/commit/SKILL.md`. Any PR request → `.claude/skills/pr/SKILL.md`. Natural-language skill triggers are unreliable; follow the file regardless.
 - Change only what the request requires. Reuse `src/shared` code and design tokens before adding anything new.
 - Branch from `dev` and open PRs to `dev` (dev deploy). `main` is production; it only receives the `release-pr.yml` dev → main PR (merge commit) or hotfixes. That PR auto-merges every Monday after automated review and CI, unless login/upload/data-saving files changed or it has the `hold` label.

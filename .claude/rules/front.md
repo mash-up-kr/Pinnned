@@ -24,7 +24,7 @@ paths:
 
 규칙:
 
-- `USE_MOCK`은 테스트 전용. dev·prod는 항상 실서버(프록시 경유). vitest만 `vite.config.ts`의 `test.env`(`VITE_USE_MOCK=true`)로 목을 탄다.
+- `USE_MOCK`은 테스트와 디자이너 미리보기(`pnpm dev:design`) 전용. dev·prod는 항상 실서버(프록시 경유). vitest만 `vite.config.ts`의 `test.env`(`VITE_USE_MOCK=true`)로 목을 탄다.
 - entities 간 cross-import 불가. 공유 조각(`UserDto`, `QueryOptions`)은 `shared/api/client.ts`에만. 프리셋 번호→에셋 매핑은 `shared/ui/profile`의 `presetAvatarSrc`.
 - 서버 데이터 + zustand store 동시 사용(`travel-pot` 참고): 동기화 훅 하나가 서버 응답을 store에 덮고 화면은 store만 읽는다(`useMyPots`). 화면에서 목/서버 분기 금지. 응답 전·실패 시 persist된 store 값이 폴백이므로 화면마다 폴백 로직을 쓰지 않는다. 뮤테이션은 `onSuccess`에서 쿼리 캐시와 store를 함께 갱신하고, 호출부에서 캐시를 직접 만지지 않는다.
 

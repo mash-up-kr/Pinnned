@@ -7,6 +7,7 @@ TanStack Start(SSR) · React 19 · TS strict · Tailwind 4 · shadcn/ui · pnpm.
 - dev: `pnpm dev` (3000) · storybook: `pnpm storybook` (6006)
 - verify: `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`
 - 단일 테스트: `pnpm vitest run <path>`
+- 디자이너용 화면 편집기: `pnpm dev:design` → http://localhost:3100/design (`src/pages/design-editor`, 코드 위치 표시는 `scripts/design-source.mjs`). 운영 빌드에는 안 들어간다.
 - UI 확인: `pnpm ui:shot <route> [--measure "<sel>"]` → `.ui-shots/` (규칙·뷰포트는 `.claude/rules/ui.md`). 첫 사용 전 1회 `pnpm exec playwright install chromium`
 
 ## Branches
@@ -20,6 +21,7 @@ TanStack Start(SSR) · React 19 · TS strict · Tailwind 4 · shadcn/ui · pnpm.
 
 ## Skills (`.claude/skills`)
 
+- `design/*` 브랜치이거나 디자이너의 화면 수정 요청이면 `/design-fix` 절차를 따른다.
 - 커밋·PR 요청은 자연어여도 반드시 `/commit` · `/pr` 절차를 따른다 (자동 트리거 불신).
 - TanStack Start/Router API가 불확실하면 `/tanstack-docs`.
 

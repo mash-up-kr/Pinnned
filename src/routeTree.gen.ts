@@ -16,6 +16,7 @@ import { Route as PotJoinRouteImport } from './app/routes/pot-join'
 import { Route as PotCreateRouteImport } from './app/routes/pot-create'
 import { Route as MyPageRouteImport } from './app/routes/my-page'
 import { Route as MapGoogleRouteImport } from './app/routes/map-google'
+import { Route as DesignRouteImport } from './app/routes/design'
 import { Route as IndexRouteImport } from './app/routes/index'
 import { Route as TravelAlbumIndexRouteImport } from './app/routes/travel-album.index'
 import { Route as TravelAlbumRegionRouteImport } from './app/routes/travel-album.$region'
@@ -60,6 +61,11 @@ const MyPageRoute = MyPageRouteImport.update({
 const MapGoogleRoute = MapGoogleRouteImport.update({
   id: '/map-google',
   path: '/map-google',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignRoute = DesignRouteImport.update({
+  id: '/design',
+  path: '/design',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -115,6 +121,7 @@ const MyPagePotPotIdRoute = MyPagePotPotIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/design': typeof DesignRoute
   '/map-google': typeof MapGoogleRoute
   '/my-page': typeof MyPageRouteWithChildren
   '/pot-create': typeof PotCreateRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/design': typeof DesignRoute
   '/map-google': typeof MapGoogleRoute
   '/my-page': typeof MyPageRouteWithChildren
   '/pot-create': typeof PotCreateRoute
@@ -154,6 +162,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/design': typeof DesignRoute
   '/map-google': typeof MapGoogleRoute
   '/my-page': typeof MyPageRouteWithChildren
   '/pot-create': typeof PotCreateRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/design'
     | '/map-google'
     | '/my-page'
     | '/pot-create'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/design'
     | '/map-google'
     | '/my-page'
     | '/pot-create'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/design'
     | '/map-google'
     | '/my-page'
     | '/pot-create'
@@ -233,6 +245,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DesignRoute: typeof DesignRoute
   MapGoogleRoute: typeof MapGoogleRoute
   MyPageRoute: typeof MyPageRouteWithChildren
   PotCreateRoute: typeof PotCreateRoute
@@ -296,6 +309,13 @@ declare module '@tanstack/react-router' {
       path: '/map-google'
       fullPath: '/map-google'
       preLoaderRoute: typeof MapGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/design': {
+      id: '/design'
+      path: '/design'
+      fullPath: '/design'
+      preLoaderRoute: typeof DesignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/': {
@@ -390,6 +410,7 @@ const MyPageRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DesignRoute: DesignRoute,
   MapGoogleRoute: MapGoogleRoute,
   MyPageRoute: MyPageRouteWithChildren,
   PotCreateRoute: PotCreateRoute,

@@ -24,6 +24,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["exec", "storybook", "dev", "-p", "6006", "--no-open"],
       "port": 6006
+    },
+    {
+      "name": "design",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["run", "dev:design"],
+      "port": 3100
     }
   ]
 }

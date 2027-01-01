@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // UI 스크린샷·측정 도구 (Windows/macOS 공용, 셸 미사용).
 //   pnpm ui:shot <route...> [--viewports base,narrow,tall,frame,desktop] [--wait <selector>] [--measure <sel,sel>]
-//                           [--before] [--publish <slug>] [--full] [--guest] [--no-mock] [--out .ui-shots] [--port 3799]
+//                           [--before] [--publish <slug>] [--full] [--guest] [--sample] [--no-mock] [--out .ui-shots] [--port 3799]
 //   pnpm ui:shot --stop            띄워 둔 dev 서버 종료
 // 서버: 포트가 열려 있으면 재사용, 없으면 VITE_USE_MOCK=true로 띄우고 끝나도 유지한다 (콜드 부팅 20~30초, 재사용 0초).
 // 목 모드: 로그인 세션을 localStorage에 심어 인증 페이지도 바로 렌더한다 (/, /signup은 --guest 자동).
+// --sample: 여행팟과 사진이 채워진 상태로 찍는다 (기본은 팟이 없는 신규 유저).
 // --before: origin/dev worktree를 임시 폴더에 띄워 같은 라우트를 before.*.png로 찍는다.
 // --publish <slug>: PNG를 pr-assets 브랜치의 <slug>/ 아래에 올리고 PR 본문용 마크다운을 출력한다.
 import { spawn, spawnSync } from "node:child_process"
@@ -32,6 +33,23 @@ const MOCK_SESSION = JSON.stringify({
   state: {
     currentUser: { id: "user-1", nickname: "UZ", profileImageUrl: null },
     isAuthenticated: true,
+  },
+  version: 0,
+})
+
+// 팟이 하나라도 있으면 pot.store가 사진이 채워진 앨범용 목 팟(pot-album-1)을 주입한다
+const SAMPLE_POTS = JSON.stringify({
+  state: {
+    pots: [
+      {
+        id: "pot-1",
+        name: "1명 팟",
+        inviteCode: "260610",
+        members: [{ id: "user-1", nickname: "UZ", profileImageUrl: null }],
+        joinedAt: "2026-06-01",
+      },
+    ],
+    currentPotId: "pot-album-1",
   },
   version: 0,
 })
@@ -156,12 +174,18 @@ async function shoot(baseUrl, prefix) {
         isMobile: vp.mobile,
         hasTouch: vp.mobile,
         reducedMotion: "reduce",
+        locale: "ko-KR", // 지정하지 않으면 영어 화면으로 찍힌다
       })
       if (mock && !flag("guest") && !GUEST_ROUTES.has(route)) {
         await ctx.addInitScript(
           (s) => localStorage.setItem("photato-session-mock", s),
           MOCK_SESSION
         )
+        if (flag("sample"))
+          await ctx.addInitScript(
+            (s) => localStorage.setItem("photato-pots-mock", s),
+            SAMPLE_POTS
+          )
       }
       const page = await ctx.newPage()
       await page.goto(baseUrl + route, { waitUntil: "networkidle" })
@@ -217,7 +241,9 @@ if (flag("before")) {
   const dir = join(tmpdir(), "udumeoli-ui-before")
   const git = (...a) => spawnSync("git", a, { stdio: "inherit" })
   git("fetch", "origin", "dev")
-  if (existsSync(dir)) git("-C", dir, "checkout", "--detach", "origin/dev")
+  // --force: OS가 임시 폴더 파일을 정리해 버렸어도 되살린다
+  if (existsSync(dir))
+    git("-C", dir, "checkout", "--force", "--detach", "origin/dev")
   else git("worktree", "add", "--detach", dir, "origin/dev")
   const pnpm = process.env.npm_execpath
   const installArgs = ["install", "--prefer-offline", "--frozen-lockfile"]

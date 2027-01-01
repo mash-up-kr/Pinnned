@@ -1,0 +1,67 @@
+name: Design Check
+
+# 디자이너 PR(design/*)이 작업 범위 안인지 판정해 댓글로 남긴다. 기준은 scripts/design-check/lib.mjs.
+# 시험 기간: 판정만 표시하고 자동 머지하지 않는다.
+#
+# pull_request_target: PR이 검사 규칙을 바꿔 통과하지 못하게 base(dev)의 스크립트를 쓴다.
+# PR 코드는 git으로 읽기만 한다. PR 브랜치를 checkout하거나 실행하는 단계를 추가하지 말 것 (쓰기 토큰이 있다).
+# 이 이벤트의 워크플로 파일은 기본 브랜치(dev)의 것이 쓰인다 — dev에 합친 뒤부터 돈다.
+on:
+  pull_request_target:
+    branches: [dev]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: design-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    if: startsWith(github.event.pull_request.head.ref, 'design/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout base
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Check scope
+        id: check
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "refs/pull/$PR/head"
+          code=0
+          node scripts/design-check.mjs --base HEAD --head "$HEAD_SHA" > result.md || code=$?
+          cat result.md | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Comment result
+        if: steps.check.outputs.code != '2'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: design-check
+          number: ${{ github.event.pull_request.number }}
+          path: result.md
+
+      - name: Fail when out of scope
+        if: steps.check.outputs.code != '0'
+        run: exit 1

@@ -1,0 +1,50 @@
+name: Deploy Design Editor to Vercel
+
+# 디자이너용 편집기(/design). 목 데이터로만 돈다.
+# 고칠 코드를 빌드에 담으므로 dev가 바뀔 때마다 새로 올린다.
+on:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: deploy-design
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: |
+          npm install --global vercel@latest
+          pnpm install --frozen-lockfile
+      # 지도 키만 쓴다. 분석·백엔드 변수가 들어가면 디자이너의 사용이 지표에 섞인다
+      - name: Pull Google Maps keys
+        run: |
+          vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          grep '^VITE_GOOGLE_MAPS_' .vercel/.env.preview.local > .env.design.local
+      - name: Build
+        run: pnpm build:design
+        env:
+          NITRO_PRESET: vercel
+      - name: Deploy
+        run: |
+          url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          vercel alias set "$url" pinnned-design.vercel.app --token="$VERCEL_TOKEN"
