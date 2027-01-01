@@ -25,12 +25,16 @@ export function githubOf({
       },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
+    }).catch((e) => {
+      console.error(`[design] ${method} ${path}`, e)
+      return null
     })
-    const data = res.status === 204 ? null : await res.json().catch(() => null)
-    if (res.ok) return data
-    console.error(`[design] ${method} ${path} ${res.status}`, data?.message)
+    const data = await res?.json().catch(() => null)
+    if (res?.ok && (data || res.status === 204)) return data
+    if (res)
+      console.error(`[design] ${method} ${path} ${res.status}`, data?.message)
     throw new Error(
-      res.status === 401 || res.status === 403
+      res?.status === 401 || res?.status === 403
         ? "GitHub에 올릴 권한이 없어요. FE에게 알려 주세요."
         : "GitHub가 답하지 않아요. 잠시 뒤 다시 해 주세요."
     )

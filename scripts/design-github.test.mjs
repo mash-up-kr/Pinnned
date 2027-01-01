@@ -127,6 +127,17 @@ const open = {
   },
 }
 
+it("연결이 끊기거나 답을 읽지 못하면 디자이너가 알 수 있는 말로 알린다", async () => {
+  const broken = [
+    () => Promise.reject(new TypeError("fetch failed")),
+    () => Promise.resolve(new Response("<html>", { status: 200 })),
+  ]
+  for (const fetch of broken)
+    await expect(
+      submitPr(project, change, githubOf({ token: "t", fetch }))
+    ).rejects.toThrow("GitHub가 답하지 않아요")
+})
+
 it("올린 PR이 열려 있으면 새로 만들지 않고 그 PR을 고친다", async () => {
   answers["GET /pulls/7"] = { data: open }
   answers["PATCH /git/refs/heads/design/20270101-signup-1"] = {}
